@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from monocle_sidecar.fusion import export
+from monocle_sidecar.outputs import export
 
 
 def _square(np):
@@ -107,7 +107,7 @@ def test_write_all_skips_3mf_when_lib3mf_absent(monkeypatch, caplog, tmp_path: P
     monkeypatch.setitem(sys.modules, "lib3mf", None)
     vertices, faces, colors = _square(np)
 
-    with caplog.at_level("INFO", logger="monocle_sidecar.fusion.export"):
+    with caplog.at_level("INFO", logger="monocle_sidecar.outputs.export"):
         result = export.write_all(tmp_path, "scan", vertices, faces, colors=colors)
 
     # write_all succeeded and the STL/PLY floor plus the GLB are present.
@@ -169,7 +169,7 @@ def test_clean_mesh_decimates_to_budget() -> None:
 
 def test_srgb_to_linear_u8_matches_the_spec() -> None:
     np = pytest.importorskip("numpy")
-    from monocle_sidecar.fusion.export import _srgb_to_linear_u8
+    from monocle_sidecar.outputs.export import _srgb_to_linear_u8
 
     out = _srgb_to_linear_u8(np.array([[0, 0, 0], [255, 255, 255], [188, 188, 188]], dtype=np.uint8))
     assert out[0].tolist() == [0, 0, 0]
@@ -183,7 +183,7 @@ def test_colored_3mf_is_written_and_reads_back(tmp_path: Path) -> None:
     fail silently: per-triangle colors without the object-level property the 3MF
     spec requires, which lib3mf 2.5 rejects at write time."""
     lib3mf = pytest.importorskip("lib3mf")
-    from monocle_sidecar.fusion.export import write_all
+    from monocle_sidecar.outputs.export import write_all
 
     vertices = [(0.0, 0.0, 0.0), (0.01, 0.0, 0.0), (0.0, 0.01, 0.0), (0.0, 0.0, 0.01)]
     triangles = [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)]
@@ -207,9 +207,16 @@ def test_fused_meshes_export_y_up_as_a_rotation_not_a_mirror() -> None:
     the snapshot. The conversion must be a proper rotation so winding holds."""
     import numpy as np
 
-    from monocle_sidecar.fusion.frames import VIEWER_FROM_OPENCV, to_viewer_frame
+    from monocle_sidecar.outputs.mesh_export import VIEWER_FROM_OPENCV, to_viewer_frame
 
     assert np.linalg.det(VIEWER_FROM_OPENCV) == pytest.approx(1.0)
     # A point below the camera's optical axis (OpenCV +y) ends up below (-y).
     np.testing.assert_allclose(to_viewer_frame(np.array([[0.1, 0.2, 0.5]])), [[0.1, -0.2, -0.5]])
     np.testing.assert_allclose(to_viewer_frame(to_viewer_frame(np.eye(3))), np.eye(3))
+
+
+def test_every_fused_recipe_shares_one_quality_table() -> None:
+    from monocle_sidecar.outputs.mesh_export import QUALITY_TRIANGLES, triangle_budget
+
+    assert triangle_budget("fast") < triangle_budget("balanced") < triangle_budget("high")
+    assert triangle_budget("ultra") == QUALITY_TRIANGLES["balanced"]

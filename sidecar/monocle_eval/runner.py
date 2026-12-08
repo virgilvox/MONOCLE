@@ -127,7 +127,7 @@ def _score_mesh(fixture: Fixture, mesh_path: Path, alignment: Alignment | None):
     recon = trimesh.load(mesh_path, force="mesh", process=False)
     # Exports are in the y-up viewer frame; the track lives in the fusion
     # (OpenCV) frame. The conversion is its own inverse.
-    from monocle_sidecar.fusion.frames import to_viewer_frame
+    from monocle_sidecar.outputs.mesh_export import to_viewer_frame
 
     recon.vertices = to_viewer_frame(np.asarray(recon.vertices))
     health = mesh_health(np.asarray(recon.vertices), np.asarray(recon.faces))

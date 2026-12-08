@@ -126,10 +126,10 @@ def test_mesh_output_fuses_and_skips_native_exporters(tmp_path, monkeypatch) -> 
     monkeypatch.setattr(mv, "_prediction_to_views", lambda pred, images: [])
     monkeypatch.setattr(mv, "_to_posed_frames", lambda images, views, color: [])
     monkeypatch.setattr(mv, "_fuse", lambda posed: "MESH")
-    monkeypatch.setattr(mv, "_cleanup", lambda mesh, quality: mesh)
+    monkeypatch.setattr(mv, "finish_fused_mesh", lambda mesh, quality: mesh)
     monkeypatch.setattr(mv, "_is_empty", lambda mesh: False)
     monkeypatch.setattr(
-        mv, "_write", lambda mesh, out, color: {"meshPath": str(out / "scan.stl"), "triangleCount": 12}
+        mv, "export_fused_mesh", lambda mesh, out, color: {"meshPath": str(out / "scan.stl"), "triangleCount": 12}
     )
 
     params = {"framesDir": str(tmp_path), "outputDir": str(tmp_path / "out")}

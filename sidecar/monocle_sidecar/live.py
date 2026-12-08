@@ -124,20 +124,13 @@ class LiveWalkFusion:
         os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
         os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
-        from .fusion import tsdf as tsdf_mod
+        from .fusion.tsdf_volume import TsdfVolume
 
-        o3d = tsdf_mod._require_open3d()  # pin Open3D's OpenMP before cv2 loads
+        # Constructing the volume imports Open3D, which pins its OpenMP before cv2 loads.
+        self._volume = TsdfVolume(voxel_size, sdf_trunc, depth_trunc, color=True)
         import cv2
 
         self._cv2 = cv2
-        self._o3d = o3d
-        self._tsdf = tsdf_mod
-        self._volume = o3d.pipelines.integration.ScalableTSDFVolume(
-            voxel_length=voxel_size,
-            sdf_trunc=sdf_trunc,
-            color_type=o3d.pipelines.integration.TSDFVolumeColorType.RGB8,
-        )
-        self._depth_trunc = depth_trunc
         self._depth = depth_runner or DepthRunner(frames_dir=frames_dir)
         self._orb = cv2.ORB_create(n_features)
         self._matcher = hamming_matcher(cv2)
@@ -151,7 +144,6 @@ class LiveWalkFusion:
         # The first camera to integrate defines the world frame.
         self._cfw = np.eye(4, dtype=np.float64)
         self._prev: dict | None = None
-        self._integrated = 0
         self.frame_count = 0
         # Camera-from-world pose of every integrated frame, keyed by its 0-based
         # position in the add_frame sequence. Read by the evaluation harness and
@@ -282,23 +274,12 @@ class LiveWalkFusion:
         posed = PosedDepthFrame(
             depth=depth, intrinsics=frame["intr"], pose=cfw, color=frame["rgb"]
         )
-        self._integrate(posed)
-        self._integrated += 1
+        self._volume.integrate(posed)
         self.placed_poses[frame["index"]] = np.array(cfw, dtype=np.float64, copy=True)
-
-    def _integrate(self, frame: PosedDepthFrame) -> None:
-        intrinsic = self._tsdf._to_pinhole(self._o3d, frame.intrinsics)
-        rgbd = self._tsdf._to_rgbd(self._o3d, np, frame, True, self._depth_trunc)
-        extrinsic = np.ascontiguousarray(frame.pose, dtype=np.float64)
-        self._volume.integrate(rgbd, intrinsic, extrinsic)
 
     def _current_mesh(self) -> Any:
         """The mesh so far, or None until at least one frame has been fused."""
-        if self._integrated == 0:
-            return None
-        mesh = self._volume.extract_triangle_mesh()
-        mesh.compute_vertex_normals()
-        return mesh
+        return self._volume.extract()
 
 
 def grid_step(image_hw: tuple[int, int], grid_hw: tuple[int, int]) -> int:

@@ -30,17 +30,3 @@ class PosedDepthFrame:
     intrinsics: dict
     pose: np.ndarray
     color: np.ndarray | None = None
-
-
-# Open3D's TSDF integrates in OpenCV camera axes (x right, y down, z forward), so
-# every fused mesh comes out with y pointing down. The viewer, glTF, and the
-# single-view snapshot are y up. A 180 degree turn about x maps one onto the
-# other; it is a rotation, not a mirror, so triangle winding and normals stay
-# outward.
-VIEWER_FROM_OPENCV = np.diag([1.0, -1.0, -1.0])
-
-
-def to_viewer_frame(vertices: np.ndarray) -> np.ndarray:
-    """Vertices from the fusion (OpenCV) frame to the y-up export frame."""
-    return np.asarray(vertices, dtype=np.float64) @ VIEWER_FROM_OPENCV.T
-

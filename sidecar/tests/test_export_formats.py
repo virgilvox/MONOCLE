@@ -11,8 +11,8 @@ import logging
 import zipfile
 from pathlib import Path
 
-from monocle_sidecar.fusion.export_obj import write_obj
-from monocle_sidecar.fusion.export_usdz import write_usdz
+from monocle_sidecar.outputs.export_obj import write_obj
+from monocle_sidecar.outputs.export_usdz import write_usdz
 
 # A quad (two triangles). Vertex 3 is mid-gray so a color float is unambiguous.
 _VERTS = [
@@ -134,7 +134,7 @@ def test_write_usdz_failure_is_logged_not_silent(tmp_path: Path, caplog) -> None
     # A failed artifact must leave a trace in the log; a parent directory that
     # does not exist makes the ZIP open fail deterministically.
     bad = tmp_path / "missing" / "scan.usdz"
-    with caplog.at_level(logging.WARNING, logger="monocle_sidecar.fusion.export_usdz"):
+    with caplog.at_level(logging.WARNING, logger="monocle_sidecar.outputs.export_usdz"):
         assert write_usdz(bad, _VERTS, _TRIS, _COLS) is False
 
     assert any("scan.usdz" in record.getMessage() for record in caplog.records)

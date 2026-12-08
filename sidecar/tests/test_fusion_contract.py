@@ -11,7 +11,8 @@ import importlib.util
 
 import pytest
 
-from monocle_sidecar.fusion import export, tsdf
+from monocle_sidecar.fusion import tsdf
+from monocle_sidecar.outputs import export
 
 _HAS_OPEN3D = importlib.util.find_spec("open3d") is not None
 

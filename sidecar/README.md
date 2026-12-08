@@ -27,6 +27,13 @@ monocle_sidecar/
   core/
     project.py       the capture folder: frame order, intrinsics, fallback camera
     compute.py       onnxruntime providers per model role (measured, see docs/baseline)
+  fusion/
+    tsdf_volume.py   incremental TSDF volume shared by live and batch fusion
+    tsdf.py          batch fusion and scale-aware voxel sizing
+    cleanup.py       repair, keep the main body, smooth, decimate
+  outputs/
+    mesh_export.py   quality tiers, the y-up export frame, finish + write
+    export*.py       STL, PLY, GLB, 3MF, OBJ, USDZ writers
   geometry/
     two_view.py      ORB ratio matches, essential-matrix pose, pose chaining
   models/
@@ -37,8 +44,6 @@ monocle_sidecar/
     depth_anything_v2.py
     multiview.py     Depth Anything 3: inference, device, mesh fusion
     da3_outputs.py   native DA3 exports (point cloud, COLMAP, Gaussian splat)
-  fusion/
-    tsdf.py          posed depth -> mesh (Open3D)
   pose/
     gates.py         the pinned live and offline feature-matching gate sets
   models.toml        backend registry

@@ -56,11 +56,10 @@ from pathlib import Path
 from typing import Any
 
 from ..core.project import read_intrinsics, require_frames
+from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..params import require_params
 from .base import Backend, BackendConfig, Cancelled, Notify, ShouldCancel, require_mesh_output
 
-_QUALITY_TARGET_TRIANGLES = {"fast": 40_000, "balanced": 150_000, "high": 400_000}
-_SMOOTH_ITERATIONS = 5
 
 
 class WalkaroundBackend(Backend):
@@ -132,8 +131,6 @@ class WalkaroundBackend(Backend):
         baseline from metric depth, and integrates nothing on a tracking failure, so
         a fixed surface lands at one world position in every view and the volume
         converges to a single body instead of a smear."""
-        from ..fusion.cleanup import clean_mesh
-        from ..fusion.export import write_all
         from ..live import LiveWalkFusion
 
         if self._fusion_factory is not None:
@@ -154,21 +151,16 @@ class WalkaroundBackend(Backend):
                 "(too little parallax or texture). Try a slower, more textured sweep."
             )
         notify("progress", {"stage": "mesh", "ratio": 0.9, "message": "cleaning mesh"})
-        target = _QUALITY_TARGET_TRIANGLES.get(quality, _QUALITY_TARGET_TRIANGLES["balanced"])
-        mesh = clean_mesh(
-            mesh, keep_largest=True, smooth_iterations=_SMOOTH_ITERATIONS, target_triangles=target
-        )
+        mesh = finish_fused_mesh(mesh, quality)
         _check(should_cancel)
         notify("progress", {"stage": "write", "ratio": 0.95, "message": "writing outputs"})
-        result = _write_mesh(write_all, out_dir, mesh, want_color)
+        result = export_fused_mesh(mesh, out_dir, want_color)
         notify("progress", {"stage": "write", "ratio": 1.0, "message": "done"})
         return result
 
     def _reconstruct_two_pass(
         self, frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel
     ) -> dict[str, Any]:
-        from ..fusion.cleanup import clean_mesh
-        from ..fusion.export import write_all
         from ..fusion.tsdf import integrate_depth_frames, suggest_fusion_params
         from ..pose.base import FrameRef
 
@@ -213,14 +205,11 @@ class WalkaroundBackend(Backend):
             )
 
         notify("progress", {"stage": "mesh", "ratio": 0.9, "message": "cleaning mesh"})
-        target = _QUALITY_TARGET_TRIANGLES.get(quality, _QUALITY_TARGET_TRIANGLES["balanced"])
-        mesh = clean_mesh(
-            mesh, keep_largest=True, smooth_iterations=_SMOOTH_ITERATIONS, target_triangles=target
-        )
+        mesh = finish_fused_mesh(mesh, quality)
         _check(should_cancel)
 
         notify("progress", {"stage": "write", "ratio": 0.95, "message": "writing outputs"})
-        result = _write_mesh(write_all, out_dir, mesh, want_color)
+        result = export_fused_mesh(mesh, out_dir, want_color)
         notify("progress", {"stage": "write", "ratio": 1.0, "message": "done"})
         return result
 
@@ -298,20 +287,6 @@ def _resize_rgb(np: Any, rgb: Any, target_hw: tuple[int, int]) -> Any:
     rows = np.linspace(0, rgb.shape[0] - 1, target_h).round().astype(int)
     cols = np.linspace(0, rgb.shape[1] - 1, target_w).round().astype(int)
     return rgb[rows][:, cols]
-
-
-def _write_mesh(write_all: Any, out_dir: Path, mesh: Any, want_color: bool) -> dict[str, Any]:
-    import numpy as np
-
-    from ..fusion.frames import to_viewer_frame
-
-    vertices = to_viewer_frame(np.asarray(mesh.vertices, dtype=np.float64))
-    triangles = np.asarray(mesh.triangles, dtype=np.int64)
-    colors = None
-    if want_color and mesh.has_vertex_colors():
-        rgb = np.asarray(mesh.vertex_colors, dtype=np.float64)
-        colors = np.clip(rgb * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8)
-    return write_all(out_dir, "scan", vertices, triangles, colors=colors)
 
 
 def _report_loops(notify: Notify, count: int) -> None:

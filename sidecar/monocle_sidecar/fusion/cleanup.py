@@ -15,25 +15,12 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-_log = logging.getLogger(__name__)
+from .tsdf_volume import require_open3d
 
-_RECONSTRUCT_HINT = (
-    "Mesh cleanup needs Open3D. Install the 'reconstruct' extra: "
-    "pip install 'monocle-sidecar[reconstruct]'."
-)
+_log = logging.getLogger(__name__)
 
 # Smallest component area, as a fraction of the largest, kept by keep_largest.
 _KEEP_AREA_FRACTION = 0.2
-
-
-def _require_open3d() -> Any:
-    try:
-        import open3d as o3d  # noqa: F401
-    except ImportError as exc:
-        raise RuntimeError(_RECONSTRUCT_HINT) from exc
-    # Keep Open3D's native logging off stdout (the JSON-RPC channel).
-    o3d.utility.set_verbosity_level(o3d.utility.VerbosityLevel.Error)
-    return o3d
 
 
 def clean_mesh(
@@ -64,7 +51,7 @@ def clean_mesh(
     Returns:
         The cleaned mesh with vertex normals recomputed.
     """
-    o3d = _require_open3d()
+    o3d = require_open3d()
     import numpy as np
 
     # Basic topological repair. These operate in place and are cheap.

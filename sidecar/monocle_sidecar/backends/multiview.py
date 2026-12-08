@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.project import require_frames
+from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..params import require_params
 from . import da3_outputs
 from .base import Backend, Cancelled, Notify, ShouldCancel
@@ -64,10 +65,6 @@ _DA3_CHECKPOINTS = {
 }
 _DEFAULT_DA3_CHECKPOINT = "depth-anything/DA3-BASE"
 
-# Decimation target (triangles) per quality tier for the post-fusion cleanup.
-_QUALITY_TARGET_TRIANGLES = {"fast": 40_000, "balanced": 150_000, "high": 500_000}
-# A light Taubin pass knocks off TSDF staircasing without shrinking the surface.
-_SMOOTH_ITERATIONS = 5
 
 
 class MultiViewBackend(Backend):
@@ -126,7 +123,7 @@ class MultiViewBackend(Backend):
         _check_cancel(should_cancel)
 
         notify("progress", {"stage": "mesh", "ratio": 0.5, "message": "cleaning mesh"})
-        mesh = _cleanup(mesh, quality)
+        mesh = finish_fused_mesh(mesh, quality)
         _check_cancel(should_cancel)
         if _is_empty(mesh):
             raise RuntimeError(
@@ -136,7 +133,7 @@ class MultiViewBackend(Backend):
 
         notify("progress", {"stage": "mesh", "ratio": 1.0, "message": "extracted mesh"})
         notify("progress", {"stage": "write", "ratio": 0.0, "message": "writing outputs"})
-        result = _write(mesh, out_dir, want_color)
+        result = export_fused_mesh(mesh, out_dir, want_color)
         notify("progress", {"stage": "write", "ratio": 1.0, "message": "done"})
         return result
 
@@ -517,24 +514,6 @@ def _fuse(frames: list[Any]) -> Any:
     return integrate_depth_frames(frames, **suggest_fusion_params(frames))
 
 
-def _cleanup(mesh: Any, quality: str) -> Any:
-    """Keep the largest component, smooth lightly, and decimate to the quality tier.
-
-    TSDF fusion leaves floating specks and a dense marching-cubes surface; the
-    shared cleanup trims both. Poisson is deliberately not run: this is a fused
-    multi-view surface, not a single-view sheet that needs closing.
-    """
-    from ..fusion.cleanup import clean_mesh
-
-    target = _QUALITY_TARGET_TRIANGLES.get(quality, _QUALITY_TARGET_TRIANGLES["balanced"])
-    return clean_mesh(
-        mesh,
-        keep_largest=True,
-        smooth_iterations=_SMOOTH_ITERATIONS,
-        target_triangles=target,
-    )
-
-
 def _is_empty(mesh: Any) -> bool:
     """True when the fused mesh carries no triangles, so it must not be exported.
 
@@ -544,20 +523,3 @@ def _is_empty(mesh: Any) -> bool:
     length-able `triangles`, which is what Open3D's TriangleMesh provides.
     """
     return len(mesh.triangles) == 0
-
-
-def _write(mesh: Any, out_dir: Path, want_color: bool) -> dict[str, Any]:
-    """Export the fused mesh through write_all (STL/PLY/GLB/3MF) with vertex color."""
-    import numpy as np
-
-    from ..fusion.export import write_all
-    from ..fusion.frames import to_viewer_frame
-
-    vertices = to_viewer_frame(np.asarray(mesh.vertices, dtype=np.float64))
-    triangles = np.asarray(mesh.triangles, dtype=np.int64)
-    colors = None
-    if want_color and mesh.has_vertex_colors():
-        # Open3D stores vertex colors as float [0, 1]; write_all wants uint8 RGB.
-        rgb = np.asarray(mesh.vertex_colors, dtype=np.float64)
-        colors = np.clip(rgb * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8)
-    return write_all(out_dir, "scan", vertices, triangles, colors=colors)
