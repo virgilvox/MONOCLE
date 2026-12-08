@@ -122,6 +122,29 @@ tracked, 0.607 shape), and the walk tier stayed green.
   over the same engine rather than the walk recipe on a growing project. Both
   are mechanical next steps; neither blocks Phase 3.
 
+### Audit after Phase 2 (2026-12-08)
+
+A full review of the branch found 11 issues; all are fixed.
+
+- The serious one: the root `.gitignore` rule `models/` also matched
+  `sidecar/monocle_sidecar/models/`, so the Depth Anything V2 loader never
+  reached git. A fresh checkout, CI, or a packaged build would have failed to
+  import. The package is now re-included and committed, and the suite passes
+  from a clean clone. If you add another source folder named `models`, add a
+  `!` line for it.
+- Live scan races: a stopped job's last mesh update could freeze the next
+  scan's preview (notes now carry `jobId`); Stop during the start-up path check
+  was lost (main now counts cancels per kind); the live loop could read a
+  half-written frame and never retry it (frames are staged under a dot name and
+  renamed, and the loop tracks frames by name).
+- Live depth fell back to "not installed" when only the WebGPU model file was
+  missing, and a wasm fallback stayed single-threaded. Both fixed; the choice
+  is in `workers/backendChoice.ts` with tests.
+- Smaller: a failed weights download is now typed `missing-model`; the
+  exact-depth evaluation no longer needs the model weights; re-rendering a
+  shorter fixture clears the old frames; a job leaves the active list before
+  its answer goes out.
+
 ## What it is
 
 Webcam-first 3D scanning suite. One ordinary webcam in, a printable mesh out. No
