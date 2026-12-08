@@ -142,9 +142,7 @@ function onSave(): void {
           Reconstruct
         </button>
         <p v-if="!ready" class="faint hint">Engine is not ready yet.</p>
-        <p v-else-if="!canReconstruct" class="faint hint">
-          Capture at least one frame, or pick the synthetic preset.
-        </p>
+        <p v-else-if="!canReconstruct" class="faint hint">Capture at least one frame first.</p>
       </div>
 
       <div v-else class="running">

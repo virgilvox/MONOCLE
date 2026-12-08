@@ -100,7 +100,22 @@ async function startCamera(deviceId: string | undefined): Promise<void> {
   await camera.start(deviceId)
 }
 
+// True while a scan is starting or stopping. beginScan awaits the main process
+// before `scanning` flips, so a quick second click used to start a second
+// session and a second capture timer that could never be cleared.
+let scanToggleBusy = false
+
 async function toggleScan(): Promise<void> {
+  if (scanToggleBusy) return
+  scanToggleBusy = true
+  try {
+    await toggleScanNow()
+  } finally {
+    scanToggleBusy = false
+  }
+}
+
+async function toggleScanNow(): Promise<void> {
   if (capture.scanning) {
     await stopScan()
     return
@@ -136,9 +151,10 @@ async function onReconstruct(): Promise<void> {
 }
 
 async function onRunSynthetic(): Promise<void> {
-  // The synthetic pipeline test: no camera, just build a known mesh.
-  capture.selectPreset('synthetic')
-  await onReconstruct()
+  // The synthetic pipeline test: no camera, just build a known mesh. It must not
+  // touch the user's preset or advanced settings.
+  engine.resetProgress()
+  await capture.runSyntheticTest()
 }
 
 async function onImport(): Promise<void> {

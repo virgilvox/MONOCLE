@@ -32,7 +32,11 @@ export const OUTPUT_KINDS: {
   richOnly?: boolean
   needsGiant?: boolean
 }[] = [
-  { id: 'mesh', label: 'Mesh', note: 'Watertight and printable. Works with any model.' },
+  {
+    id: 'mesh',
+    label: 'Mesh',
+    note: 'A surface for viewing and printing. Works with any model. Close holes in your slicer if it reports any.',
+  },
   {
     id: 'pointCloud',
     label: 'Point cloud',

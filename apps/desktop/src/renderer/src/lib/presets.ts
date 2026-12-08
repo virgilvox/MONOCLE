@@ -30,7 +30,8 @@ export const SCAN_PRESETS: ScanPreset[] = [
   {
     id: 'object-scan',
     label: 'Object scan',
-    description: 'Walk the camera around an object. The best method is chosen for your machine.',
+    description:
+      'Keep the object still and move the camera around it. The best method is chosen for your machine.',
     captureStrategy: 'multi-view',
     backend: 'depth-anything-v2-walk',
     quality: 'balanced',

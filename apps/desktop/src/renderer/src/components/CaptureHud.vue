@@ -37,7 +37,7 @@ const guidance = computed<{ text: string; tone: 'good' | 'warn' | 'wait' }>(() =
 const coverageHint = computed(() => {
   if (props.strategy === 'single') return 'Capturing one sharp frame'
   if (coverage.value >= 1) return 'Plenty of coverage, you can stop'
-  if (props.staged === 0) return 'Start moving around the subject'
+  if (props.staged === 0) return 'Move the camera around the object, keep the object still'
   return 'Keep circling for full coverage'
 })
 
@@ -69,7 +69,7 @@ const guidanceState = computed<Status>(
 
     <div class="meters">
       <span class="meter mono" :class="{ dim: sharpness < 55 }">
-        focus {{ Math.round(sharpness) }}
+        {{ sharpness < 55 ? 'soft focus' : 'sharp' }}
       </span>
     </div>
   </div>

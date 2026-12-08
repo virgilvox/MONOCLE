@@ -36,6 +36,8 @@ export function useCaptureLoop(options: {
   }
 
   function startLoop(): void {
+    // Never stack timers: an orphaned interval could not be cleared by stopLoop.
+    stopLoop()
     captureTimer = setInterval(() => void grabFrame(), GRAB_INTERVAL_MS)
   }
 

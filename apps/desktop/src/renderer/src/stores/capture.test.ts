@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCaptureStore } from './capture'
 
 // The advanced overrides are the model-flexibility surface: they must layer on
@@ -202,5 +202,39 @@ describe('adaptive default gating', () => {
     store.setRecommendedBackend('depth-anything-3')
     store.selectPreset('quick-depth')
     expect(store.effectiveBackend).toBe('depth-anything-v2-small')
+  })
+})
+
+describe('synthetic pipeline test', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('runs the synthetic backend without touching the preset or overrides', async () => {
+    const reconstruct = vi.fn(async () => ({ meshPath: '/tmp/x/scan.stl' }))
+    ;(globalThis as unknown as { window: unknown }).window = {
+      api: {
+        sidecar: { reconstruct },
+        readArtifact: vi.fn(async () => new Uint8Array([1])),
+      },
+    }
+    try {
+      const store = useCaptureStore()
+      store.setQualityOverride('high')
+      store.setColorOverride(false)
+      store.setBackendOverride('depth-anything-3')
+
+      await store.runSyntheticTest()
+
+      expect(reconstruct).toHaveBeenCalledWith(
+        expect.objectContaining({ backend: 'synthetic', output: 'mesh' }),
+      )
+      expect(store.presetId).toBe('object-scan')
+      expect(store.qualityOverride).toBe('high')
+      expect(store.colorOverride).toBe(false)
+      expect(store.backendOverride).toBe('depth-anything-3')
+    } finally {
+      delete (globalThis as unknown as { window?: unknown }).window
+    }
   })
 })

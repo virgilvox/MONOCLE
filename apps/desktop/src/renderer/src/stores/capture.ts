@@ -6,6 +6,10 @@ import { formatFromPath, type MeshFormat } from '../lib/meshFormat'
 import { coerceOutput, DA3_BACKEND, GAUSSIAN_CHECKPOINT } from '../lib/outputs'
 import { DEFAULT_PRESET, SCAN_PRESETS, type Quality } from '../lib/presets'
 import { resolveScanBackend } from '../lib/scanEngine'
+import type { ReconstructRequest } from '../../../shared/ipc'
+
+/** The dependency-free backend the pipeline smoke test runs. */
+const SYNTHETIC_BACKEND = 'synthetic'
 
 /**
  * Holds the current capture session: the chosen preset, an optional backend
@@ -163,22 +167,42 @@ export const useCaptureStore = defineStore('capture', () => {
 
   /** Run a reconstruction on the sidecar with the active preset's settings. */
   async function runReconstruction(): Promise<void> {
+    await reconstructWith({
+      backend: effectiveBackend.value,
+      quality: quality.value,
+      color: color.value,
+      // Only Depth Anything 3 has selectable checkpoint sizes.
+      checkpoint: usesCheckpoint.value ? effectiveCheckpoint.value : undefined,
+      device: device.value,
+      output: effectiveOutput.value,
+      sessionId: sessionId.value ?? undefined,
+    })
+  }
+
+  /**
+   * The pipeline smoke test: build the known synthetic mesh without a camera.
+   * It is a one-shot request and deliberately leaves the preset and every
+   * advanced override alone, so running a diagnostic never rewrites the
+   * user's scan settings.
+   */
+  async function runSyntheticTest(): Promise<void> {
+    await reconstructWith({
+      backend: SYNTHETIC_BACKEND,
+      quality: quality.value,
+      color: false,
+      device: device.value,
+      output: 'mesh',
+    })
+  }
+
+  async function reconstructWith(request: ReconstructRequest): Promise<void> {
     reconstructing.value = true
     reconstructError.value = null
     result.value = null
     meshData.value = null
     savedPath.value = null
     try {
-      const res = await window.api.sidecar.reconstruct({
-        backend: effectiveBackend.value,
-        quality: quality.value,
-        color: color.value,
-        // Only Depth Anything 3 has selectable checkpoint sizes.
-        checkpoint: usesCheckpoint.value ? effectiveCheckpoint.value : undefined,
-        device: device.value,
-        output: effectiveOutput.value,
-        sessionId: sessionId.value ?? undefined,
-      })
+      const res = await window.api.sidecar.reconstruct(request)
       result.value = res
       // Prefer the previewPath the backend nominates (GLB for color, else STL).
       const previewSource = res.previewPath ?? res.meshPath
@@ -295,6 +319,7 @@ export const useCaptureStore = defineStore('capture', () => {
     effectiveBackend,
     usesCamera,
     selectPreset,
+    runSyntheticTest,
     setBackendOverride,
     setQualityOverride,
     setColorOverride,

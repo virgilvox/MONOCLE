@@ -58,7 +58,7 @@ await step('wait for engine ready', () =>
   page.getByText('Ready', { exact: false }).first().waitFor({ timeout: 45000 }),
 )
 // The synthetic pipeline test is a button in the Advanced disclosure now; it
-// selects the synthetic preset and reconstructs in one click.
+// runs the synthetic backend as a one-shot without touching the preset.
 await step('run synthetic test', async () => {
   await page.getByRole('button', { name: /advanced/i }).click({ timeout: 6000 })
   await page.getByRole('button', { name: /run synthetic test/i }).click({ timeout: 6000 })
