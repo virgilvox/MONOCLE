@@ -36,7 +36,6 @@ def _config() -> BackendConfig:
         commercial_use=True,
         mono=True,
         multiview=True,
-        needs_poses=False,
         device="cpu",
         dtype="fp16",
     )

@@ -63,7 +63,7 @@ backends via a single reusable `PosedDepthBackend` that treats depth as an
 on-disk metric artifact (16-bit mm) alongside RGB, fused through the existing
 `PosedDepthFrame` contract. Stereo webcams are the first shippable input
 (OpenCV `StereoSGBM`, BSD). **First step:** `backends/posed_depth.py` that globs
-`frame_*.png` + sibling metric `depth_*.png`, loads `poses.json`, and fuses via
+`frame_*.png` + sibling metric `depth_*.png`, loads poses from the source, and fuses via
 the existing `integrate_depth_frames` path (mirroring `walkaround.py`).
 
 ## M0: Foundation and running shell (done)
@@ -179,12 +179,10 @@ See [DESIGN.md](DESIGN.md); the audit that drove it is [UX-AUDIT.md](UX-AUDIT.md
 
 ## M3: Additional methods
 
-- Pose / SLAM seam (in progress): a `PoseEstimator` interface feeds `poses.json`
-  into a `needs_poses` backend, so a pose source is a swappable module, not an
-  engine fork. Done: the seam, a CPU `OrbVisualOdometry` estimator, the
-  `MASt3RSlamPoseEstimator` stub behind the `slam` extra, and the server pose
-  stage. Remaining: a walk-around backend that consumes the poses, and scale
-  alignment between VO poses and monocular depth. See [SLAM.md](SLAM.md).
+- Pose / SLAM: the `poses.json` seam and the MASt3R stub were removed in the
+  overhaul (no backend used them); pose lives with each recipe. Next is the
+  masked PnP tracker in [OVERHAUL-PLAN.md](OVERHAUL-PLAN.md) Phase 3. See
+  [SLAM.md](SLAM.md).
 - Object-sweep masking pass for object-centric scans.
 - Turntable method: WebSerial motor control, known-angle pose, no marker in frame.
 - Marker-mat fallback: ChArUco pose plus silhouette carving for low-end hardware.

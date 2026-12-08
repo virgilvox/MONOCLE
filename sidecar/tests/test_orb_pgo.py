@@ -15,7 +15,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from monocle_sidecar.pose import OrbPgoPoseEstimator, make_estimator
+from monocle_sidecar.pose import OrbPgoPoseEstimator
 from monocle_sidecar.pose.loop_closure import Keyframe
 from monocle_sidecar.pose.metric_scale import DepthAffine
 from monocle_sidecar.pose.orb_pgo import refine_poses
@@ -65,10 +65,6 @@ def _keyframe(index, points, descriptors, pose_wc) -> Keyframe:
         k=k,
         disparity=disparity,
     )
-
-
-def test_orb_pgo_is_selectable():
-    assert isinstance(make_estimator("orb-pgo"), OrbPgoPoseEstimator)
 
 
 def test_estimate_rejects_empty_frames():

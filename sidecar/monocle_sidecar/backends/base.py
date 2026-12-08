@@ -30,7 +30,6 @@ class BackendConfig:
     commercial_use: bool
     mono: bool
     multiview: bool
-    needs_poses: bool
     device: str
     dtype: str
 
@@ -65,7 +64,6 @@ def backend_info(config: BackendConfig) -> dict[str, Any]:
         "capabilities": {
             "mono": config.mono,
             "multiview": config.multiview,
-            "needsPoses": config.needs_poses,
         },
     }
 

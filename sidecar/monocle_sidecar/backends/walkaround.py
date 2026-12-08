@@ -27,20 +27,8 @@ an earlier viewpoint can be closed instead of drifting open:
      camera-from-world pose, and the posed frames integrate into one TSDF volume,
      which is then cleaned and exported.
 
-Why call the estimator in-backend rather than the ``needs_poses`` seam
---------------------------------------------------------------------
-The documented seam writes ``poses.json`` (camera-from-world extrinsics only) and
-lets a backend read it back. That is not enough here: fusion depth must be built
-on the *same* disparity-to-metric-depth affine the poses were scaled with, or the
-camera baselines and the depth maps disagree in scale and a fixed surface lands
-in a different world position in every view, which is precisely the garbled
-fusion ``pose/metric_scale.py`` exists to prevent. ``poses.json`` cannot carry
-that affine. Running the estimator here returns the optimized poses *and* the
-frozen affine *and* the per-keyframe disparities together, so depth and motion
-share one metric, and the Depth Anything inference the pose pass already did is
-reused instead of run a second time. Fusion still consumes ``PosedDepthFrame`` via
-``integrate_depth_frames``; the engine is not forked. The backend therefore stays
-``needs_poses = false`` so the server does not also run a redundant pose stage.
+The two passes share one Depth Anything V2 disparity per keyframe and one frozen
+depth affine, so camera baselines and fused depth agree in scale.
 
 The live/streaming path (``live.py``, ``liveReconstruct``) is untouched: it stays
 greedy because it is online and cannot look ahead to close a loop.

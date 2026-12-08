@@ -3,6 +3,16 @@
 Research memo. Scope: adding real camera pose / SLAM to MONOCLE's markerless
 walk-around capture, and where it fits the existing backend and fusion seams.
 
+> **Status, December 2026 (overhaul Phase 2).** The `poses.json` seam this memo
+> describes is gone: the server pose stage, `needs_poses` / `needsPoses`,
+> `IdentityPoseEstimator`, the `MASt3RSlamPoseEstimator` stub, and the `slam`
+> extra were removed because no backend used them (every backend self-poses).
+> Pose now lives with the recipe that needs it: `live.LiveWalkFusion` for the
+> default Object scan, `pose/orb_pgo.py` for the opt-in loop-closed path, and
+> shared two-view geometry in `geometry/two_view.py`. The landscape and the
+> scale-alignment notes below still hold; the masked PnP tracker of
+> [OVERHAUL-PLAN.md](OVERHAUL-PLAN.md) Phase 3 is the next pose work.
+
 ## The problem
 
 MONOCLE's multi-view path (`backends/multiview.py`) runs a Depth Anything 3 class

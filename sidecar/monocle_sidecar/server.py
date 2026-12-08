@@ -48,18 +48,6 @@ def build_server(stream: FramedStream, registry: Registry | None = None) -> RpcS
                 # would block the loop for exactly the window DEFERRED exists to
                 # keep open. An unknown backend still errors through respond_error.
                 backend = backends.instantiate(params["backend"])
-                # A backend that needs external poses gets them from a configured
-                # estimator first; the poses land in poses.json for it to read.
-                # Imported lazily so the core (health, listBackends) stays
-                # dependency-free and runs on a bare Python without numpy.
-                if backend.config.needs_poses and "framesDir" in params:
-                    from .pose.pipeline import run_pose_stage
-
-                    run_pose_stage(
-                        Path(params["framesDir"]),
-                        str(params.get("poseEstimator", "orb")),
-                        server.notify,
-                    )
                 result = backend.reconstruct(params, server.notify, cancel_event.is_set)
                 server.respond(request_id, result)
             except Cancelled:

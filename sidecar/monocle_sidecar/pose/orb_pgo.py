@@ -151,8 +151,7 @@ class OrbPgoPoseEstimator(PoseEstimator):
     def estimate(self, frames: Sequence[FrameRef]) -> PoseResult:
         """Loop-closed world-from-camera poses; the PoseEstimator contract.
 
-        Delegates to ``estimate_with_scale`` and drops the metric context, so the
-        pose-only seam (``pipeline.run_pose_stage`` -> ``poses.json``) is unchanged.
+        Delegates to ``estimate_with_scale`` and drops the metric context.
         """
         return self.estimate_with_scale(frames).poses
 

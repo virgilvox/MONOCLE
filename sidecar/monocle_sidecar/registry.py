@@ -62,7 +62,6 @@ def _parse_config(entry: dict[str, Any]) -> BackendConfig:
         commercial_use=bool(entry["commercial_use"]),
         mono=bool(entry.get("mono", False)),
         multiview=bool(entry.get("multiview", False)),
-        needs_poses=bool(entry.get("needs_poses", False)),
         device=entry.get("device", "auto"),
         dtype=entry.get("dtype", "fp32"),
     )

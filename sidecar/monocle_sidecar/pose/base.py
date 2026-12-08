@@ -10,7 +10,7 @@ lets a longer walk-around stay globally consistent.
 This module defines that seam. A PoseEstimator turns a sequence of frame
 references (image path plus optional intrinsics) into one 4x4 pose per frame.
 Keeping the surface this small is deliberate: a SLAM method becomes a new
-estimator plus a backend that sets needs_poses, never a change to fusion.
+estimator, never a change to fusion.
 
 Pose convention
 ---------------
@@ -97,8 +97,8 @@ class PoseResult:
 class PoseEstimator(ABC):
     """Recover one world-from-camera pose per frame for a capture.
 
-    Concrete estimators range from the trivial (IdentityPoseEstimator, a
-    static-camera assumption) to a full SLAM tracker with loop closure. The
+    Concrete estimators range from plain visual odometry to a tracker with loop
+    closure. The
     method is intentionally batch-shaped: it takes the whole ordered sequence so
     an estimator that maintains a map across frames (every real SLAM method) has
     the context it needs, while a per-frame estimator can simply loop.

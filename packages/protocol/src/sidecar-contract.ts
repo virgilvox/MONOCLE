@@ -69,8 +69,6 @@ export interface BackendCapabilities {
   mono: boolean
   /** Multi-view geometry from several frames at once. */
   multiview: boolean
-  /** Requires camera poses supplied by an upstream stage. */
-  needsPoses: boolean
 }
 
 export interface BackendInfo {
