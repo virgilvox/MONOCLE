@@ -1,0 +1,78 @@
+"""The reconstruction engines the harness compares, built for one fixture.
+
+    walk       LiveWalkFusion, the shipped Object scan
+    object     ObjectScanFusion with the fixture's true masks: the tracker and
+               fusion alone, with perfect segmentation
+    object-bg  ObjectScanFusion with masks from the empty-scene frame
+               (still-camera fixtures only)
+
+The object engines track whatever holds still relative to the object: the
+object itself when it turns in front of a still camera, the whole scene when
+the camera moves around it. On the orbit fixtures with Depth Anything V2
+depth, tracking the scene cut the per-step rotation error from 0.4 to 1.5
+degrees to 0.06 to 0.32, and placed all 36 blob frames where tracking the
+object placed 23.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from .fixtures import Fixture
+
+ENGINES = ("walk", "object", "object-bg")
+
+
+def needs_still_camera(engine: str) -> bool:
+    """Whether ``engine`` only works when the camera holds still."""
+    return engine == "object-bg"
+
+
+def tracking_target(mode: str) -> str:
+    """What an object engine tracks for a capture mode (``orbit`` moves the
+    camera, ``turntable`` turns the object)."""
+    return "scene" if mode == "orbit" else "object"
+
+
+def engine_factory(fixture: Fixture, engine: str, depth_runner: Any) -> tuple[Callable[[Path], Any], list[Any]]:
+    """A ``fusion_factory`` for WalkaroundBackend, and the list each engine it
+    builds is appended to, so the harness can read the poses back."""
+    from monocle_sidecar.live import LiveWalkFusion
+    from monocle_sidecar.models.mask.background_diff import BackgroundDifference
+    from monocle_sidecar.tracking.object_fusion import ObjectScanFusion
+
+    if engine not in ENGINES:
+        raise ValueError(f"engine must be one of {ENGINES}, got {engine!r}")
+    if needs_still_camera(engine) and fixture.mode != "turntable":
+        raise ValueError(f"{engine} needs a still camera; {fixture.name} moves it")
+    built: list[Any] = []
+
+    def factory(frames_dir: Path) -> Any:
+        if engine == "walk":
+            made = LiveWalkFusion(depth_runner=depth_runner, frames_dir=frames_dir)
+        else:
+            masks = true_masks(fixture) if engine == "object" else BackgroundDifference(fixture.background())
+            made = ObjectScanFusion(
+                depth_runner=depth_runner,
+                frames_dir=frames_dir,
+                mask_provider=masks,
+                track_on=tracking_target(fixture.mode),
+            )
+        built.append(made)
+        return made
+
+    return factory, built
+
+
+def true_masks(fixture: Fixture) -> Callable[[Path, np.ndarray], np.ndarray]:
+    """A mask provider that returns the fixture's rendered object masks."""
+    index = {path.name: i for i, path in enumerate(fixture.frames)}
+
+    def provide(path: Path, _rgb: np.ndarray) -> np.ndarray:
+        return fixture.mask(index[Path(path).name])
+
+    return provide

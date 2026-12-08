@@ -125,6 +125,22 @@ def test_fixture_round_trips_through_disk(tmp_path):
     assert (root / "frame_00000.png").stat().st_mtime_ns == stamp
 
 
+def test_the_empty_scene_frame_drops_only_the_object():
+    pytest.importorskip("open3d")
+    cv2 = pytest.importorskip("cv2")
+    from monocle_eval.render import SceneRenderer
+
+    renderer = SceneRenderer("box", replace(_SMALL, mode="turntable"))
+    full = renderer.render(0)
+    empty = renderer.render(0, with_object=False)
+    assert not empty.mask.any()
+    diff = np.abs(full.rgb.astype(int) - empty.rgb.astype(int)).sum(axis=2)
+    near = cv2.dilate(full.mask.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+    assert diff[full.mask].mean() > 20  # the object is gone
+    assert diff[~near].mean() < 12  # elsewhere only sensor noise differs
+    assert diff[~near].mean() > 0  # ...which is fresh, not copied
+
+
 def test_a_shorter_rerender_leaves_no_stale_frames(tmp_path):
     pytest.importorskip("open3d")
     from monocle_eval.fixtures import load_fixture, write_fixture

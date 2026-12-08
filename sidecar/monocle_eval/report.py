@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .fixtures import GENERATOR_VERSION
-from .runner import TAU_M
+from .scoring import TAU_M
 
 
 def _num(value: Any, fmt: str = "{:.2f}") -> str:
@@ -31,6 +31,7 @@ def _row(record: dict[str, Any]) -> list[str]:
     refined = surface.get("refined") or {}
     return [
         record["fixture"],
+        record.get("engine", "walk"),
         record["depth"],
         f"{pose['placed']}/{pose['total']}",
         _num(pose["rel_rot_err_median_deg"]),
@@ -47,6 +48,7 @@ def _row(record: dict[str, Any]) -> list[str]:
 
 _HEADER = [
     "fixture",
+    "engine",
     "depth",
     "placed",
     "rot err (deg)",
@@ -73,11 +75,11 @@ def _mean(values: list[float]) -> float | None:
 
 
 def summary_by_mode(records: list[dict[str, Any]]) -> list[list[str]]:
-    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    groups: dict[tuple[str, str, str], list[dict]] = defaultdict(list)
     for record in records:
-        groups[(record["mode"], record["depth"])].append(record)
+        groups[(record["mode"], record.get("engine", "walk"), record["depth"])].append(record)
     rows = []
-    for (mode, depth), group in sorted(groups.items()):
+    for (mode, engine, depth), group in sorted(groups.items()):
         tracked = [
             ((r.get("surface") or {}).get("tracked") or {}).get("fscore", 0.0) if not r.get("error") else 0.0
             for r in group
@@ -85,6 +87,7 @@ def summary_by_mode(records: list[dict[str, Any]]) -> list[list[str]]:
         rows.append(
             [
                 mode,
+                engine,
                 depth,
                 str(len(group)),
                 str(sum(1 for r in group if not r.get("error"))),
@@ -108,7 +111,8 @@ def render_markdown(records: list[dict[str, Any]], title: str = "Reconstruction 
         "",
     ]
     lines += _table(
-        ["mode", "depth", "runs", "meshes", "frames placed", "mean F tracked"], summary_by_mode(records)
+        ["mode", "engine", "depth", "runs", "meshes", "frames placed", "mean F tracked"],
+        summary_by_mode(records),
     )
     lines += ["", "## Every run", ""]
     lines += _table(_HEADER, [_row(r) for r in records])

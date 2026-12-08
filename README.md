@@ -170,7 +170,10 @@ scripts/build-signed.sh                            # signed (env-driven), see do
     a synthetic orbit and fails if it regresses (also a CI job).
   - `python -m monocle_eval baseline` renders every synthetic fixture (exact
     depth, poses, and masks) and writes the scoreboard to `sidecar/.eval/`.
-    The committed numbers are in [docs/baseline/](docs/baseline/README.md).
+    `--engine walk,object,object-bg` compares the shipped engine with the
+    Phase 3 object engine; `--reuse-depth` infers Depth Anything V2 once per
+    fixture. The committed numbers are in
+    [docs/baseline/](docs/baseline/README.md).
   - `python -m monocle_eval bench` times the ONNX models on the CPU and Core ML
     providers; `pnpm --filter @monoclejs/desktop bench:live-depth` times the
     in-app WebGPU path.

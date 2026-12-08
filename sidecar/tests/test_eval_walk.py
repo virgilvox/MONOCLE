@@ -44,9 +44,9 @@ def orbit_box(tmp_path_factory):
 
 
 def test_orbit_with_exact_depth_reconstructs_the_object(orbit_box, tmp_path):
-    from monocle_eval.runner import run_walk
+    from monocle_eval.runner import run_fixture
 
-    record = run_walk(orbit_box, "gt", tmp_path)
+    record = run_fixture(orbit_box, "gt", tmp_path)
     assert record["error"] is None
     pose = record["pose"]
     assert pose["placed_ratio"] >= GT_MIN_PLACED_RATIO, pose
@@ -72,7 +72,7 @@ def test_placed_poses_start_at_the_anchor(orbit_box):
 
 def test_orbit_with_depth_anything(orbit_box, tmp_path):
     pytest.importorskip("onnxruntime")
-    from monocle_eval.runner import run_walk
+    from monocle_eval.runner import run_fixture
     from monocle_sidecar.models.depth.da2_onnx import resolve_model_path
 
     try:
@@ -80,7 +80,7 @@ def test_orbit_with_depth_anything(orbit_box, tmp_path):
     except Exception as error:  # noqa: BLE001 - no weights, no network
         pytest.skip(f"Depth Anything V2 weights unavailable: {error}")
 
-    record = run_walk(orbit_box, "da2", tmp_path)
+    record = run_fixture(orbit_box, "da2", tmp_path)
     assert record["error"] is None
     assert record["pose"]["placed_ratio"] >= DA2_MIN_PLACED_RATIO, record["pose"]
     assert record["surface"]["refined"]["fscore"] >= DA2_MIN_SHAPE_FSCORE, record["surface"]

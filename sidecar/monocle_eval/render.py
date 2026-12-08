@@ -178,15 +178,24 @@ class SceneRenderer:
             for offset in ((-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25))
         ]
 
-    def render(self, index: int) -> RenderedFrame:
+    def render(self, index: int, with_object: bool = True) -> RenderedFrame:
+        """Frame ``index`` of the capture. ``with_object=False`` draws the same
+        view with the object taken away (the plate stays), the empty-scene
+        reference a still-camera capture records before the object goes in."""
         o3d = self._o3d
         camera_from_world, world_from_object = self.path[index]
         scene = o3d.t.geometry.RaycastingScene()
         object_from_world = np.linalg.inv(world_from_object)
+        # Geometry ids follow the order parts are added, so keep the part list
+        # in step with the scene for shading.
+        parts = []
         for part, mesh in zip(self.parts, self._tensor_meshes):
+            if part.is_object and not with_object:
+                continue
             if part.moves_with_object:
                 mesh = mesh.clone().transform(o3d.core.Tensor(world_from_object))
             scene.add_triangles(mesh)
+            parts.append(part)
 
         # Depth, mask, and ids from one ray per pixel center.
         rays, _, _ = _pixel_rays(self._center_dirs, camera_from_world)
@@ -196,16 +205,17 @@ class SceneRenderer:
         missed = ~np.isfinite(t_hit)
         shape = (self.capture.height, self.capture.width)
         depth = np.where(missed, 0.0, t_hit).astype(np.float32).reshape(shape)
-        mask = (~missed & (ids == 0)).reshape(shape)
+        mask = (~missed & (ids == 0)).reshape(shape) if with_object else np.zeros(shape, dtype=bool)
 
         # Color from a 2x2 supersample, so edges are antialiased like a real lens.
         color = np.zeros((rays.shape[0], 3))
         for dirs_cam in self._sample_dirs:
-            color += self._shade(scene, camera_from_world, object_from_world, dirs_cam)
+            color += self._shade(scene, parts, camera_from_world, object_from_world, dirs_cam)
         color /= len(self._sample_dirs)
 
         rgb = color.reshape(shape + (3,)) * 255.0
-        rng = np.random.default_rng((self.seed, index))
+        # The empty-scene frame gets its own sensor noise, as a separate exposure would.
+        rng = np.random.default_rng((self.seed, index) if with_object else (self.seed, index, 1))
         rgb = rgb + rng.normal(0.0, _NOISE_SIGMA, rgb.shape)
         if self.capture.masked:
             rgb[~mask] = 0.0
@@ -214,7 +224,7 @@ class SceneRenderer:
         camera_from_object = camera_from_world @ world_from_object
         return RenderedFrame(rgb=rgb, depth=depth, mask=mask, camera_from_object=camera_from_object)
 
-    def _shade(self, scene: Any, camera_from_world, object_from_world, dirs_cam) -> np.ndarray:
+    def _shade(self, scene: Any, parts, camera_from_world, object_from_world, dirs_cam) -> np.ndarray:
         o3d = self._o3d
         rays, dirs, eye = _pixel_rays(dirs_cam, camera_from_world)
         hit = scene.cast_rays(o3d.core.Tensor(rays))
@@ -228,7 +238,7 @@ class SceneRenderer:
         flip = np.einsum("ij,ij->i", normals, dirs) > 0
         normals[flip] *= -1.0
         light = _AMBIENT + (1.0 - _AMBIENT) * np.clip(normals @ _LIGHT_DIR, 0.0, 1.0)
-        for gid, part in enumerate(self.parts):
+        for gid, part in enumerate(parts):
             sel = found & (ids == gid)
             if not sel.any():
                 continue

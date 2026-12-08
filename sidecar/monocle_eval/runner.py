@@ -1,10 +1,11 @@
-"""Run a shipped recipe on a fixture and score it.
+"""Run one engine on a fixture, or the shipped engine on a real capture.
 
-The default Object scan is run end to end through ``WalkaroundBackend``, the
-same entry point the app's ``reconstruct`` RPC uses, including mesh cleanup and
-export. Only the depth source is swapped (ground truth or recorded Depth
-Anything V2) through the backend's ``fusion_factory`` seam, which also exposes
-the per-frame poses for scoring.
+Every run goes end to end through ``WalkaroundBackend``, the entry point the
+app's ``reconstruct`` RPC uses, including mesh cleanup and export. The harness
+swaps two things through the backend's ``fusion_factory`` seam: the engine
+(:mod:`.engines`) and the depth source (ground truth or recorded Depth
+Anything V2). The factory also hands back the engine, whose per-frame poses
+are scored with the mesh (:mod:`.scoring`).
 """
 
 from __future__ import annotations
@@ -15,39 +16,32 @@ from typing import Any
 
 import numpy as np
 
-from .align import Alignment, transform_points
-from .depth_sources import GroundTruthDepth, RecordingDepth, stride_for
+from .depth_sources import GroundTruthDepth, RecordingDepth
+from .engines import engine_factory
 from .fixtures import Fixture
-from .metrics import (
-    depth_drift,
-    longest_run,
-    mesh_health,
-    object_region,
-    pose_metrics,
-    surface_metrics,
-)
+from .metrics import longest_run, mesh_health, pose_metrics
+from .scoring import recorded_depth_drift, score_mesh
 
 WALK_BACKEND = "depth-anything-v2-walk"
 DEPTH_SOURCES = ("gt", "da2")
-# Surface scoring: F-score threshold, sample counts, and the object crop.
-TAU_M = 0.005
-_SAMPLES = 30_000
-_CROP_MARGIN_M = 0.02
-# Points at or below this height belong to the plate or table, not the object.
-_FLOOR_Z_M = 0.003
-_ICP_MAX_DIST_M = 0.01
 
 
-def run_walk(fixture: Fixture, depth: str, work_dir: Path) -> dict[str, Any]:
-    """Reconstruct ``fixture`` with the walk-around recipe and score it.
+def run_fixture(
+    fixture: Fixture, depth: str, work_dir: Path, engine: str = "walk", depth_cache: Path | None = None
+) -> dict[str, Any]:
+    """Reconstruct ``fixture`` with one engine and score it.
 
     Args:
         fixture: a loaded fixture.
         depth: ``gt`` for exact depth, ``da2`` for the shipped Depth Anything V2.
         work_dir: parent folder for this run's outputs.
+        engine: one of :data:`.engines.ENGINES`.
+        depth_cache: keep Depth Anything V2 output here between runs (keyed by
+            pixels), so several engines on one fixture infer once. The time
+            recorded then excludes inference for every run after the first.
     """
     from monocle_sidecar.backends.walkaround import WalkaroundBackend
-    from monocle_sidecar.live import DepthRunner, LiveWalkFusion
+    from monocle_sidecar.live import DepthRunner
     from monocle_sidecar.registry import Registry
 
     if depth not in DEPTH_SOURCES:
@@ -56,17 +50,11 @@ def run_walk(fixture: Fixture, depth: str, work_dir: Path) -> dict[str, Any]:
     if depth == "gt":
         runner = GroundTruthDepth(fixture)
     else:
-        runner = RecordingDepth(DepthRunner(frames_dir=fixture.root), fixture)
-
-    engines: list[Any] = []
-
-    def factory(frames_dir: Path) -> Any:
-        engine = LiveWalkFusion(depth_runner=runner, frames_dir=frames_dir)
-        engines.append(engine)
-        return engine
+        runner = RecordingDepth(DepthRunner(frames_dir=fixture.root, cache_dir=depth_cache), fixture)
+    factory, engines = engine_factory(fixture, engine, runner)
 
     backend = WalkaroundBackend(Registry.load().config(WALK_BACKEND), fusion_factory=factory)
-    out_dir = Path(work_dir) / f"{fixture.name}--{depth}"
+    out_dir = Path(work_dir) / f"{fixture.name}--{engine}--{depth}"
     params = {
         "framesDir": str(fixture.root),
         "outputDir": str(out_dir),
@@ -89,6 +77,7 @@ def run_walk(fixture: Fixture, depth: str, work_dir: Path) -> dict[str, Any]:
         "fixture": fixture.name,
         "object": fixture.object_name,
         "mode": _mode_label(fixture),
+        "engine": engine,
         "depth": depth,
         "seconds": seconds,
         "error": error,
@@ -98,9 +87,9 @@ def run_walk(fixture: Fixture, depth: str, work_dir: Path) -> dict[str, Any]:
         "surface": None,
     }
     if result is not None:
-        record["health"], record["surface"] = _score_mesh(fixture, Path(result["pointCloudPath"]), alignment)
+        record["health"], record["surface"] = score_mesh(fixture, Path(result["pointCloudPath"]), alignment)
     if isinstance(runner, RecordingDepth):
-        record["depth_drift"] = _drift(fixture, runner)
+        record["depth_drift"] = recorded_depth_drift(fixture, runner)
     return record
 
 
@@ -112,72 +101,6 @@ def _mode_label(fixture: Fixture) -> str:
     if capture.get("plate") == "charuco":
         label += "+board"
     return label
-
-
-def _sample(mesh: Any, count: int) -> np.ndarray:
-    import trimesh
-
-    points, _ = trimesh.sample.sample_surface(mesh, count, seed=0)
-    return np.asarray(points, dtype=np.float64)
-
-
-def _score_mesh(fixture: Fixture, mesh_path: Path, alignment: Alignment | None):
-    import trimesh
-
-    recon = trimesh.load(mesh_path, force="mesh", process=False)
-    # Exports are in the y-up viewer frame; the track lives in the fusion
-    # (OpenCV) frame. The conversion is its own inverse.
-    from monocle_sidecar.outputs.mesh_export import to_viewer_frame
-
-    recon.vertices = to_viewer_frame(np.asarray(recon.vertices))
-    health = mesh_health(np.asarray(recon.vertices), np.asarray(recon.faces))
-    if alignment is None or len(recon.faces) == 0:
-        return health, None
-
-    truth_mesh = trimesh.load(fixture.object_mesh_path, force="mesh")
-    truth = _sample(truth_mesh, _SAMPLES)
-    # The base rests on the plate and is never seen; do not count it as missed.
-    truth = truth[truth[:, 2] > _FLOOR_Z_M]
-    points = transform_points(alignment.matrix, _sample(recon, _SAMPLES))
-    lo, hi = truth_mesh.bounds
-    region = object_region(points, lo, hi, _CROP_MARGIN_M, _FLOOR_Z_M)
-    on_object = points[region]
-    surface: dict[str, Any] = {
-        "outside_fraction": float(1.0 - region.mean()),
-        "scale": alignment.scale,
-        "tracked": surface_metrics(on_object, truth, TAU_M),
-        "refined": None,
-    }
-    if len(on_object) >= 100:
-        surface["refined"] = surface_metrics(_icp(on_object, truth), truth, TAU_M)
-    return health, surface
-
-
-def _icp(source: np.ndarray, target: np.ndarray) -> np.ndarray:
-    """Rigidly refine ``source`` onto ``target``. Scores after this measure shape
-    alone; the tracked scores also include pose and scale error."""
-    import open3d as o3d
-
-    src = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(source))
-    tgt = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(target))
-    reg = o3d.pipelines.registration.registration_icp(
-        src,
-        tgt,
-        _ICP_MAX_DIST_M,
-        np.eye(4),
-        o3d.pipelines.registration.TransformationEstimationPointToPoint(),
-    )
-    return transform_points(np.asarray(reg.transformation), source)
-
-
-def _drift(fixture: Fixture, runner: RecordingDepth) -> dict[str, Any]:
-    depths, masks = {}, {}
-    for index in runner.outputs:
-        depth = fixture.depth(index)
-        step = stride_for(*depth.shape)
-        depths[index] = depth[::step, ::step]
-        masks[index] = fixture.mask(index)[::step, ::step]
-    return depth_drift(runner.outputs, depths, masks)
 
 
 def score_capture(frames_dir: Path, work_dir: Path) -> dict[str, Any]:

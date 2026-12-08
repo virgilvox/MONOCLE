@@ -29,7 +29,9 @@ from .scenes import FixtureSpec
 
 # Bump when rendering changes in a way that changes the pixels, so cached
 # fixture folders are regenerated instead of silently reused.
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
+# The empty-scene reference for still-camera masks (see models/mask/background_diff.py).
+BACKGROUND_FILE = "background.png"
 
 # OpenCV camera axes (x right, y down, z forward) to OpenGL (x right, y up,
 # z back) and back; the matrix is its own inverse.
@@ -76,6 +78,13 @@ class Fixture:
 
         with Image.open(self.root / "masks" / self.frames[index].name) as handle:
             return np.asarray(handle) > 127
+
+    def background(self) -> np.ndarray:
+        """The empty scene from the first frame's camera (plate in, object out)."""
+        from PIL import Image
+
+        with Image.open(self.root / BACKGROUND_FILE) as handle:
+            return np.asarray(handle.convert("RGB"))
 
     def rgb(self, index: int) -> np.ndarray:
         from PIL import Image
@@ -141,6 +150,7 @@ def write_fixture(spec: FixtureSpec, parent: Path, overwrite: bool = False) -> P
             }
         )
 
+    Image.fromarray(renderer.render(0, with_object=False).rgb).save(root / BACKGROUND_FILE)
     (root / "intrinsics.json").write_text(json.dumps(intr, indent=2), encoding="utf-8")
     transforms = {
         "camera_model": "OPENCV",

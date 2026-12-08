@@ -1,7 +1,7 @@
 """Command line for the evaluation harness.
 
     python -m monocle_eval fixtures            render every baseline fixture
-    python -m monocle_eval baseline            run and score the walk recipe
+    python -m monocle_eval baseline            run and score engines on every fixture
     python -m monocle_eval score-capture DIR   run the walk recipe on a real capture
     python -m monocle_eval bench               time ONNX models per execution provider
 
@@ -40,19 +40,23 @@ def _cmd_fixtures(args: argparse.Namespace) -> None:
 
 
 def _cmd_baseline(args: argparse.Namespace) -> None:
+    from .engines import needs_still_camera
     from .fixtures import load_fixture, write_fixture
     from .report import write_reports
-    from .runner import run_walk
+    from .runner import run_fixture
 
     records = []
     for spec in _fixture_specs(args.only):
         fixture = load_fixture(write_fixture(spec, args.root / "fixtures"))
-        for depth in args.depth.split(","):
-            record = run_walk(fixture, depth, args.root / "runs")
+        for engine, depth in [(e, d) for e in args.engine.split(",") for d in args.depth.split(",")]:
+            if needs_still_camera(engine) and fixture.mode != "turntable":
+                continue
+            cache = args.root / "depth-cache" if args.reuse_depth else None
+            record = run_fixture(fixture, depth, args.root / "runs", engine, cache)
             pose = record["pose"]
             tracked = ((record.get("surface") or {}).get("tracked") or {}).get("fscore")
             print(
-                f"{spec.name:32s} {depth:4s} placed {pose['placed']:2d}/{pose['total']} "
+                f"{spec.name:32s} {engine:6s} {depth:4s} placed {pose['placed']:2d}/{pose['total']} "
                 f"F {tracked if tracked is None else round(tracked, 3)} "
                 f"{record['seconds']:.0f}s {record['error'] or ''}",
                 flush=True,
@@ -91,9 +95,19 @@ def main(argv: list[str] | None = None) -> None:
     fixtures.add_argument("--force", action="store_true", help="re-render even if current")
     fixtures.set_defaults(func=_cmd_fixtures)
 
-    baseline = sub.add_parser("baseline", help="run and score the walk recipe")
+    baseline = sub.add_parser("baseline", help="run and score engines on every fixture")
     baseline.add_argument("--only", nargs="*", help="substrings of fixture names")
     baseline.add_argument("--depth", default="gt,da2", help="comma list of gt, da2")
+    baseline.add_argument(
+        "--reuse-depth",
+        action="store_true",
+        help="cache Depth Anything output across engines (faster; later runs' times exclude inference)",
+    )
+    baseline.add_argument(
+        "--engine",
+        default="walk",
+        help="comma list of walk (shipped), object (Phase 3, true masks), object-bg (Phase 3, empty-scene masks)",
+    )
     baseline.add_argument("--json", type=Path, help="default: <root>/baseline.json")
     baseline.add_argument("--markdown", type=Path, help="default: <root>/baseline.md")
     baseline.add_argument(

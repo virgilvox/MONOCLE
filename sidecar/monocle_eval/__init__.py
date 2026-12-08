@@ -1,7 +1,7 @@
 """Evaluation harness for MONOCLE reconstruction.
 
 Renders synthetic scan fixtures with exact depth, poses, and object masks, runs
-the shipped reconstruction recipes on them, and scores the results. It exists so
+the reconstruction engines on them, and scores the results. It exists so
 a change to the pipeline is judged by numbers instead of by eye, which is how the
 default scan regressed unnoticed twice.
 
@@ -15,7 +15,10 @@ Modules:
     depth_sources ground-truth and recording depth runners for the live engine
     align         similarity alignment of estimated and true camera tracks
     metrics       pose, surface, mesh-health, and depth-drift scores
-    runner        run a recipe on a fixture and score it
+    engines       the engines compared (shipped, object, object with
+                  background masks) and what each tracks
+    runner        run an engine on a fixture end to end
+    scoring       the exported mesh against the true object, depth drift
     report        turn run results into the baseline dashboard
     bench_onnx    per-frame ONNX model timing across execution providers
 """
