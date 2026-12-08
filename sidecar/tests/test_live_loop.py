@@ -1,0 +1,77 @@
+"""The live scan loop in server._run_live, with the engine faked."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+from monocle_sidecar import live, server
+from monocle_sidecar.outputs import mesh_export
+
+
+class _FakeFusion:
+    def __init__(self, **_kwargs) -> None:
+        self.seen: list[str] = []
+        self.frame_count = 0
+        _FakeFusion.last = self
+
+    def add_frame(self, path: Path):
+        self.seen.append(path.name)
+        self.frame_count += 1
+        return SimpleNamespace(vertices=[0, 1, 2], triangles=[0])
+
+
+class _Notes:
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, dict]] = []
+
+    def notify(self, method: str, params: dict) -> None:
+        self.sent.append((method, params))
+
+
+def _stage(frames: Path, index: int) -> None:
+    (frames / f"frame_{index:05d}.png").write_bytes(b"png")
+
+
+def test_frames_landing_out_of_order_are_all_fused(monkeypatch, tmp_path):
+    monkeypatch.setattr(live, "LiveWalkFusion", _FakeFusion)
+    monkeypatch.setattr(live, "DepthRunner", lambda **_kwargs: None)
+    monkeypatch.setattr(mesh_export, "write_preview", lambda mesh, path: path.write_text("ply"))
+    monkeypatch.setattr(server.time, "sleep", lambda _s: None)
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    _stage(frames, 0)
+    _stage(frames, 2)  # frame 1's write finishes after frame 2's
+
+    polls = iter(range(100))
+
+    def should_cancel() -> bool:
+        n = next(polls)
+        if n == 3:
+            _stage(frames, 1)
+        return n >= 8
+
+    notes = _Notes()
+    params = {"framesDir": str(frames), "outputDir": str(tmp_path / "out"), "jobId": "live-7"}
+    result = server._run_live(params, notes, should_cancel)
+
+    assert sorted(_FakeFusion.last.seen) == ["frame_00000.png", "frame_00001.png", "frame_00002.png"]
+    assert len(_FakeFusion.last.seen) == 3  # none fused twice
+    assert result == {"cancelled": True, "frameCount": 3}
+    updates = [p for m, p in notes.sent if m == "meshUpdate"]
+    assert updates and all(p["jobId"] == "live-7" for p in updates)
+
+
+def test_a_partial_staging_file_is_not_a_frame(monkeypatch, tmp_path):
+    monkeypatch.setattr(live, "LiveWalkFusion", _FakeFusion)
+    monkeypatch.setattr(live, "DepthRunner", lambda **_kwargs: None)
+    monkeypatch.setattr(mesh_export, "write_preview", lambda mesh, path: path.write_text("ply"))
+    monkeypatch.setattr(server.time, "sleep", lambda _s: None)
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    (frames / ".frame_00000.png.part").write_bytes(b"half")
+    polls = iter(range(10))
+    server._run_live(
+        {"framesDir": str(frames), "outputDir": str(tmp_path / "out")}, _Notes(), lambda: next(polls) >= 3
+    )
+    assert _FakeFusion.last.seen == []

@@ -98,6 +98,8 @@ export interface MeshUpdateNote {
   triangleCount: number
   /** How many keyframes have been fused so far. */
   frameCount: number
+  /** The live job that produced this update, so the app can drop a stopped job's late note. */
+  jobId?: string
 }
 
 /** What a reconstruction backend can do, so the UI can adapt. */

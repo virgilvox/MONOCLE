@@ -151,6 +151,35 @@ describe('SidecarSupervisor jobs', () => {
     expect(notes).toHaveLength(1)
   })
 
+  it('drops a mesh update from a live job that has ended', async () => {
+    const { supervisor, requests, pending } = readySupervisor()
+    const shown: unknown[] = []
+    supervisor.on('meshUpdate', (note) => shown.push(note))
+    const first = supervisor.liveReconstruct({ framesDir: 'f', outputDir: 'o' })
+    const firstId = requests[0]!.params.jobId!
+    pending[0]!.resolve({ cancelled: true })
+    await first
+    void supervisor.liveReconstruct({ framesDir: 'f', outputDir: 'o' })
+    const secondId = requests[1]!.params.jobId!
+
+    const note = { meshPath: 'm', vertexCount: 3, triangleCount: 1, frameCount: 25 }
+    supervisor.handleMeshUpdate({ ...note, jobId: firstId })
+    supervisor.handleMeshUpdate({ ...note, jobId: secondId, frameCount: 1 })
+    supervisor.handleMeshUpdate(note) // an untagged note from an older sidecar still shows
+    expect(shown).toEqual([{ ...note, jobId: secondId, frameCount: 1 }, note])
+  })
+
+  it('remembers a cancel that lands before the job starts', async () => {
+    const { supervisor } = readySupervisor()
+    const liveStopped = supervisor.watchCancel('live')
+    const importStopped = supervisor.watchCancel('import')
+    await supervisor.cancel(['live'])
+    expect(liveStopped()).toBe(true)
+    expect(importStopped()).toBe(false)
+    // A watch taken after the cancel starts clean.
+    expect(supervisor.watchCancel('live')()).toBe(false)
+  })
+
   it('rethrows a typed sidecar failure with its kind in the message', async () => {
     const { RpcError } = await import('@monoclejs/protocol')
     const { supervisor, pending } = readySupervisor()

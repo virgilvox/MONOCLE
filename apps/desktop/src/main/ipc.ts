@@ -13,7 +13,7 @@ import {
   type SaveFileRequest,
   type StageFrameRequest,
 } from '../shared/ipc'
-import { isJobKindList } from '../shared/jobs'
+import { isJobKindList, tagError } from '../shared/jobs'
 import type { Da3Pack } from './da3/pack'
 import { handleTrusted } from './ipcGuard'
 import { assertUnderTmp } from './paths'
@@ -60,6 +60,7 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
   handleTrusted(Channel.SessionEnd, (_event, sessionId: string) => sessions.endSession(sessionId))
 
   handleTrusted(Channel.SidecarReconstruct, async (_event, request: ReconstructRequest) => {
+    const cancelled = supervisor.watchCancel('reconstruct')
     // The renderer never handles filesystem paths; main resolves the session.
     // With a sessionId we reconstruct against its staged frames; otherwise we
     // allocate a fresh (empty) session directory as a fallback.
@@ -75,6 +76,7 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
       const session = await sessions.createSession()
       ;({ framesDir, outputDir, cacheDir } = session)
     }
+    if (cancelled()) throw new Error(tagError('cancelled', 'cancelled'))
     return supervisor.reconstruct({
       framesDir,
       backend: request.backend,
@@ -116,11 +118,13 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
   handleTrusted(
     Channel.SidecarPrepareMedia,
     async (_event, request: ImportMediaRequest): Promise<ImportMediaResult> => {
+      const cancelled = supervisor.watchCancel('import')
       const source = approvedMedia.get(request.token)
       if (!source) throw new Error('media selection expired; choose the file again')
       // Imported media gets its own session directory, so its staged keyframes
       // reconstruct through the exact same path as a live capture.
       const session = await sessions.createSession()
+      if (cancelled()) throw new Error(tagError('cancelled', 'cancelled'))
       const { frameCount } = await supervisor.prepareMedia({
         source,
         framesDir: session.framesDir,
@@ -132,7 +136,10 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
 
   handleTrusted(Channel.SidecarLiveReconstruct, async (_event, request: LiveReconstructRequest) => {
     // Live reconstruction always runs against a real capture session's frames.
+    const cancelled = supervisor.watchCancel('live')
     await assertUnderTmp(request.sessionId)
+    // Stop pressed during the path check: the scan is over before it began.
+    if (cancelled()) return
     const { framesDir, outputDir, cacheDir } = sessions.resolve(request.sessionId)
     await supervisor.liveReconstruct({ framesDir, outputDir, cacheDir, color: request.color })
   })

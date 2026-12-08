@@ -107,14 +107,16 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
     fusion = LiveWalkFusion(
         depth_runner=DepthRunner(frames_dir=frames_dir, cache_dir=cache_dir), frames_dir=frames_dir
     )
-    processed = 0
+    # Frames are tracked by name: staging writes can finish out of order, and a
+    # count would skip a frame that lands behind one already processed.
+    seen: set[str] = set()
     version = 0
     while not should_cancel():
-        frames = list_frames(frames_dir)
-        if len(frames) <= processed:
+        fresh = [path for path in list_frames(frames_dir) if path.name not in seen]
+        if not fresh:
             time.sleep(0.25)
             continue
-        for path in frames[processed:]:
+        for path in fresh:
             if should_cancel():
                 break
             try:
@@ -126,7 +128,7 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
                     "log", {"level": "warn", "message": f"live: skipped {path.name}: {error}"}
                 )
                 mesh = None
-            processed += 1
+            seen.add(path.name)
             if mesh is None or len(mesh.triangles) == 0:
                 continue
             version += 1
@@ -140,6 +142,7 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
                     "vertexCount": len(mesh.vertices),
                     "triangleCount": len(mesh.triangles),
                     "frameCount": fusion.frame_count,
+                    "jobId": params.get("jobId"),
                 },
             )
 

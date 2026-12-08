@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -66,7 +66,11 @@ export class SessionManager {
     // never collide on the same filename or overwrite each other's frame.
     const index = state.frameCount++
     const name = `frame_${String(index).padStart(5, '0')}.png`
-    await writeFile(join(state.framesDir, name), data)
+    // Write under a name the sidecar does not list, then rename, so the live
+    // loop polling this folder never decodes a half-written frame.
+    const partial = join(state.framesDir, `.${name}.part`)
+    await writeFile(partial, data)
+    await rename(partial, join(state.framesDir, name))
     return index + 1
   }
 

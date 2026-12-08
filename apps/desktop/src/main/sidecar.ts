@@ -55,6 +55,8 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
   /** Running job ids by kind, so cancel can target one kind of work. */
   private readonly jobs = new Map<JobKind, Set<string>>()
   private nextJobNumber = 1
+  /** Bumped by every `cancel` naming a kind; see `watchCancel`. */
+  private readonly cancelEpochs = new Map<JobKind, number>()
   private status: SidecarStatus = 'stopped'
   private stopping = false
   private restartDelay = 500
@@ -113,7 +115,7 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
       )
       this.client.onNotification<LogNote>(SidecarNotification.Log, (note) => this.emit('log', note))
       this.client.onNotification<MeshUpdateNote>(SidecarNotification.MeshUpdate, (note) =>
-        this.emit('meshUpdate', note),
+        this.handleMeshUpdate(note),
       )
 
       const health = await withTimeout(
@@ -254,6 +256,7 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
    * rejects (or, for live, resolves) on its own. No-op without a ready client.
    */
   async cancel(kinds: readonly JobKind[]): Promise<void> {
+    for (const kind of kinds) this.cancelEpochs.set(kind, (this.cancelEpochs.get(kind) ?? 0) + 1)
     if (!this.client || this.status !== 'ready') return
     for (const kind of kinds) {
       for (const jobId of this.jobs.get(kind) ?? []) {
@@ -264,6 +267,26 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
         }
       }
     }
+  }
+
+  /**
+   * Forward a live mesh update unless it comes from a live job that has ended.
+   * A stopped job can still finish the frame it was fusing, and its late note
+   * must not reach a newer scan's preview.
+   */
+  handleMeshUpdate(note: MeshUpdateNote): void {
+    if (note.jobId && !this.jobs.get('live')?.has(note.jobId)) return
+    this.emit('meshUpdate', note)
+  }
+
+  /**
+   * A check that turns true once `cancel` names `kind` after this call. A caller
+   * that awaits before starting a job (path checks, session setup) uses it, so
+   * a Stop pressed during that wait is not lost to a job not yet registered.
+   */
+  watchCancel(kind: JobKind): () => boolean {
+    const epoch = this.cancelEpochs.get(kind) ?? 0
+    return () => (this.cancelEpochs.get(kind) ?? 0) !== epoch
   }
 
   /**
