@@ -15,6 +15,7 @@
  * sign) is read from a per-model config so this stays one code path.
  */
 import * as ort from 'onnxruntime-web/webgpu'
+import { openFirstBackend, type Backend, type OpenFailure } from './backendChoice'
 import {
   DEFAULT_LIVE_DEPTH_MODEL,
   liveDepthModelConfig,
@@ -109,24 +110,18 @@ async function init(message: InitMessage): Promise<void> {
   // provider, so the backend reported to the UI is the one that really runs;
   // listing both in one session would let onnxruntime fall back silently.
   const attempts: Backend[] = (await webGpuAdapterAvailable()) ? ['webgpu', 'wasm'] : ['wasm']
-  let lastFailure: OpenFailure | null = null
-  let backend: Backend | null = null
-  for (const attempt of attempts) {
-    const opened = await openSession(attempt)
-    if ('session' in opened) {
-      session = opened.session
-      backend = attempt
-      break
-    }
-    lastFailure = opened
-    // A missing model file will be missing for every backend.
-    if (opened.reason === 'missing-model') break
-  }
-  if (!session || !backend) {
-    const failure = lastFailure ?? { reason: 'init-failed', message: 'no backend' }
-    send({ type: 'error', reason: failure.reason, message: failure.message })
+  // onnxruntime-web reads the thread count once, when its wasm runtime first
+  // starts (the WebGPU attempt starts it too), so set it before any attempt.
+  // Threads need cross-origin isolation (COOP/COEP), where SharedArrayBuffer
+  // exists; a wasm fallback after a failed WebGPU session then keeps them.
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? (navigator.hardwareConcurrency ?? 4) : 1
+  const opened = await openFirstBackend(attempts, openSession)
+  if (!('session' in opened)) {
+    send({ type: 'error', reason: opened.reason, message: opened.message })
     return
   }
+  session = opened.session
+  const backend = opened.backend
 
   inputName = session.inputNames[0]!
   outputName = session.outputNames[0]!
@@ -147,9 +142,6 @@ async function init(message: InitMessage): Promise<void> {
   send({ type: 'ready', backend })
 }
 
-type Backend = 'webgpu' | 'wasm'
-type OpenFailure = { reason: 'missing-model' | 'init-failed'; message: string }
-
 /**
  * Fetch the model for one backend and create its session. DA2 has an fp16
  * export for WebGPU (fast, small) and an fp32 export for wasm, whose fp16
@@ -164,10 +156,6 @@ async function openSession(
   const gpu = backend === 'webgpu'
   const modelFile = config.modelFile(gpu)
   const externalFile = config.externalDataFile(gpu)
-  // Only wasm benefits from threads, and only under cross-origin isolation
-  // (COOP/COEP) where SharedArrayBuffer exists.
-  ort.env.wasm.numThreads =
-    !gpu && self.crossOriginIsolated ? (navigator.hardwareConcurrency ?? 4) : 1
 
   let modelBytes: Uint8Array
   let externalBytes: Uint8Array | null = null
