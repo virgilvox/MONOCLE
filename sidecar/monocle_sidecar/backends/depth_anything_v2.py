@@ -17,20 +17,14 @@ the absolute scale of a single-view scan as a placeholder, not a measurement.
 from __future__ import annotations
 
 import math
-import os
 from pathlib import Path
 from typing import Any
 
 from ..core.project import intrinsics_for, require_frames
 from ..fusion.export import write_all
+from ..models.depth.da2_onnx import require_runtime, shared_model
 from ..params import require_depth_window, require_params
 from .base import Backend, Cancelled, Notify, ShouldCancel, require_mesh_output
-
-# Model input side (Depth Anything V2 expects a square 518x518 tensor).
-_INPUT_SIZE = 518
-# ImageNet normalisation, matching the checkpoint's training preprocessing.
-_IMAGENET_MEAN = (0.485, 0.456, 0.406)
-_IMAGENET_STD = (0.229, 0.224, 0.225)
 
 # Default metric window the normalised disparity is mapped into (see caveat).
 _DEFAULT_NEAR_M = 0.2
@@ -44,16 +38,6 @@ _DEFAULT_QUALITY = "balanced"
 # Pixels of border ring dropped before meshing: depth is least reliable at the
 # frame edge, where the model has no context on one side.
 _BORDER_TRIM = 2
-# Fallback horizontal field of view when no intrinsics are supplied.
-
-# Hugging Face repo and in-repo path for the ONNX export.
-_HF_REPO = "onnx-community/depth-anything-v2-small"
-_HF_FILE = "onnx/model.onnx"
-
-_EXTRA_HINT = (
-    "Depth path unavailable: install the 'depth' extra "
-    "(pip install -e '.[depth]') for numpy, pillow and onnxruntime."
-)
 
 
 class DepthAnythingV2Backend(Backend):
@@ -75,7 +59,7 @@ class DepthAnythingV2Backend(Backend):
             params.get("edgeThresholdMeters", _EDGE_FRACTION * (far - near))
         )
 
-        np, ort, Image = _require_deps()
+        np, Image = require_runtime()
         from . import _depth_grid
 
         frames_dir = Path(params["framesDir"])
@@ -92,8 +76,7 @@ class DepthAnythingV2Backend(Backend):
         _check(should_cancel)
 
         notify("progress", {"stage": "infer", "ratio": 0.2, "message": "running depth model"})
-        session = _load_session(ort)
-        disparity = _infer_disparity(np, Image, session, image, width, height)
+        disparity = shared_model().disparity(image)
         depth = _to_metric_depth(np, disparity, near, far)
         depth = _denoise_depth(np, depth, rgb)
         _check(should_cancel)
@@ -128,17 +111,6 @@ def _check(should_cancel: ShouldCancel) -> None:
         raise Cancelled()
 
 
-def _require_deps() -> tuple[Any, Any, Any]:
-    """Import the third-party stack, raising one clear error if any is missing."""
-    try:
-        import numpy as np
-        import onnxruntime as ort
-        from PIL import Image
-    except ImportError as error:
-        raise RuntimeError(_EXTRA_HINT) from error
-    return np, ort, Image
-
-
 def _pick_sharpest(np: Any, Image: Any, frame_paths: list[Path]) -> Any:
     """Return the sharpest frame by variance of its Laplacian.
 
@@ -170,50 +142,6 @@ def _variance_of_laplacian(np: Any, gray: Any) -> float:
         - gray[1:-1, 2:]
     )
     return float(laplacian.var())
-
-
-def _load_session(ort: Any) -> Any:
-    model_path = resolve_model_path()
-    return ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
-
-
-def resolve_model_path() -> str:
-    """Resolve the ONNX weights from MONOCLE_DA2_ONNX or huggingface_hub."""
-    env_path = os.environ.get("MONOCLE_DA2_ONNX")
-    if env_path:
-        if not Path(env_path).exists():
-            raise RuntimeError(f"MONOCLE_DA2_ONNX points to a missing file: {env_path}")
-        return env_path
-    try:
-        from huggingface_hub import hf_hub_download
-    except ImportError as error:
-        raise RuntimeError(
-            "Depth model weights unavailable: set MONOCLE_DA2_ONNX to a local "
-            f"{_HF_REPO} ONNX file, or install huggingface_hub (part of the "
-            "'depth' extra) to download it automatically."
-        ) from error
-    return hf_hub_download(_HF_REPO, _HF_FILE)
-
-
-def _infer_disparity(
-    np: Any, Image: Any, session: Any, image: Any, width: int, height: int
-) -> Any:
-    """Run the model and resize its inverse-depth output back to the frame size."""
-    resized = image.resize((_INPUT_SIZE, _INPUT_SIZE), Image.BILINEAR)
-    tensor = np.asarray(resized, dtype=np.float32) / 255.0
-    mean = np.array(_IMAGENET_MEAN, dtype=np.float32)
-    std = np.array(_IMAGENET_STD, dtype=np.float32)
-    tensor = (tensor - mean) / std
-    tensor = np.transpose(tensor, (2, 0, 1))[np.newaxis, ...]  # NCHW
-
-    input_name = session.get_inputs()[0].name
-    output_name = session.get_outputs()[0].name
-    output = session.run([output_name], {input_name: tensor})[0]
-    disparity = np.asarray(output, dtype=np.float32).squeeze()
-
-    disp_image = Image.fromarray(disparity, mode="F")
-    disp_full = disp_image.resize((width, height), Image.BILINEAR)
-    return np.asarray(disp_full, dtype=np.float32)
 
 
 def _to_metric_depth(np: Any, disparity: Any, near: float, far: float) -> Any:

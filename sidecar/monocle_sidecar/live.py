@@ -56,10 +56,11 @@ class DepthRunner:
 
     def __init__(self, frames_dir: Path | None = None, mesh_max_dim: int = 224) -> None:
         from .backends import depth_anything_v2 as da2
+        from .models.depth.da2_onnx import require_runtime, shared_model
 
         self._da2 = da2
-        self._np, self._ort, self._Image = da2._require_deps()
-        self._session = da2._load_session(self._ort)
+        self._np = require_runtime()[0]
+        self._model = shared_model()
         self._mesh_max_dim = mesh_max_dim
         # Real intrinsics live in framesDir/intrinsics.json; fall back to a guess
         # only when the capture did not write them.
@@ -71,7 +72,7 @@ class DepthRunner:
         width, height = image.size
         rgb = np.asarray(image, dtype=np.uint8)
         intrinsics = intrinsics_for(self._frames_dir, width, height)
-        disparity = da2._infer_disparity(np, self._Image, self._session, image, width, height)
+        disparity = self._model.disparity(image)
         disp_ds, rgb_ds, fx, fy, cx, cy = da2._downsample(
             np, disparity, rgb, intrinsics, self._mesh_max_dim
         )

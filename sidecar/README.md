@@ -24,6 +24,12 @@ monocle_sidecar/
   server.py          method wiring (health, listBackends, reconstruct, cancel)
   registry.py        loads models.toml, lazy-imports backends
   params.py          RPC param validation with clear, method-naming errors
+  core/
+    project.py       the capture folder: frame order, intrinsics, fallback camera
+    compute.py       onnxruntime providers per model role (measured, see docs/baseline)
+  models/
+    depth/da2_onnx.py  Depth Anything V2: weights, preprocessing, one shared session
+  live.py            LiveWalkFusion, the default Object scan engine
   backends/
     base.py          the Backend interface (+ require_mesh_output guard)
     depth_anything_v2.py

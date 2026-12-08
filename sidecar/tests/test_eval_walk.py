@@ -73,7 +73,7 @@ def test_placed_poses_start_at_the_anchor(orbit_box):
 def test_orbit_with_depth_anything(orbit_box, tmp_path):
     pytest.importorskip("onnxruntime")
     from monocle_eval.runner import run_walk
-    from monocle_sidecar.backends.depth_anything_v2 import resolve_model_path
+    from monocle_sidecar.models.depth.da2_onnx import resolve_model_path
 
     try:
         resolve_model_path()

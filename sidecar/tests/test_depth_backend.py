@@ -13,9 +13,9 @@ import pytest
 
 from monocle_sidecar.backends.depth_anything_v2 import (
     DepthAnythingV2Backend,
-    resolve_model_path,
     _to_metric_depth,
 )
+from monocle_sidecar.models.depth.da2_onnx import resolve_model_path
 from monocle_sidecar.registry import Registry
 
 
