@@ -272,13 +272,20 @@ def _write_3mf(
             for r, g, b in cols
         ]
 
-        for face_index, (a, b, c) in enumerate(tris):
+        group_id = color_group.GetResourceID()
+        all_props = []
+        for a, b, c in tris:
             props = lib3mf.TriangleProperties()
-            props.ResourceID = color_group.GetResourceID()
+            props.ResourceID = group_id
             props.PropertyIDs[0] = property_ids[a]
             props.PropertyIDs[1] = property_ids[b]
             props.PropertyIDs[2] = property_ids[c]
-            mesh_object.SetTriangleProperties(face_index, props)
+            all_props.append(props)
+        mesh_object.SetAllTriangleProperties(all_props)
+        # The 3MF spec requires an object-level default whenever triangles carry
+        # properties; lib3mf 2.5 refuses to write the file without one.
+        if property_ids:
+            mesh_object.SetObjectLevelProperty(group_id, property_ids[0])
 
         model.AddBuildItem(mesh_object, wrapper.GetIdentityTransform())
         writer = model.QueryWriter("3mf")

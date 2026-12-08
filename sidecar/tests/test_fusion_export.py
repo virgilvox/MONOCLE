@@ -176,3 +176,27 @@ def test_srgb_to_linear_u8_matches_the_spec() -> None:
     assert out[1].tolist() == [255, 255, 255]
     # sRGB 188 is ~0.737, which maps to ~0.5 linear, i.e. ~128 back in uint8.
     assert 120 <= int(out[2][0]) <= 136
+
+
+def test_colored_3mf_is_written_and_reads_back(tmp_path: Path) -> None:
+    """With lib3mf present the colored 3MF must actually be produced. It used to
+    fail silently: per-triangle colors without the object-level property the 3MF
+    spec requires, which lib3mf 2.5 rejects at write time."""
+    lib3mf = pytest.importorskip("lib3mf")
+    from monocle_sidecar.fusion.export import write_all
+
+    vertices = [(0.0, 0.0, 0.0), (0.01, 0.0, 0.0), (0.0, 0.01, 0.0), (0.0, 0.0, 0.01)]
+    triangles = [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)]
+    colors = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0)]
+    result = write_all(tmp_path, "tetra", vertices, triangles, colors=colors)
+
+    path = Path(result["artifacts"]["threeMF"])
+    assert path.exists()
+    wrapper = lib3mf.get_wrapper()
+    model = wrapper.CreateModel()
+    model.QueryReader("3mf").ReadFromFile(str(path))
+    objects = model.GetMeshObjects()
+    assert objects.MoveNext()
+    mesh = objects.GetCurrentMeshObject()
+    assert mesh.GetTriangleCount() == 4
+    assert mesh.GetTriangleProperties(0).ResourceID != 0
