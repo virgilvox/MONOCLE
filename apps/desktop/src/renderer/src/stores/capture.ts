@@ -261,9 +261,9 @@ export const useCaptureStore = defineStore('capture', () => {
     return true
   }
 
-  /** Ask the sidecar to abort the in-flight reconstruction. */
+  /** Stop the running reconstruction or import, leaving a live scan alone. */
   async function cancelReconstruction(): Promise<void> {
-    await window.api.sidecar.cancelReconstruct()
+    await window.api.sidecar.cancel(['reconstruct', 'import'])
   }
 
   /** Save one artifact (a file or, for COLMAP, a folder) to a user-chosen path,

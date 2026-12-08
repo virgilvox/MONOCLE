@@ -4,7 +4,7 @@
  * PROTOCOL_VERSION on any breaking change so the app can refuse a mismatch.
  */
 
-export const PROTOCOL_VERSION = 1
+export const PROTOCOL_VERSION = 2
 
 /** Request methods the app sends to the sidecar. */
 export const SidecarMethod = {
@@ -18,11 +18,48 @@ export const SidecarMethod = {
   /** Start an experimental incremental reconstruction that streams mesh updates
    * as frames are staged; ends when the app sends Cancel. */
   LiveReconstruct: 'liveReconstruct',
+  /** Stop one job (`CancelParams.jobId`) or, with no params, every job. */
   Cancel: 'cancel',
 } as const
 
+/**
+ * Long requests (reconstruct, prepareMedia, liveReconstruct) run as jobs. The
+ * app names each with a `jobId` so it can cancel one without stopping the rest,
+ * for example ending a live scan while an import runs.
+ */
+export interface JobParams {
+  /** App-chosen id, unique among running jobs. */
+  jobId?: string
+}
+
+export interface CancelParams {
+  /** The job to stop. Omit to stop every job. */
+  jobId?: string
+}
+
+/**
+ * Why a request failed, carried in the JSON-RPC error's `data.kind` so the app
+ * picks its guidance from the kind instead of the message text. Mirrors
+ * `monocle_sidecar/errors.py`. `timeout` is added by the app when it gives up.
+ */
+export type ErrorKind =
+  | 'internal'
+  | 'invalid-params'
+  | 'no-frames'
+  | 'too-few-frames'
+  | 'empty-result'
+  | 'missing-component'
+  | 'missing-model'
+  | 'bad-media'
+  | 'cancelled'
+  | 'timeout'
+
+export interface SidecarErrorData {
+  kind: ErrorKind
+}
+
 /** Parameters for ingesting a dropped-in video or image folder. */
-export interface PrepareMediaParams {
+export interface PrepareMediaParams extends JobParams {
   /** Absolute path to a video file or a directory of images. */
   source: string
   /** Directory the selected keyframes are written into as frame_NNNNN.png. */
@@ -45,7 +82,7 @@ export const SidecarNotification = {
 } as const
 
 /** Parameters for a live incremental reconstruction. */
-export interface LiveReconstructParams {
+export interface LiveReconstructParams extends JobParams {
   framesDir: string
   outputDir: string
   /** Stage and depth cache shared with the reconstruct that follows; optional. */
@@ -119,7 +156,7 @@ export type ReconstructDevice = 'auto' | 'cpu' | 'mps' | 'cuda'
  */
 export type ReconstructOutput = 'mesh' | 'pointCloud' | 'colmap' | 'gaussian'
 
-export interface ReconstructParams {
+export interface ReconstructParams extends JobParams {
   /** Directory of captured frames the sidecar reads. */
   framesDir: string
   /** Backend id from listBackends. */

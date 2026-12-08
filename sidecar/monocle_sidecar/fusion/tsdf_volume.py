@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from ..errors import MissingComponent
+
 if TYPE_CHECKING:
     from .frames import PosedDepthFrame
 
@@ -29,7 +31,7 @@ def require_open3d() -> Any:
     try:
         import open3d as o3d
     except ImportError as exc:
-        raise RuntimeError(OPEN3D_HINT) from exc
+        raise MissingComponent(OPEN3D_HINT) from exc
     o3d.utility.set_verbosity_level(o3d.utility.VerbosityLevel.Error)
     return o3d
 

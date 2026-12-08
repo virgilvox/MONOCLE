@@ -17,6 +17,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+from ..errors import MissingComponent
+
 _DEPS_HINT = (
     "Keyframe selection needs numpy and pillow: install the 'depth' extra "
     "(pip install -e '.[depth]')."
@@ -29,7 +31,7 @@ def _require_deps() -> tuple[Any, Any]:
         import numpy as np
         from PIL import Image
     except ImportError as error:
-        raise RuntimeError(_DEPS_HINT) from error
+        raise MissingComponent(_DEPS_HINT) from error
     return np, Image
 
 

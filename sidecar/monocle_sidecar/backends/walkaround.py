@@ -44,6 +44,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.project import read_intrinsics, require_frames
+from ..errors import EmptyResult, TooFewFrames
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..params import require_params
 from .base import Backend, BackendConfig, Cancelled, Notify, ShouldCancel, require_mesh_output
@@ -90,7 +91,7 @@ class WalkaroundBackend(Backend):
         notify("progress", {"stage": "load", "ratio": 0.0, "message": "reading frames"})
         frame_paths = require_frames(frames_dir)
         if len(frame_paths) < 2:
-            raise RuntimeError(
+            raise TooFewFrames(
                 "walk-around needs at least 2 captured frames; capture a short "
                 "sweep with the camera or the object moving."
             )
@@ -147,7 +148,7 @@ class WalkaroundBackend(Backend):
         _check(should_cancel)
 
         if pose_result.affine is None or len(pose_result.keyframes) < 2:
-            raise RuntimeError(
+            raise EmptyResult(
                 "walk-around could not establish a metric scale: no keyframe pair "
                 "calibrated a consistent depth-to-motion scale, so a coherent volume "
                 "cannot be fused. Try a slower, more textured sweep with real parallax."
@@ -166,7 +167,7 @@ class WalkaroundBackend(Backend):
             pose_result.keyframes, extrinsics, pose_result.affine, colors, pose_result.placed
         )
         if not posed:
-            raise RuntimeError(
+            raise EmptyResult(
                 "walk-around fusion produced no posed frames: every keyframe lacked a "
                 "usable disparity. Try a slower, more textured sweep."
             )
@@ -174,7 +175,7 @@ class WalkaroundBackend(Backend):
         _check(should_cancel)
 
         if mesh is None or len(mesh.triangles) == 0:
-            raise RuntimeError(
+            raise EmptyResult(
                 "walk-around fusion produced an empty mesh: the frames may not "
                 "overlap or track. Try a slower, more textured sweep."
             )

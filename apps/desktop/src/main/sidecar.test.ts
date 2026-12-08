@@ -113,3 +113,49 @@ describe('childTransport', () => {
     await expect(client.request('health')).rejects.toThrow(/closed/)
   })
 })
+
+describe('SidecarSupervisor jobs', () => {
+  /** A ready supervisor whose client records requests and cancel notes. */
+  function readySupervisor() {
+    const supervisor = new SidecarSupervisor('/tmp/sidecar', 'python')
+    const requests: { method: string; params: { jobId?: string } }[] = []
+    const pending: { reject: (e: unknown) => void; resolve: (v: unknown) => void }[] = []
+    const notes: unknown[] = []
+    const client = {
+      request: (method: string, params: { jobId?: string }) => {
+        requests.push({ method, params })
+        return new Promise((resolve, reject) => pending.push({ resolve, reject }))
+      },
+      notify: (_method: string, params: unknown) => notes.push(params),
+    }
+    Object.assign(supervisor as object, { client, status: 'ready' })
+    return { supervisor, requests, pending, notes }
+  }
+
+  it('names each job and cancels only the kinds asked for', async () => {
+    const { supervisor, requests, pending, notes } = readySupervisor()
+    const live = supervisor.liveReconstruct({ framesDir: 'f', outputDir: 'o' })
+    const job = supervisor.prepareMedia({ source: 's', framesDir: 'f' })
+    const [liveId, importId] = requests.map((r) => r.params.jobId)
+    expect(liveId).toMatch(/^live-/)
+    expect(importId).toMatch(/^import-/)
+
+    await supervisor.cancel(['live'])
+    expect(notes).toEqual([{ jobId: liveId }])
+
+    pending[0]!.resolve({ cancelled: true })
+    pending[1]!.resolve({ frameCount: 3 })
+    await Promise.all([live, job])
+    // Finished jobs are forgotten, so a later cancel sends nothing.
+    await supervisor.cancel(['live', 'import'])
+    expect(notes).toHaveLength(1)
+  })
+
+  it('rethrows a typed sidecar failure with its kind in the message', async () => {
+    const { RpcError } = await import('@monoclejs/protocol')
+    const { supervisor, pending } = readySupervisor()
+    const run = supervisor.reconstruct({ framesDir: 'f', backend: 'b', outputDir: 'o' })
+    pending[0]!.reject(new RpcError('no frames found in f', -32000, { kind: 'no-frames' }))
+    await expect(run).rejects.toThrow('[no-frames] no frames found in f')
+  })
+})

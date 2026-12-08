@@ -20,6 +20,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from ..errors import MissingComponent
 from ..geometry_io import Vec3, write_ascii_ply, write_binary_stl
 
 _log = logging.getLogger(__name__)
@@ -337,7 +338,7 @@ def _require_open3d() -> Any:
     try:
         import open3d as o3d  # noqa: F401
     except ImportError as exc:
-        raise RuntimeError(
+        raise MissingComponent(
             "Writing a fused mesh needs Open3D. Install the 'reconstruct' extra: "
             "pip install 'monocle-sidecar[reconstruct]'."
         ) from exc

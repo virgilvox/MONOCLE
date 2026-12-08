@@ -29,6 +29,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from ..errors import InvalidParams, MissingComponent
+
 # Checkpoints whose weights carry a Gaussian head. BASE and LARGE do not, so a
 # gaussian request against them is rejected before inference (see
 # require_gaussian_capable). Matched case-insensitively against the resolved
@@ -55,7 +57,7 @@ def require_gaussian_capable(checkpoint: str) -> None:
     clear message rather than after a full (and expensive) forward pass.
     """
     if not is_gaussian_capable(checkpoint):
-        raise RuntimeError(
+        raise InvalidParams(
             f"gaussian output needs a Gaussian-capable Depth Anything 3 checkpoint "
             f"({_GAUSSIAN_CAPABLE_NAMES}); '{checkpoint}' does not carry a Gaussian "
             f"head. Select a giant checkpoint or set MONOCLE_DA3_CKPT to one."
@@ -145,7 +147,7 @@ def _export(
     try:
         from depth_anything_3.api import export as da3_export
     except ImportError as error:
-        raise RuntimeError(
+        raise MissingComponent(
             f"Depth Anything 3 export code is unavailable: {_EXPORT_HINT}."
         ) from error
     da3_export(prediction, export_format, str(export_dir), **kwargs)

@@ -37,6 +37,23 @@ describe('unwrapIpcError', () => {
 })
 
 describe('humanReconstructError', () => {
+  it('picks guidance from a typed failure before matching words', () => {
+    const wrapped =
+      "Error invoking remote method 'sidecar:reconstruct': Error: [empty-result] whatever"
+    expect(humanReconstructError(wrapped)).toMatch(/no geometry/i)
+    expect(humanReconstructError('[timeout] reconstruction timed out')).toMatch(/too long/i)
+    expect(humanReconstructError('[bad-media] could not open video')).toMatch(/could not be read/i)
+  })
+
+  it('falls back to the message for kinds without specific guidance', () => {
+    expect(humanReconstructError('[invalid-params] gaussians need a giant checkpoint')).toMatch(
+      /giant/i,
+    )
+    expect(humanReconstructError('[internal] something odd')).toBe(
+      'Reconstruction failed: something odd',
+    )
+  })
+
   it('maps known sidecar failures to plain guidance', () => {
     expect(humanReconstructError('no frames found in /tmp/x')).toMatch(/capture a scan/i)
     expect(humanReconstructError('reconstruction timed out')).toMatch(/too long/i)

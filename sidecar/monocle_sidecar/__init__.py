@@ -6,4 +6,4 @@ dependencies; monocular depth and multi-view reconstruction live behind the
 optional `depth` and `reconstruct` extras.
 """
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2

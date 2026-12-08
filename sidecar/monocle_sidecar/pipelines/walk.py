@@ -26,6 +26,7 @@ from typing import Any
 
 from ..backends.base import Cancelled, Notify, ShouldCancel
 from ..core.project import INTRINSICS_FILE
+from ..errors import EmptyResult
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from .cache import StageCache, hash_file, stage_key
 
@@ -136,7 +137,7 @@ def _fuse(
         mesh = engine.add_frame(path)
         notify("progress", {"stage": "fuse", "ratio": (index + 1) / len(frame_paths), "message": path.name})
     if mesh is None or len(mesh.triangles) == 0:
-        raise RuntimeError(
+        raise EmptyResult(
             "walk-around fusion produced an empty mesh: the frames may not track "
             "(too little parallax or texture). Try a slower, more textured sweep."
         )

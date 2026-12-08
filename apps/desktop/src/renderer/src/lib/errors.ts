@@ -6,6 +6,8 @@
  * wrapper never lands in front of the user (the full text stays in the logs).
  */
 
+import { readErrorTag } from '../../../shared/jobs'
+
 /** Electron's wrapper around an invoke handler that rejected. */
 const IPC_WRAPPER = /^Error invoking remote method '[^']+':\s*/
 /** A leading error-class name, e.g. "RpcError: " or a bare "Error: ". */
@@ -23,13 +25,31 @@ export function unwrapIpcError(message: string): string {
   return detail.trim()
 }
 
+/** Guidance per sidecar failure kind (see ErrorKind in @monoclejs/protocol). */
+const RECONSTRUCT_GUIDANCE: Record<string, string> = {
+  'no-frames': 'No frames to reconstruct yet. Capture a scan or import a video or photos first.',
+  'too-few-frames': 'That capture is too short. Capture a longer sweep around the object.',
+  'empty-result':
+    'That capture produced no geometry. Try a slower sweep with more overlap and texture.',
+  'missing-component':
+    'This method needs components that are not installed in this build. Try the default method.',
+  'missing-model':
+    'The depth model is not available. Reinstall the app, or check the Diagnostics log.',
+  'bad-media': 'That video or folder could not be read. Try another file, or export it as MP4.',
+  timeout:
+    'The reconstruction took too long and was stopped. Try fewer frames, or a faster method in Advanced.',
+}
+
 /**
- * Turn a raw reconstruction error into one plain, actionable sentence. Known
- * sidecar failures map to guidance; anything else keeps its unwrapped detail
- * behind a friendly lead-in instead of the raw wrapped string.
+ * Turn a raw reconstruction error into one plain, actionable sentence. A failure
+ * the sidecar typed (`[kind] ...`, see shared/jobs.ts) maps by kind; older or
+ * untyped messages fall back to matching known wording; anything else keeps its
+ * unwrapped detail behind a friendly lead-in instead of the raw wrapped string.
  */
 export function humanReconstructError(raw: string): string {
-  const detail = unwrapIpcError(raw)
+  const { kind, detail } = readErrorTag(unwrapIpcError(raw))
+  const guidance = kind ? RECONSTRUCT_GUIDANCE[kind] : undefined
+  if (guidance) return guidance
   const m = detail.toLowerCase()
   if (m.includes('no frames'))
     return 'No frames to reconstruct yet. Capture a scan or import a video or photos first.'

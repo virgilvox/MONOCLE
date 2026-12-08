@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from ..backends.base import Cancelled
+from ..errors import BadMedia, MissingComponent
 
 # Still-image extensions accepted in a source directory (matched case-insensitively).
 _IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
@@ -66,11 +67,11 @@ def ingest_media(
     if src.is_file():
         if src.suffix.lower() in _VIDEO_EXTENSIONS:
             return _ingest_video(src, out, max_frames, should_cancel)
-        raise RuntimeError(
+        raise BadMedia(
             f"unsupported source file type: {src.suffix or src.name!r} "
             f"(expected one of {sorted(_VIDEO_EXTENSIONS)})"
         )
-    raise RuntimeError(f"source does not exist: {src}")
+    raise BadMedia(f"source does not exist: {src}")
 
 
 def _natural_key(path: Path) -> list[object]:
@@ -99,7 +100,7 @@ def _ingest_directory(
         key=_natural_key,
     )
     if not paths:
-        raise RuntimeError(
+        raise BadMedia(
             f"no images found in {src} (expected one of {sorted(_IMAGE_EXTENSIONS)})"
         )
 
@@ -110,7 +111,7 @@ def _ingest_directory(
             image = Image.open(path)
             image.load()
         except Exception as error:
-            raise RuntimeError(f"unreadable image: {path}") from error
+            raise BadMedia(f"unreadable image: {path}") from error
         image.convert("RGB").save(_frame_path(out, index), format="PNG")
     return len(selected)
 
@@ -136,7 +137,7 @@ def _ingest_video(
 
     total = _count_decoded(imageio, src, should_cancel)
     if total == 0:
-        raise RuntimeError(f"no frames decoded from video: {src}")
+        raise BadMedia(f"no frames decoded from video: {src}")
     wanted = set(_even_indices(total, max_frames))
 
     reader = _open_reader(imageio, src)
@@ -166,7 +167,7 @@ def _decode_all(
     finally:
         reader.close()
     if written == 0:
-        raise RuntimeError(f"no frames decoded from video: {src}")
+        raise BadMedia(f"no frames decoded from video: {src}")
     return written
 
 
@@ -187,7 +188,7 @@ def _open_reader(imageio: Any, src: Path) -> Any:
     try:
         return imageio.get_reader(str(src))
     except Exception as error:
-        raise RuntimeError(f"could not open video: {src}") from error
+        raise BadMedia(f"could not open video: {src}") from error
 
 
 def _even_indices(count: int, max_frames: int | None) -> list[int]:
@@ -221,7 +222,7 @@ def _require_pillow() -> Any:
     try:
         from PIL import Image
     except ImportError as error:
-        raise RuntimeError(
+        raise MissingComponent(
             "Media ingestion needs Pillow. Install it (part of the 'depth' extra) "
             "to read image directories."
         ) from error
@@ -235,7 +236,7 @@ def _require_imageio() -> tuple[Any, Any]:
         import imageio_ffmpeg  # noqa: F401
         from PIL import Image
     except ImportError as error:
-        raise RuntimeError(
+        raise MissingComponent(
             "Video ingestion needs imageio, imageio-ffmpeg and Pillow. Install "
             "them to decode video sources."
         ) from error

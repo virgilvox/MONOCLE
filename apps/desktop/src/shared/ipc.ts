@@ -8,6 +8,7 @@ import type {
   ReconstructQuality,
   ReconstructResult,
 } from '@monoclejs/protocol'
+import type { JobKind } from './jobs'
 
 /** Lifecycle of the inference sidecar as surfaced to the UI. */
 export type SidecarStatus = 'stopped' | 'starting' | 'ready' | 'error'
@@ -177,8 +178,8 @@ export interface MonocleApi {
     prepareMedia(request: ImportMediaRequest): Promise<ImportMediaResult>
     /** Start an experimental live reconstruction; resolves when it is cancelled. */
     liveReconstruct(request: LiveReconstructRequest): Promise<void>
-    /** Ask the sidecar to abort the in-flight (or live) reconstruction. */
-    cancelReconstruct(): Promise<void>
+    /** Stop the running sidecar jobs of these kinds, leaving the others. */
+    cancel(kinds: JobKind[]): Promise<void>
     onStatus(listener: (status: SidecarStatus) => void): () => void
     onProgress(listener: (note: ProgressNote) => void): () => void
     onLog(listener: (note: LogNote) => void): () => void

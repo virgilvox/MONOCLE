@@ -18,6 +18,8 @@ import json
 import math
 from pathlib import Path
 
+from ..errors import NoFrames
+
 FRAME_GLOB = "frame_*.png"
 INTRINSICS_FILE = "intrinsics.json"
 FALLBACK_HFOV_DEG = 60.0
@@ -96,5 +98,5 @@ def require_frames(frames_dir: Path | str) -> list[Path]:
     """The capture's frames; raises RuntimeError naming the folder when it has none."""
     frames = list_frames(frames_dir)
     if not frames:
-        raise RuntimeError(f"no frames found in {frames_dir} (expected {frame_name(0)} ...)")
+        raise NoFrames(f"no frames found in {frames_dir} (expected {frame_name(0)} ...)")
     return frames

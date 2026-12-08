@@ -98,7 +98,7 @@ export function useLiveReconstruction() {
       unsubMesh = null
     }
     if (liveActive.value) {
-      void window.api.sidecar.cancelReconstruct()
+      void window.api.sidecar.cancel(['live'])
       liveActive.value = false
     }
   }

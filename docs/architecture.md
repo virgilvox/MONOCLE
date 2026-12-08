@@ -71,10 +71,19 @@ live-depth wasm fallback run multi-threaded off WebGPU.
 ## Sidecar protocol
 
 `@monoclejs/protocol` defines JSON-RPC 2.0 with Content-Length framing and the
-typed method contract (`health`, `listBackends`, `reconstruct`, `cancel`) plus
-`progress` and `log` notifications. The supervisor speaks it over the child's
-stdio. Image payloads are passed by temp-file path, never inline, to keep the
-pipe light. `PROTOCOL_VERSION` guards against app/sidecar drift.
+typed method contract (`health`, `listBackends`, `reconstruct`, `prepareMedia`,
+`liveReconstruct`, `cancel`) plus `progress`, `log`, and `meshUpdate`
+notifications. The supervisor speaks it over the child's stdio. Image payloads
+are passed by temp-file path, never inline, to keep the pipe light.
+`PROTOCOL_VERSION` (now 2) guards against app/sidecar drift.
+
+The three long methods run as jobs (`monocle_sidecar/jobs.py`). The supervisor
+names each with a `jobId` and `cancel {jobId}` stops only that one, so ending a
+live scan never aborts an import. A failure carries `data.kind` (`no-frames`,
+`empty-result`, `missing-component`, ...; see `ErrorKind`), which main forwards
+as a `[kind] ` message prefix (`shared/jobs.ts`) and the renderer maps to
+guidance without parsing the message text. Reconstruct also takes a `cacheDir`
+in the session folder for the stage cache (`monocle_sidecar/pipelines/`).
 
 ## Hardware targets
 

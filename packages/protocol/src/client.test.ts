@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { RpcClient, RpcError, type Transport } from './client'
+import { errorKindOf, RpcClient, RpcError, type Transport } from './client'
 import { encodeMessage, MessageDecoder } from './framing'
 import type { JsonRpcMessage } from './jsonrpc'
 
@@ -54,6 +54,24 @@ describe('RpcClient', () => {
     const client = new RpcClient(pair.transport)
     await expect(client.request('missing')).rejects.toBeInstanceOf(RpcError)
     await expect(client.request('missing')).rejects.toMatchObject({ code: -32601 })
+  })
+
+  it('keeps the sidecar error kind readable on the rejection', async () => {
+    const pair = makePair()
+    pair.serverReceive((message) => {
+      if ('id' in message) {
+        pair.serverSend({
+          jsonrpc: '2.0',
+          id: message.id,
+          error: { code: -32000, message: 'no frames found', data: { kind: 'no-frames' } },
+        })
+      }
+    })
+    const client = new RpcClient(pair.transport)
+    const error = await client.request('reconstruct').catch((e: unknown) => e)
+    expect(errorKindOf(error)).toBe('no-frames')
+    expect(errorKindOf(new RpcError('x', -32000))).toBeNull()
+    expect(errorKindOf(new Error('plain'))).toBeNull()
   })
 
   it('dispatches notifications to subscribers', () => {

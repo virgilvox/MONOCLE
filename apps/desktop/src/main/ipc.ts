@@ -13,6 +13,7 @@ import {
   type SaveFileRequest,
   type StageFrameRequest,
 } from '../shared/ipc'
+import { isJobKindList } from '../shared/jobs'
 import type { Da3Pack } from './da3/pack'
 import { handleTrusted } from './ipcGuard'
 import { assertUnderTmp } from './paths'
@@ -136,7 +137,10 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     await supervisor.liveReconstruct({ framesDir, outputDir, cacheDir, color: request.color })
   })
 
-  handleTrusted(Channel.SidecarCancel, () => supervisor.cancelReconstruct())
+  handleTrusted(Channel.SidecarCancel, (_event, kinds: unknown) => {
+    if (!isJobKindList(kinds)) throw new Error('cancel expects a list of job kinds')
+    return supervisor.cancel(kinds)
+  })
 
   handleTrusted(Channel.SaveFile, async (_event, request: SaveFileRequest) => {
     const { canceled, filePath } = await dialog.showSaveDialog({

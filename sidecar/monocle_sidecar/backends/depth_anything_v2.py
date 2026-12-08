@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.project import intrinsics_for, require_frames
+from ..errors import EmptyResult
 from ..outputs.export import write_all
 from ..models.depth.da2_onnx import require_runtime, shared_model
 from ..params import require_depth_window, require_params
@@ -92,7 +93,7 @@ class DepthAnythingV2Backend(Backend):
             points, depth_ds, edge_threshold, colors=(rgb_ds if want_color else None)
         )
         if not faces:
-            raise RuntimeError(
+            raise EmptyResult(
                 "depth mesh is empty: every quad was dropped as invalid or "
                 "discontinuous (try a larger edgeThresholdMeters)"
             )

@@ -68,7 +68,7 @@ def test_live_reconstruct_wires_params_and_streams_mesh_updates(
 ) -> None:
     seen: dict = {}
 
-    def fake_run_live(params, server, cancel_event):  # type: ignore[no-untyped-def]
+    def fake_run_live(params, server, should_cancel):  # type: ignore[no-untyped-def]
         seen["framesDir"] = params["framesDir"]
         seen["outputDir"] = params["outputDir"]
         server.notify("meshUpdate", {"meshPath": "live_0001.ply", "vertexCount": 3})
@@ -90,8 +90,8 @@ def test_live_reconstruct_wires_params_and_streams_mesh_updates(
 def test_live_reconstruct_cancel_ends_the_scan_with_a_result(
     monkeypatch, tmp_path: Path
 ) -> None:
-    def waiting_run_live(params, server, cancel_event):  # type: ignore[no-untyped-def]
-        while not cancel_event.is_set():
+    def waiting_run_live(params, server, should_cancel):  # type: ignore[no-untyped-def]
+        while not should_cancel():
             time.sleep(0.005)
         return {"cancelled": True, "frameCount": 0}
 

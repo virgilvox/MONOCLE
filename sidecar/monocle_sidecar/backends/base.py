@@ -11,6 +11,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from ..errors import InvalidParams
+
 # Emit a progress or log notification to the app.
 Notify = Callable[[str, dict[str, Any]], None]
 # Poll for cooperative cancellation; a backend should check it between stages.
@@ -45,7 +47,7 @@ def require_mesh_output(params: dict[str, Any]) -> None:
     """
     output = str(params.get("output", "mesh"))
     if output != "mesh":
-        raise RuntimeError(
+        raise InvalidParams(
             f"this backend only produces a mesh; output '{output}' is available "
             f"only on the Depth Anything 3 multi-view backend"
         )

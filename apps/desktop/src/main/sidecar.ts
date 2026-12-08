@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import {
+  errorKindOf,
   PROTOCOL_VERSION,
   RpcClient,
   SidecarMethod,
@@ -19,6 +20,7 @@ import {
 import { Emitter } from './emitter'
 import { resolvePython } from './python'
 import type { SidecarStatus } from '../shared/ipc'
+import { tagError, type JobKind } from '../shared/jobs'
 
 interface SupervisorEvents extends Record<string, unknown> {
   status: SidecarStatus
@@ -50,6 +52,9 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
   private child: ChildProcess | null = null
   private client: RpcClient | null = null
   private torchDevice: string | null = null
+  /** Running job ids by kind, so cancel can target one kind of work. */
+  private readonly jobs = new Map<JobKind, Set<string>>()
+  private nextJobNumber = 1
   private status: SidecarStatus = 'stopped'
   private stopping = false
   private restartDelay = 500
@@ -163,17 +168,48 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
    * way a wedged reconstruction does.
    */
   async prepareMedia(params: PrepareMediaParams): Promise<PrepareMediaResult> {
-    return this.requestOrRecover(
-      this.requireClient().request<PrepareMediaResult>(SidecarMethod.PrepareMedia, params),
-      'media import',
+    return this.runJob('import', (jobId) =>
+      this.requestOrRecover(
+        this.requireClient().request<PrepareMediaResult>(SidecarMethod.PrepareMedia, {
+          ...params,
+          jobId,
+        }),
+        'media import',
+      ),
     )
   }
 
   async reconstruct(params: ReconstructParams): Promise<ReconstructResult> {
-    return this.requestOrRecover(
-      this.requireClient().request<ReconstructResult>(SidecarMethod.Reconstruct, params),
-      'reconstruction',
+    return this.runJob('reconstruct', (jobId) =>
+      this.requestOrRecover(
+        this.requireClient().request<ReconstructResult>(SidecarMethod.Reconstruct, {
+          ...params,
+          jobId,
+        }),
+        'reconstruction',
+      ),
     )
+  }
+
+  /**
+   * Run one sidecar job under a fresh id, tracked by kind so `cancel` can stop
+   * it alone. A failure the sidecar typed comes back as `[kind] message` (see
+   * shared/jobs.ts), since Electron forwards only the message to the renderer.
+   */
+  private async runJob<T>(kind: JobKind, start: (jobId: string) => Promise<T>): Promise<T> {
+    const jobId = `${kind}-${this.nextJobNumber++}`
+    const running = this.jobs.get(kind) ?? new Set<string>()
+    running.add(jobId)
+    this.jobs.set(kind, running)
+    try {
+      return await start(jobId)
+    } catch (error) {
+      const typed = errorKindOf(error)
+      if (typed && error instanceof Error) throw new Error(tagError(typed, error.message))
+      throw error
+    } finally {
+      running.delete(jobId)
+    }
   }
 
   /**
@@ -195,7 +231,7 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
         this.killChild()
         this.setStatus('error')
         this.scheduleRestart()
-        throw new Error(`${label} timed out`)
+        throw new Error(tagError('timeout', `${label} timed out`))
       }
       throw error
     }
@@ -207,20 +243,25 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
    * Not subject to the reconstruct timeout, since it runs for the whole scan.
    */
   async liveReconstruct(params: LiveReconstructParams): Promise<unknown> {
-    return this.requireClient().request(SidecarMethod.LiveReconstruct, params)
+    return this.runJob('live', (jobId) =>
+      this.requireClient().request(SidecarMethod.LiveReconstruct, { ...params, jobId }),
+    )
   }
 
   /**
-   * Ask the sidecar to abort the in-flight reconstruction. Fire-and-forget: the
-   * pending `reconstruct` request rejects on the sidecar's side. No-op unless a
-   * ready client exists.
+   * Stop the running jobs of the given kinds, leaving the others alone: ending
+   * a live scan must not abort an import. Fire-and-forget; each stopped request
+   * rejects (or, for live, resolves) on its own. No-op without a ready client.
    */
-  async cancelReconstruct(): Promise<void> {
-    if (this.client && this.status === 'ready') {
-      try {
-        this.client.notify(SidecarMethod.Cancel)
-      } catch {
-        // The pipe is already gone, so there is nothing left to cancel.
+  async cancel(kinds: readonly JobKind[]): Promise<void> {
+    if (!this.client || this.status !== 'ready') return
+    for (const kind of kinds) {
+      for (const jobId of this.jobs.get(kind) ?? []) {
+        try {
+          this.client.notify(SidecarMethod.Cancel, { jobId })
+        } catch {
+          // The pipe is already gone, so there is nothing left to cancel.
+        }
       }
     }
   }

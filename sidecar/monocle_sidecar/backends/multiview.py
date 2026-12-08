@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.project import require_frames
+from ..errors import EmptyResult, InvalidParams, MissingComponent
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..params import require_params
 from . import da3_outputs
@@ -87,7 +88,7 @@ class MultiViewBackend(Backend):
         device = _select_device(params, self.config.device)
 
         if output not in _SUPPORTED_OUTPUTS:
-            raise RuntimeError(
+            raise InvalidParams(
                 f"unknown output '{output}'; supported: "
                 f"{', '.join(sorted(_SUPPORTED_OUTPUTS))}"
             )
@@ -126,7 +127,7 @@ class MultiViewBackend(Backend):
         mesh = finish_fused_mesh(mesh, quality)
         _check_cancel(should_cancel)
         if _is_empty(mesh):
-            raise RuntimeError(
+            raise EmptyResult(
                 "multi-view fusion produced an empty mesh: check that the views "
                 "overlap and the subject sits within the depth range"
             )
@@ -175,7 +176,7 @@ def _require_torch() -> Any:
     try:
         import torch
     except ImportError as error:
-        raise RuntimeError(
+        raise MissingComponent(
             f"Depth Anything 3 is unavailable: {_RECONSTRUCT_HINT}."
         ) from error
     return torch
@@ -199,7 +200,7 @@ def _load_images(
         import numpy as np
         from PIL import Image
     except ImportError as error:
-        raise RuntimeError(f"Image loading is unavailable: {_RECONSTRUCT_HINT}.") from error
+        raise MissingComponent(f"Image loading is unavailable: {_RECONSTRUCT_HINT}.") from error
 
     images: list[Any] = []
     for i, path in enumerate(paths):
@@ -261,7 +262,7 @@ def _load_da3_model(torch: Any, device: str, dtype: str, checkpoint: str | None 
     try:
         from depth_anything_3.api import DepthAnything3
     except ImportError as error:
-        raise RuntimeError(
+        raise MissingComponent(
             "Depth Anything 3 model code is unavailable: "
             f"{_RECONSTRUCT_HINT}, or set MONOCLE_DA3_CKPT to a checkpoint path."
         ) from error
@@ -510,7 +511,7 @@ def _fuse(frames: list[Any]) -> Any:
     try:
         from ..fusion.tsdf import integrate_depth_frames, suggest_fusion_params
     except ImportError as error:
-        raise RuntimeError(f"TSDF fusion is unavailable: {_RECONSTRUCT_HINT}.") from error
+        raise MissingComponent(f"TSDF fusion is unavailable: {_RECONSTRUCT_HINT}.") from error
     return integrate_depth_frames(frames, **suggest_fusion_params(frames))
 
 

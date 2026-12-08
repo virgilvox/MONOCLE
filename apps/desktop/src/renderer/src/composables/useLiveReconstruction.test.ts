@@ -19,7 +19,7 @@ function installApi() {
         }
       }),
       liveReconstruct: vi.fn(() => new Promise(() => {})),
-      cancelReconstruct: vi.fn(() => Promise.resolve()),
+      cancel: vi.fn(() => Promise.resolve()),
     },
     readArtifact: vi.fn(
       ({ path }: { path: string }) =>

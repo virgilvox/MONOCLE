@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -10,16 +9,17 @@ from typing import Any
 from . import PROTOCOL_VERSION
 from .backends.base import Cancelled
 from .core.project import list_frames
+from .jobs import CANCELLED_CODE, JobRunner
 from .params import require_params
 from .registry import Registry
 from .rpc import FramedStream, RpcServer
 
-# JSON-RPC error code the app maps to a cancelled reconstruction.
-CANCELLED_CODE = -32001
+__all__ = ["CANCELLED_CODE", "build_server"]
 
 
 def build_server(stream: FramedStream, registry: Registry | None = None) -> RpcServer:
     server = RpcServer(stream)
+    jobs = JobRunner(server)
     backends = registry or Registry.load()
 
     @server.method("health")
@@ -36,99 +36,60 @@ def build_server(stream: FramedStream, registry: Registry | None = None) -> RpcS
 
     @server.method("reconstruct")
     def reconstruct(params: dict[str, Any], request_id: Any) -> Any:
-        # Run on a worker thread so the read loop stays responsive and a cancel
-        # request can be received while this is in flight.
         require_params(params, "reconstruct", "backend")
-        cancel_event = server.register_cancel(request_id)
 
-        def run() -> None:
-            try:
-                # Instantiate on the worker, not the read loop: a first-time
-                # instantiate imports the backend module, and a heavy import
-                # would block the loop for exactly the window DEFERRED exists to
-                # keep open. An unknown backend still errors through respond_error.
-                backend = backends.instantiate(params["backend"])
-                result = backend.reconstruct(params, server.notify, cancel_event.is_set)
-                server.respond(request_id, result)
-            except Cancelled:
-                server.respond_error(request_id, CANCELLED_CODE, "cancelled")
-            except Exception as error:  # noqa: BLE001 - surface any failure to the app
-                server.respond_error(request_id, -32000, str(error))
-            finally:
-                server.clear_cancel(request_id)
+        def work(should_cancel: Any) -> Any:
+            # Instantiate on the job thread, not the read loop: a first-time
+            # instantiate imports the backend module, and a heavy import would
+            # block the loop that has to receive cancel.
+            backend = backends.instantiate(params["backend"])
+            return backend.reconstruct(params, server.notify, should_cancel)
 
-        threading.Thread(target=run, daemon=True).start()
-        return server.DEFERRED
+        return jobs.start(request_id, params, work)
 
     @server.method("prepareMedia")
     def prepare_media_method(params: dict[str, Any], request_id: Any) -> Any:
-        # Ingest a dropped-in video or image folder into keyframes on a worker
-        # thread so a long video decode does not block the read loop and can be
-        # cancelled with the same cancel RPC a reconstruction uses.
+        # Ingest a dropped-in video or image folder into keyframes as a job, so a
+        # long video decode does not block the read loop and can be cancelled.
         require_params(params, "prepareMedia", "source", "framesDir")
-        cancel_event = server.register_cancel(request_id)
 
-        def run() -> None:
-            try:
-                # Lazy import: keeps the dependency-free core (health, listBackends)
-                # importable on a bare Python without numpy or imageio.
-                from .media.prepare import prepare_media
+        def work(should_cancel: Any) -> Any:
+            # Lazy import: keeps the dependency-free core (health, listBackends)
+            # importable on a bare Python without numpy or imageio.
+            from .media.prepare import prepare_media
 
-                server.notify(
-                    "progress", {"stage": "import", "ratio": 0.0, "message": "reading media"}
-                )
-                count = prepare_media(
-                    Path(params["source"]),
-                    Path(params["framesDir"]),
-                    params.get("maxFrames"),
-                    should_cancel=cancel_event.is_set,
-                )
-                server.notify(
-                    "progress",
-                    {"stage": "import", "ratio": 1.0, "message": f"selected {count} keyframes"},
-                )
-                server.respond(request_id, {"frameCount": count})
-            except Cancelled:
-                server.respond_error(request_id, CANCELLED_CODE, "cancelled")
-            except Exception as error:  # noqa: BLE001 - surface any failure to the app
-                server.respond_error(request_id, -32000, str(error))
-            finally:
-                server.clear_cancel(request_id)
+            server.notify("progress", {"stage": "import", "ratio": 0.0, "message": "reading media"})
+            count = prepare_media(
+                Path(params["source"]),
+                Path(params["framesDir"]),
+                params.get("maxFrames"),
+                should_cancel=should_cancel,
+            )
+            server.notify(
+                "progress", {"stage": "import", "ratio": 1.0, "message": f"selected {count} keyframes"}
+            )
+            return {"frameCount": count}
 
-        threading.Thread(target=run, daemon=True).start()
-        return server.DEFERRED
+        return jobs.start(request_id, params, work)
 
     @server.method("liveReconstruct")
     def live_reconstruct(params: dict[str, Any], request_id: Any) -> Any:
-        # Experimental: incrementally fuse keyframes as they are staged and stream
-        # a growing mesh, ending when the app sends cancel. Runs on a worker thread
-        # so cancel can be received mid-scan.
+        # Incrementally fuse keyframes as they are staged and stream a growing
+        # mesh, until the app cancels this job (which ends the live scan).
         require_params(params, "liveReconstruct", "framesDir", "outputDir")
-        cancel_event = server.register_cancel(request_id)
-
-        def run() -> None:
-            try:
-                result = _run_live(params, server, cancel_event)
-                server.respond(request_id, result)
-            except Cancelled:
-                server.respond_error(request_id, CANCELLED_CODE, "cancelled")
-            except Exception as error:  # noqa: BLE001 - surface any failure to the app
-                server.respond_error(request_id, -32000, str(error))
-            finally:
-                server.clear_cancel(request_id)
-
-        threading.Thread(target=run, daemon=True).start()
-        return server.DEFERRED
+        return jobs.start(request_id, params, lambda should_cancel: _run_live(params, server, should_cancel))
 
     @server.method("cancel")
-    def cancel(_params: Any, _request_id: Any) -> dict[str, Any]:
-        cancelled = server.cancel_active()
+    def cancel(params: Any, _request_id: Any) -> dict[str, Any]:
+        # With a jobId, stop only that job; without one, stop everything.
+        job_id = params.get("jobId") if isinstance(params, dict) else None
+        cancelled = jobs.cancel(job_id)
         return {"cancelled": cancelled > 0}
 
     return server
 
 
-def _run_live(params: dict[str, Any], server: RpcServer, cancel_event: Any) -> dict[str, Any]:
+def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> dict[str, Any]:
     """Poll the frames directory, fuse each new keyframe, stream mesh updates.
 
     Returns a summary when the app cancels (which ends a live scan).
@@ -148,13 +109,13 @@ def _run_live(params: dict[str, Any], server: RpcServer, cancel_event: Any) -> d
     )
     processed = 0
     version = 0
-    while not cancel_event.is_set():
+    while not should_cancel():
         frames = list_frames(frames_dir)
         if len(frames) <= processed:
             time.sleep(0.25)
             continue
         for path in frames[processed:]:
-            if cancel_event.is_set():
+            if should_cancel():
                 break
             try:
                 mesh = fusion.add_frame(path)

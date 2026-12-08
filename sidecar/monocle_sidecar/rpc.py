@@ -14,6 +14,8 @@ import json
 import threading
 from typing import Any, BinaryIO, Callable
 
+from .errors import error_kind
+
 # Handlers receive the params and the request id (None for notifications).
 Handler = Callable[[Any, Any], Any]
 
@@ -57,9 +59,7 @@ class FramedStream:
 class RpcServer:
     """Dispatches requests to registered handlers and streams notifications.
 
-    Cancellation: a single reconstruction runs at a time. `register_cancel`
-    stores an Event keyed by request id; `cancel_active` sets every stored Event
-    so an in-flight job's should_cancel poll observes it.
+    Long requests run as jobs (``jobs.JobRunner``), which own cancellation.
     """
 
     DEFERRED = DEFERRED
@@ -67,8 +67,6 @@ class RpcServer:
     def __init__(self, stream: FramedStream) -> None:
         self._stream = stream
         self._handlers: dict[str, Handler] = {}
-        self._cancels: dict[Any, threading.Event] = {}
-        self._cancels_lock = threading.Lock()
 
     def method(self, name: str) -> Callable[[Handler], Handler]:
         def register(handler: Handler) -> Handler:
@@ -83,26 +81,11 @@ class RpcServer:
     def respond(self, request_id: Any, result: Any) -> None:
         self._stream.write_message({"jsonrpc": "2.0", "id": request_id, "result": result})
 
-    def respond_error(self, request_id: Any, code: int, message: str) -> None:
-        self._stream.write_message(
-            {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
-        )
-
-    def register_cancel(self, request_id: Any) -> threading.Event:
-        event = threading.Event()
-        with self._cancels_lock:
-            self._cancels[request_id] = event
-        return event
-
-    def clear_cancel(self, request_id: Any) -> None:
-        with self._cancels_lock:
-            self._cancels.pop(request_id, None)
-
-    def cancel_active(self) -> int:
-        with self._cancels_lock:
-            for event in self._cancels.values():
-                event.set()
-            return len(self._cancels)
+    def respond_error(self, request_id: Any, code: int, message: str, data: Any = None) -> None:
+        error: dict[str, Any] = {"code": code, "message": message}
+        if data is not None:
+            error["data"] = data
+        self._stream.write_message({"jsonrpc": "2.0", "id": request_id, "error": error})
 
     def serve_forever(self) -> None:
         while True:
@@ -125,7 +108,7 @@ class RpcServer:
             result = handler(message.get("params"), request_id)
         except Exception as error:  # noqa: BLE001 - report every failure to the client
             if request_id is not None:
-                self.respond_error(request_id, -32000, str(error))
+                self.respond_error(request_id, -32000, str(error), {"kind": error_kind(error)})
             return
 
         if result is DEFERRED:

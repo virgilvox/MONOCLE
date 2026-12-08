@@ -29,6 +29,16 @@ export class RpcError extends Error {
   }
 }
 
+/**
+ * The sidecar's failure kind (`data.kind`) from a rejected request, or null for
+ * anything that is not a sidecar error carrying one.
+ */
+export function errorKindOf(error: unknown): string | null {
+  if (!(error instanceof RpcError)) return null
+  const data = error.data as { kind?: unknown } | undefined
+  return typeof data?.kind === 'string' ? data.kind : null
+}
+
 type NotificationHandler = (params: unknown) => void
 
 /**

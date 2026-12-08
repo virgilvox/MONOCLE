@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .errors import InvalidParams
+
 
 def require_params(params: dict[str, Any] | None, method: str, *keys: str) -> None:
     """Raise RuntimeError naming ``method`` and the first missing key.
@@ -21,7 +23,7 @@ def require_params(params: dict[str, Any] | None, method: str, *keys: str) -> No
     for key in keys:
         value = (params or {}).get(key)
         if value is None or value == "":
-            raise RuntimeError(f"{method} requires '{key}'")
+            raise InvalidParams(f"{method} requires '{key}'")
 
 
 def require_depth_window(near: float, far: float) -> None:
@@ -33,8 +35,8 @@ def require_depth_window(near: float, far: float) -> None:
     with a message naming both values.
     """
     if near <= 0:
-        raise RuntimeError(f"nearMeters must be greater than 0, got {near}")
+        raise InvalidParams(f"nearMeters must be greater than 0, got {near}")
     if near >= far:
-        raise RuntimeError(
+        raise InvalidParams(
             f"nearMeters must be less than farMeters, got near={near}, far={far}"
         )

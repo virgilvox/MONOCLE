@@ -10,7 +10,7 @@ export type {
 export { isSuccess, isFailure, isRequest, isNotification } from './jsonrpc'
 
 export { encodeMessage, MessageDecoder } from './framing'
-export { RpcClient, RpcError } from './client'
+export { RpcClient, RpcError, errorKindOf } from './client'
 export type { Transport } from './client'
 
 export { PROTOCOL_VERSION, SidecarMethod, SidecarNotification } from './sidecar-contract'
@@ -27,6 +27,10 @@ export type {
   PrepareMediaParams,
   PrepareMediaResult,
   LiveReconstructParams,
+  JobParams,
+  CancelParams,
+  ErrorKind,
+  SidecarErrorData,
   MeshUpdateNote,
   ProgressNote,
   LogNote,
