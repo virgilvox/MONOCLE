@@ -11,6 +11,8 @@ files:
   # root, which makes app-builder-lib throw "must be under .../apps/desktop".
   - '!**/.turbo'
   - '!**/.turbo/**'
+# Flip Electron fuses (scripts/flip-fuses.cjs) before signing.
+afterPack: scripts/flip-fuses.cjs
 asarUnpack:
   # Native addons must live outside asar. onnxruntime-node lands here if added.
   - '**/*.node'

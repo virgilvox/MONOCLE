@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { copyFile, cp, readFile, realpath, stat, writeFile } from 'node:fs/promises'
-import { isAbsolute } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, shell } from 'electron'
 import {
   Channel,
   type ChosenMedia,
@@ -15,6 +14,7 @@ import {
   type StageFrameRequest,
 } from '../shared/ipc'
 import type { Da3Pack } from './da3/pack'
+import { handleTrusted } from './ipcGuard'
 import { assertUnderTmp } from './paths'
 import { requestCameraAccess } from './permissions'
 import { SessionManager } from './session'
@@ -29,33 +29,36 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
   // Maps an opaque token to a dialog-approved media path. The renderer only ever
   // sees the token, so it cannot ask the sidecar to read an arbitrary file.
   const approvedMedia = new Map<string, string>()
+  // Paths this process wrote at the user's request. Reveal only shows these, so
+  // the renderer cannot use it to probe whether arbitrary files exist.
+  const savedPaths = new Set<string>()
 
-  ipcMain.handle(Channel.AppInfo, () => ({
+  handleTrusted(Channel.AppInfo, () => ({
     version: app.getVersion(),
     platform: process.platform,
     arch: process.arch,
   }))
 
-  ipcMain.handle(Channel.CameraAccess, () => requestCameraAccess())
+  handleTrusted(Channel.CameraAccess, () => requestCameraAccess())
 
-  ipcMain.handle(Channel.SidecarStatus, () => supervisor.getStatus())
-  ipcMain.handle(Channel.SidecarStart, () => supervisor.start())
-  ipcMain.handle(Channel.SidecarStop, () => supervisor.stop())
-  ipcMain.handle(Channel.SidecarListBackends, () => supervisor.listBackends())
-  ipcMain.handle(Channel.SidecarDevice, () => supervisor.getDevice())
+  handleTrusted(Channel.SidecarStatus, () => supervisor.getStatus())
+  handleTrusted(Channel.SidecarStart, () => supervisor.start())
+  handleTrusted(Channel.SidecarStop, () => supervisor.stop())
+  handleTrusted(Channel.SidecarListBackends, () => supervisor.listBackends())
+  handleTrusted(Channel.SidecarDevice, () => supervisor.getDevice())
 
-  ipcMain.handle(Channel.SessionBegin, async () => {
+  handleTrusted(Channel.SessionBegin, async () => {
     const session = await sessions.createSession()
     return session.sessionId
   })
 
-  ipcMain.handle(Channel.SessionStageFrame, (_event, request: StageFrameRequest) =>
+  handleTrusted(Channel.SessionStageFrame, (_event, request: StageFrameRequest) =>
     sessions.stageFrame(request.sessionId, request.data),
   )
 
-  ipcMain.handle(Channel.SessionEnd, (_event, sessionId: string) => sessions.endSession(sessionId))
+  handleTrusted(Channel.SessionEnd, (_event, sessionId: string) => sessions.endSession(sessionId))
 
-  ipcMain.handle(Channel.SidecarReconstruct, async (_event, request: ReconstructRequest) => {
+  handleTrusted(Channel.SidecarReconstruct, async (_event, request: ReconstructRequest) => {
     // The renderer never handles filesystem paths; main resolves the session.
     // With a sessionId we reconstruct against its staged frames; otherwise we
     // allocate a fresh (empty) session directory as a fallback.
@@ -82,7 +85,7 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     })
   })
 
-  ipcMain.handle(Channel.ChooseMedia, async (): Promise<ChosenMedia | null> => {
+  handleTrusted(Channel.ChooseMedia, async (): Promise<ChosenMedia | null> => {
     // One picker for both a video file and an image folder. macOS allows the two
     // properties together; elsewhere the user picks a file. The kind is decided
     // from the chosen path, not the dialog, so it is always correct.
@@ -107,7 +110,7 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     return { token, kind: info.isDirectory() ? 'folder' : 'video' }
   })
 
-  ipcMain.handle(
+  handleTrusted(
     Channel.SidecarPrepareMedia,
     async (_event, request: ImportMediaRequest): Promise<ImportMediaResult> => {
       const source = approvedMedia.get(request.token)
@@ -124,28 +127,26 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     },
   )
 
-  ipcMain.handle(
-    Channel.SidecarLiveReconstruct,
-    async (_event, request: LiveReconstructRequest) => {
-      // Live reconstruction always runs against a real capture session's frames.
-      await assertUnderTmp(request.sessionId)
-      const { framesDir, outputDir } = sessions.resolve(request.sessionId)
-      await supervisor.liveReconstruct({ framesDir, outputDir, color: request.color })
-    },
-  )
+  handleTrusted(Channel.SidecarLiveReconstruct, async (_event, request: LiveReconstructRequest) => {
+    // Live reconstruction always runs against a real capture session's frames.
+    await assertUnderTmp(request.sessionId)
+    const { framesDir, outputDir } = sessions.resolve(request.sessionId)
+    await supervisor.liveReconstruct({ framesDir, outputDir, color: request.color })
+  })
 
-  ipcMain.handle(Channel.SidecarCancel, () => supervisor.cancelReconstruct())
+  handleTrusted(Channel.SidecarCancel, () => supervisor.cancelReconstruct())
 
-  ipcMain.handle(Channel.SaveFile, async (_event, request: SaveFileRequest) => {
+  handleTrusted(Channel.SaveFile, async (_event, request: SaveFileRequest) => {
     const { canceled, filePath } = await dialog.showSaveDialog({
       defaultPath: request.defaultName,
     })
     if (canceled || !filePath) return null
     await writeFile(filePath, request.data)
+    savedPaths.add(filePath)
     return filePath
   })
 
-  ipcMain.handle(Channel.ExportArtifact, async (_event, request: ExportArtifactRequest) => {
+  handleTrusted(Channel.ExportArtifact, async (_event, request: ExportArtifactRequest) => {
     // Guard the source path the same way ReadArtifact does: the renderer must
     // not be able to copy arbitrary files off disk to a user-chosen location.
     const source = await assertUnderTmp(request.sourcePath)
@@ -161,36 +162,36 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     } else {
       await copyFile(source, filePath)
     }
+    savedPaths.add(filePath)
     return filePath
   })
 
-  ipcMain.handle(Channel.ReadArtifact, async (_event, request: ReadArtifactRequest) => {
+  handleTrusted(Channel.ReadArtifact, async (_event, request: ReadArtifactRequest) => {
     // Only sidecar output under the temp directory is readable, so the renderer
     // cannot use this to read arbitrary files on disk.
     const real = await assertUnderTmp(request.path)
     return readFile(real)
   })
 
-  ipcMain.handle(Channel.Da3Status, () => da3Pack.status())
-  ipcMain.handle(Channel.Da3Install, async () => {
+  handleTrusted(Channel.Da3Status, () => da3Pack.status())
+  handleTrusted(Channel.Da3Install, async () => {
     // On success, respawn the sidecar so it imports the newly-installed torch and
     // DA3 stack from PYTHONPATH. A failure (unsupported platform, no wheel, network)
     // rejects to the renderer, which surfaces the message.
     await da3Pack.install()
     await supervisor.restart()
   })
-  ipcMain.handle(Channel.Da3Cancel, () => da3Pack.cancel())
-  ipcMain.handle(Channel.Da3Remove, async () => {
+  handleTrusted(Channel.Da3Cancel, () => da3Pack.cancel())
+  handleTrusted(Channel.Da3Remove, async () => {
     await da3Pack.remove()
     await supervisor.restart()
   })
 
-  ipcMain.handle(Channel.Reveal, async (_event, path: string) => {
-    // Reveal targets a user-chosen saved file, which lives outside temp, so it
-    // is not temp-restricted. Require an existing absolute path so a hostile
-    // renderer cannot probe the filesystem with relative or bogus input.
-    if (!isAbsolute(path)) return
-    await stat(path)
+  handleTrusted(Channel.Reveal, async (_event, path: string) => {
+    // Reveal targets a file this process saved for the user (outside temp, so not
+    // temp-restricted). Anything else is ignored, so it cannot be used to probe
+    // the filesystem.
+    if (!savedPaths.has(path)) return
     shell.showItemInFolder(path)
   })
 

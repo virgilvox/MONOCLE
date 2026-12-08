@@ -1,5 +1,6 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import electronUpdater from 'electron-updater'
+import { handleTrusted } from './ipcGuard'
 import {
   Channel,
   type UpdateAvailableInfo,
@@ -61,13 +62,13 @@ export function registerUpdater(): void {
     broadcast(Channel.EventUpdateError, { message: errorMessage(error) })
   })
 
-  ipcMain.handle(Channel.UpdateCheck, async () => {
+  handleTrusted(Channel.UpdateCheck, async () => {
     await autoUpdater.checkForUpdates()
   })
-  ipcMain.handle(Channel.UpdateDownload, async () => {
+  handleTrusted(Channel.UpdateDownload, async () => {
     await autoUpdater.downloadUpdate()
   })
-  ipcMain.handle(Channel.UpdateInstall, () => {
+  handleTrusted(Channel.UpdateInstall, () => {
     // Relaunch into the freshly installed version. isSilent=false so the
     // platform installer UI (where it has one) still shows.
     autoUpdater.quitAndInstall(false, true)
