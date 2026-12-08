@@ -275,8 +275,9 @@ Advanced "Depth model" picker:
   `_reconstruct_live` runs the greedy `live.py::LiveWalkFusion` engine (the
   verified-working reference, commit 90f5cd9), and an OPT-IN `_reconstruct_two_pass`
   runs the loop-closed `pose/orb_pgo.py` estimator (VO chain + loop closure +
-  pose-graph optimization). The two-pass is opt-in only, reached when a caller
-  injects an estimator (tests) or passes `loopClosure`, because it regressed hard
+  pose-graph optimization). The two-pass is opt-in only, reached only when a caller
+  injects an estimator (tests; the `loopClosure` request param was removed in
+  Phase 0), because it regressed hard
   on real captures (it decouples calibration from chaining and cascaded to ~1 of
   50 frames placed, exploding the volume). Needs the `depth` extra plus Open3D
   from `reconstruct`.

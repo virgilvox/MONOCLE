@@ -36,7 +36,7 @@ const PY_VERSION = process.env.MONOCLE_PY_VERSION ?? '3.12.7'
 
 // The single-view depth and walk-around backends run this Depth Anything V2
 // (small) ONNX on the CPU provider. Bundling it makes a shipped build fully
-// offline: without it the sidecar's _resolve_model_path falls back to a Hugging
+// offline: without it the sidecar's resolve_model_path falls back to a Hugging
 // Face download on the first scan, which needs network and fails offline. It is
 // the fp32 export (~94 MB) because the CPU provider's fp16 support is weak.
 // Model URLs are pinned to specific Hugging Face revisions and verified by size

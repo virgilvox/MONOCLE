@@ -1,7 +1,7 @@
 // Measure in-renderer live depth inference on this machine (WebGPU, or the wasm
 // fallback when no adapter is available) by driving the built app with a fake
 // camera and reading the Live depth view's own timing readout. This is the
-// renderer column of the Phase 1 compute benchmark (docs/baseline/compute.md);
+// renderer column of the Phase 1 compute benchmark (docs/baseline/README.md);
 // the sidecar columns come from `python -m monocle_eval bench`.
 //
 // Build first (pnpm --filter @monoclejs/desktop build), then:

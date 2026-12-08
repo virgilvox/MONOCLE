@@ -12,6 +12,7 @@ under ``sidecar/.eval/`` (git-ignored) unless told otherwise.
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 
@@ -57,8 +58,12 @@ def _cmd_baseline(args: argparse.Namespace) -> None:
                 flush=True,
             )
             records.append(record)
-    write_reports(records, args.json, args.markdown)
-    print(f"wrote {args.markdown} and {args.json}")
+            if not args.keep_runs and record.get("output_dir"):
+                shutil.rmtree(record["output_dir"], ignore_errors=True)
+    json_path = args.json or args.root / "baseline.json"
+    markdown_path = args.markdown or args.root / "baseline.md"
+    write_reports(records, json_path, markdown_path)
+    print(f"wrote {markdown_path} and {json_path}")
 
 
 def _cmd_score_capture(args: argparse.Namespace) -> None:
@@ -89,8 +94,11 @@ def main(argv: list[str] | None = None) -> None:
     baseline = sub.add_parser("baseline", help="run and score the walk recipe")
     baseline.add_argument("--only", nargs="*", help="substrings of fixture names")
     baseline.add_argument("--depth", default="gt,da2", help="comma list of gt, da2")
-    baseline.add_argument("--json", type=Path, default=_DEFAULT_ROOT / "baseline.json")
-    baseline.add_argument("--markdown", type=Path, default=_DEFAULT_ROOT / "baseline.md")
+    baseline.add_argument("--json", type=Path, help="default: <root>/baseline.json")
+    baseline.add_argument("--markdown", type=Path, help="default: <root>/baseline.md")
+    baseline.add_argument(
+        "--keep-runs", action="store_true", help="keep each run's meshes (about 25 MB a run)"
+    )
     baseline.set_defaults(func=_cmd_baseline)
 
     capture = sub.add_parser("score-capture", help="run the walk recipe on a real capture")
