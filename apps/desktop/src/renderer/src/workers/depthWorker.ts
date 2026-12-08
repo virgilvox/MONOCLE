@@ -105,52 +105,26 @@ async function init(message: InitMessage): Promise<void> {
     return
   }
 
-  // Pick the model file and provider by capability. DA2 has an fp16 export for
-  // WebGPU (fast, small) and an fp32 export for the wasm fallback, whose fp16
-  // support is too weak to rely on; DA3 is fp32 only. An fp16 export keeps its
-  // weights in a sibling data file; a single-file export has none, and the
-  // config tells us which so we never fetch an absent sibling (that would reject
-  // under app:// and be misreported as a missing model).
-  const hasWebGPU = await webGpuAdapterAvailable()
-  const modelFile = config.modelFile(hasWebGPU)
-  const modelUrl = `${config.dir}${modelFile}`
-  const externalFile = config.externalDataFile(hasWebGPU)
-  const executionProviders = hasWebGPU ? ['webgpu', 'wasm'] : ['wasm']
-
-  // Only the wasm path benefits from threads, and only under cross-origin
-  // isolation (COOP/COEP) where SharedArrayBuffer exists. Keep the WebGPU path's
-  // wasm fallback single-threaded so it does not spin up an unused thread pool.
-  ort.env.wasm.numThreads =
-    !hasWebGPU && self.crossOriginIsolated ? (navigator.hardwareConcurrency ?? 4) : 1
-
-  let modelBytes: Uint8Array
-  let externalBytes: Uint8Array | null = null
-  try {
-    const modelResponse = await fetch(modelUrl)
-    if (!modelResponse.ok) {
-      send({ type: 'error', reason: 'missing-model', message: `model ${modelResponse.status}` })
-      return
+  // Try WebGPU on its own first, then wasm. Each attempt names exactly one
+  // provider, so the backend reported to the UI is the one that really runs;
+  // listing both in one session would let onnxruntime fall back silently.
+  const attempts: Backend[] = (await webGpuAdapterAvailable()) ? ['webgpu', 'wasm'] : ['wasm']
+  let lastFailure: OpenFailure | null = null
+  let backend: Backend | null = null
+  for (const attempt of attempts) {
+    const opened = await openSession(attempt)
+    if ('session' in opened) {
+      session = opened.session
+      backend = attempt
+      break
     }
-    modelBytes = new Uint8Array(await modelResponse.arrayBuffer())
-    if (externalFile) {
-      const externalResponse = await fetch(`${config.dir}${externalFile}`)
-      if (externalResponse.ok) {
-        externalBytes = new Uint8Array(await externalResponse.arrayBuffer())
-      }
-    }
-  } catch (cause) {
-    send({ type: 'error', reason: 'missing-model', message: describe(cause) })
-    return
+    lastFailure = opened
+    // A missing model file will be missing for every backend.
+    if (opened.reason === 'missing-model') break
   }
-
-  try {
-    session = await ort.InferenceSession.create(modelBytes, {
-      executionProviders,
-      externalData:
-        externalBytes && externalFile ? [{ path: externalFile, data: externalBytes }] : undefined,
-    })
-  } catch (cause) {
-    send({ type: 'error', reason: 'init-failed', message: describe(cause) })
+  if (!session || !backend) {
+    const failure = lastFailure ?? { reason: 'init-failed', message: 'no backend' }
+    send({ type: 'error', reason: failure.reason, message: failure.message })
     return
   }
 
@@ -170,7 +144,59 @@ async function init(message: InitMessage): Promise<void> {
     // problem through the infer path.
   }
 
-  send({ type: 'ready', backend: hasWebGPU ? 'webgpu' : 'wasm' })
+  send({ type: 'ready', backend })
+}
+
+type Backend = 'webgpu' | 'wasm'
+type OpenFailure = { reason: 'missing-model' | 'init-failed'; message: string }
+
+/**
+ * Fetch the model for one backend and create its session. DA2 has an fp16
+ * export for WebGPU (fast, small) and an fp32 export for wasm, whose fp16
+ * support is too weak to rely on; DA3 is fp32 only. An fp16 export keeps its
+ * weights in a sibling data file; a single-file export has none, and the config
+ * says which, so an absent sibling is never fetched (that would reject under
+ * app:// and be misreported as a missing model).
+ */
+async function openSession(
+  backend: Backend,
+): Promise<{ session: ort.InferenceSession } | OpenFailure> {
+  const gpu = backend === 'webgpu'
+  const modelFile = config.modelFile(gpu)
+  const externalFile = config.externalDataFile(gpu)
+  // Only wasm benefits from threads, and only under cross-origin isolation
+  // (COOP/COEP) where SharedArrayBuffer exists.
+  ort.env.wasm.numThreads =
+    !gpu && self.crossOriginIsolated ? (navigator.hardwareConcurrency ?? 4) : 1
+
+  let modelBytes: Uint8Array
+  let externalBytes: Uint8Array | null = null
+  try {
+    const modelResponse = await fetch(`${config.dir}${modelFile}`)
+    if (!modelResponse.ok) {
+      return { reason: 'missing-model', message: `model ${modelResponse.status}` }
+    }
+    modelBytes = new Uint8Array(await modelResponse.arrayBuffer())
+    if (externalFile) {
+      const externalResponse = await fetch(`${config.dir}${externalFile}`)
+      if (externalResponse.ok) {
+        externalBytes = new Uint8Array(await externalResponse.arrayBuffer())
+      }
+    }
+  } catch (cause) {
+    return { reason: 'missing-model', message: describe(cause) }
+  }
+
+  try {
+    const created = await ort.InferenceSession.create(modelBytes, {
+      executionProviders: [backend],
+      externalData:
+        externalBytes && externalFile ? [{ path: externalFile, data: externalBytes }] : undefined,
+    })
+    return { session: created }
+  } catch (cause) {
+    return { reason: 'init-failed', message: describe(cause) }
+  }
 }
 
 /**
