@@ -21,7 +21,7 @@ in place:
 
 - Live in-renderer depth preview (onnxruntime-web on WebGPU, in a Web Worker).
 - Single-view monocular depth to a colored mesh (Depth Anything V2, onnxruntime).
-- The default Object scan: a two-pass monocular walk-around (loop-closed ORB
+- The default Object scan: a monocular walk-around (incremental ORB
   visual-odometry pose + Depth Anything V2 depth + Open3D TSDF fusion). This ships
   in the lean ~680 MB installer and runs fully offline.
 - A slower, higher-quality multi-view path (Depth Anything 3) offered as an
@@ -115,13 +115,15 @@ relocatable interpreter with the sidecar installed; see
 
 Pick a preset, start the camera, and scan:
 
-- **Object scan** (default) is a two-pass monocular walk-around. A pose pass
-  recovers loop-closed camera poses (ORB visual odometry plus loop closure and
-  global pose-graph optimization), then a fuse pass integrates a Depth Anything V2
-  depth per keyframe into an Open3D TSDF at those poses, cleaned into a colored
-  mesh. It is far faster than the multi-view path on CPU. A revisited viewpoint
-  closes the loop instead of drifting; absolute scale is still monocular (an
-  arbitrary unit), so treat measurements as an estimate.
+- **Object scan** (default) is a monocular walk-around. Keep the object still
+  and move the camera around it. Each keyframe is posed incrementally with ORB
+  visual odometry against the previous one, and its Depth Anything V2 depth is
+  fused into an Open3D TSDF at that pose, then cleaned into a colored mesh. It is
+  far faster than the multi-view path on CPU. There is no loop closure, so a long
+  orbit drifts, and turning the object in front of a still camera does not work
+  yet (see docs/OVERHAUL-PLAN.md). Absolute scale is monocular (an arbitrary
+  unit), so treat measurements as an estimate. The output mesh is not guaranteed
+  watertight.
 - **Quick depth snapshot** turns one sharp frame into a colored depth mesh. It is
   a single-view 2.5D surface, not a full 360 model.
 - **Depth Anything 3** (Advanced) is a slower multi-view transformer path,

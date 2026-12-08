@@ -39,6 +39,32 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
+### Phase 0 status (branch `overhaul/phase-0`)
+
+Done, each with tests:
+
+- B1 snapshot depth is now linear in inverse depth; B2 snapshot mesh is a proper
+  rotation, not a mirror; B9 dead `loopClosure` param removed (two-pass runs
+  only when an estimator is injected in tests).
+- B3 DA3 pack follows relative redirects (https only); B7 a dead sidecar stdin
+  no longer crashes main.
+- B4 live depth cloud color space; B5 live mesh shows vertex colors; B6 the
+  live mesh is framed once per session instead of every update; B13 live mesh
+  reads keep only the newest for the current session.
+- B8 the synthetic test is a one-shot and no longer rewrites settings; B12
+  double-click Start cannot open two sessions or orphan a capture timer.
+- Copy: no watertight claim, no stale synthetic-preset hint, object scan says
+  keep the object still, focus readout is sharp or soft focus.
+- Electron: every IPC handler checks the sender frame (`main/ipcGuard.ts`),
+  fuses flipped in `scripts/flip-fuses.cjs` (RunAsNode, NODE_OPTIONS, inspect,
+  file:// privileges off; ASAR integrity not yet), Reveal only shows saved files.
+  Side effect: Playwright cannot attach to a packaged build any more (it needs
+  `--inspect`); the screenshot harness drives the unpackaged app and still works.
+- Release CI loads cv2 and runs one ORB call from the bundled interpreter.
+
+Deliberately left for Phase 1: the capability readout still says "CPU only",
+which is true until Depth Anything V2 is moved to Core ML behind a benchmark.
+
 ## What it is
 
 Webcam-first 3D scanning suite. One ordinary webcam in, a printable mesh out. No
