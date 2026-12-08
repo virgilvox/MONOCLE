@@ -6,6 +6,39 @@ State of the project for a fresh session or a new contributor. Pair this with
 (no emojis-as-icons, no emdashes, no AI-cliche language or design, smart
 separation of concerns, tested code, and never credit AI in commits).
 
+## Overhaul in progress (December 2026)
+
+Read [OVERHAUL-PLAN.md](OVERHAUL-PLAN.md) before changing anything. A full code,
+math, and UX audit of v1.1.1 plus research on models, depth cameras, Apple
+Silicon acceleration, and how other scanners work concluded:
+
+- The default scan assumes the camera moves around a still object, but desktop
+  webcam users turn the object. The tracker has no object mask, so a still
+  background reads as "no motion" and the table and background are fused in.
+- There is no pipeline engine: each backend reimplements frames to mesh, which
+  is why the default scan regressed silently twice.
+- The UI is the pipeline config, not a Capture, Process, Review, Export flow.
+- Thirteen confirmed bugs (table in the plan, section 1), including a mirrored
+  snapshot mesh, a linear disparity-to-depth map, and a DA3 pack download that
+  fails for everyone on a relative Hugging Face redirect.
+
+The evidence is in `docs/research/` (audit notes with `path:line` citations and
+sourced research). Work proceeds in phases on branches named `overhaul/*`:
+Phase 0 bug fixes and truth-in-UI, Phase 1 fixtures and metrics, Phase 2 the
+stage engine, Phase 3 object-centric reconstruction, Phase 4 the new UX,
+Phase 5 acceleration and models, Phase 6 depth cameras. Section 11 of the plan
+lists decisions still open with the owner (default capture mode, macOS floor,
+license rule, release grouping, printed ChArUco board).
+
+Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
+
+- onnxruntime 1.19.2 in both `sidecar/.venv` and the bundled interpreter
+  reports `CoreMLExecutionProvider`. GPU/Neural Engine depth is available on
+  macOS 12 without torch; the sidecar just forced CPU.
+- `import cv2` failed in both local interpreters: the locally built
+  opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
+  local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
+
 ## What it is
 
 Webcam-first 3D scanning suite. One ordinary webcam in, a printable mesh out. No
@@ -318,24 +351,9 @@ Remaining, from the latest adversarial audit and earlier ranked lists:
 
 ## Next focus
 
-The design system, the v1.x releases, the macOS-12 fixes, the lean installer, and
-the DA3 pack all landed. The open threads now are reconstruction quality and
-sensors:
-
-- The default Object scan fuses a coherent body again (greedy `LiveWalkFusion`).
-  The next quality step is closing the loop on a full orbit without regressing the
-  default: make the opt-in two-pass loop closure a reliable improvement (couple
-  its calibration to its chaining the way `live.py` does, or refine the greedy
-  poses with a pose graph only when a real revisit is verified), or periodically
-  re-calibrate the depth affine over a long path. See [SLAM.md](SLAM.md).
-- Depth-camera (Orbbec Astra) as a metric sensor input, the biggest lever for
-  killing scale ambiguity. Identify the exact model, prove it streams (macOS 12
-  arm64 driver support is the risk), then a record-then-import path first and a
-  live path later. It slots in as a capture source + backend feeding the same
-  Open3D TSDF, not a fork.
-- Publish the v1.1.1 release. The tag is pushed; the Intel job was dropped
-  after it turned out the macos-13 pool is retired and the previously shipped
-  x64 installers were never functional (see Status). The draft release
-  publishes manually once the rebuilt platform jobs land. Then verify a real
-  Object scan end to end on the installed 1.1.1 build.
-- The smaller ranked items in AUDIT.md.
+Follow [OVERHAUL-PLAN.md](OVERHAUL-PLAN.md), phase by phase. The earlier threads
+(loop closure on a full orbit, Orbbec as a metric sensor, verifying v1.1.1 end to
+end) are folded into it: loop closure becomes an opt-in refine pass after the
+stage engine lands (Phase 2), the masked PnP tracker with per-frame depth scale
+replaces the frozen-affine greedy chain (Phase 3), and depth cameras arrive as
+record-then-import sources first (Phase 6, Orbbec via `pyorbbecsdk2` leading).
