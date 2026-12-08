@@ -51,6 +51,7 @@ extra) for TSDF fusion.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -70,11 +71,21 @@ class WalkaroundBackend(Backend):
             ``estimate_with_scale``; the loop-closing ``OrbPgoPoseEstimator`` is
             constructed lazily when omitted. Injection keeps the fuse pass
             testable without the Depth Anything weights.
+        fusion_factory: an optional ``frames_dir -> LiveWalkFusion`` used by the
+            default path instead of the stock engine. The evaluation harness uses
+            it to swap in ground-truth depth and to read back per-frame poses
+            while still running the shipped cleanup and export.
     """
 
-    def __init__(self, config: BackendConfig, estimator: Any = None) -> None:
+    def __init__(
+        self,
+        config: BackendConfig,
+        estimator: Any = None,
+        fusion_factory: Callable[[Path], Any] | None = None,
+    ) -> None:
         super().__init__(config)
         self._estimator = estimator
+        self._fusion_factory = fusion_factory
 
     def reconstruct(
         self, params: dict[str, Any], notify: Notify, should_cancel: ShouldCancel
@@ -128,7 +139,10 @@ class WalkaroundBackend(Backend):
         from ..fusion.export import write_all
         from ..live import LiveWalkFusion
 
-        fusion = LiveWalkFusion(frames_dir=frames_dir)
+        if self._fusion_factory is not None:
+            fusion = self._fusion_factory(frames_dir)
+        else:
+            fusion = LiveWalkFusion(frames_dir=frames_dir)
         mesh = None
         for index, path in enumerate(frame_paths):
             _check(should_cancel)

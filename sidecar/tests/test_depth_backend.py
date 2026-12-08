@@ -13,7 +13,7 @@ import pytest
 
 from monocle_sidecar.backends.depth_anything_v2 import (
     DepthAnythingV2Backend,
-    _resolve_model_path,
+    resolve_model_path,
     _to_metric_depth,
 )
 from monocle_sidecar.registry import Registry
@@ -81,7 +81,7 @@ def test_registry_lists_depth_backend() -> None:
 def test_resolve_model_path_missing_env(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MONOCLE_DA2_ONNX", str(tmp_path / "nope.onnx"))
     with pytest.raises(RuntimeError, match="MONOCLE_DA2_ONNX"):
-        _resolve_model_path()
+        resolve_model_path()
 
 
 def test_metric_normalization_maps_disparity_to_window() -> None:

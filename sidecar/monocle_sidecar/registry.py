@@ -31,6 +31,13 @@ class Registry:
         configs = [_parse_config(entry) for entry in data.get("backend", [])]
         return cls(configs)
 
+    def config(self, backend_id: str) -> BackendConfig:
+        """The parsed config for one backend. Raises KeyError for an unknown id."""
+        config = self._configs.get(backend_id)
+        if config is None:
+            raise KeyError(f"unknown backend: {backend_id}")
+        return config
+
     def describe_all(self) -> list[dict[str, Any]]:
         return [backend_info(config) for config in self._configs.values()]
 

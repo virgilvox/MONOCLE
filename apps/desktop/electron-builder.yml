@@ -25,6 +25,9 @@ extraResources:
       - '**/*'
       - '!.venv/**'
       - '!**/__pycache__/**'
+      # The evaluation harness and its renders are development tools.
+      - '!monocle_eval/**'
+      - '!.eval/**'
       - '!dist/**'
       - '!build/**'
   # The relocatable interpreter with the sidecar installed, produced per

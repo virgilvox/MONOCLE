@@ -196,11 +196,11 @@ def _load_intrinsics(np: Any, frames_dir: Path, width: int, height: int) -> dict
 
 
 def _load_session(ort: Any) -> Any:
-    model_path = _resolve_model_path()
+    model_path = resolve_model_path()
     return ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
 
 
-def _resolve_model_path() -> str:
+def resolve_model_path() -> str:
     """Resolve the ONNX weights from MONOCLE_DA2_ONNX or huggingface_hub."""
     env_path = os.environ.get("MONOCLE_DA2_ONNX")
     if env_path:

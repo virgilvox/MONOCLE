@@ -143,6 +143,10 @@ class LiveWalkFusion:
         self._prev: dict | None = None
         self._integrated = 0
         self.frame_count = 0
+        # Camera-from-world pose of every integrated frame, keyed by its 0-based
+        # position in the add_frame sequence. Read by the evaluation harness and
+        # by diagnostics; fusion itself never reads it back.
+        self.placed_poses: dict[int, np.ndarray] = {}
 
     def add_frame(self, image_path: Path) -> Any:
         """Integrate one keyframe and return the current mesh (None until it forms)."""
@@ -156,6 +160,7 @@ class LiveWalkFusion:
         keypoints, descriptors = self._orb.detectAndCompute(gray, None)
         k = _intrinsics_matrix(intr)
         curr = {
+            "index": self.frame_count,
             "kp": keypoints,
             "desc": descriptors,
             "k": k,
@@ -270,6 +275,7 @@ class LiveWalkFusion:
         )
         self._integrate(posed)
         self._integrated += 1
+        self.placed_poses[frame["index"]] = np.array(cfw, dtype=np.float64, copy=True)
 
     def _integrate(self, frame: PosedDepthFrame) -> None:
         intrinsic = self._tsdf._to_pinhole(self._o3d, frame.intrinsics)

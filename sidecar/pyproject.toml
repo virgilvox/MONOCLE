@@ -110,3 +110,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["monocle_sidecar"]
+
+[tool.pytest.ini_options]
+markers = [
+  "walk: runs the default recipe end to end on synthetic fixtures (needs the walk extra; DA2 tests also need the model weights)",
+]
