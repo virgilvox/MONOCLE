@@ -76,6 +76,8 @@ packages/
 configs/
   tsconfig/         shared TypeScript config
 sidecar/            Python inference process (depth, fusion, meshing, export)
+  monocle_eval/     evaluation harness: synthetic fixtures, metrics, benchmarks
+                    (development only, not shipped)
 scripts/            model fetch, signed build
 docs/               architecture, roadmap, build/release, design, SLAM, screenshots
 ```
@@ -162,6 +164,19 @@ scripts/build-signed.sh                            # signed (env-driven), see do
 - `pnpm build` / `pnpm test` / `pnpm typecheck` / `pnpm exec prettier --check .`
   run across the workspace via Turborepo.
 - `pnpm --filter @monoclejs/desktop screenshots` regenerates the README shots.
+- Reconstruction quality is measured, not eyeballed. From `sidecar/` with the
+  walk extra installed:
+  - `python -m pytest tests -m walk` runs the default Object scan end to end on
+    a synthetic orbit and fails if it regresses (also a CI job).
+  - `python -m monocle_eval baseline` renders every synthetic fixture (exact
+    depth, poses, and masks) and writes the scoreboard to `sidecar/.eval/`.
+    The committed numbers are in [docs/baseline/](docs/baseline/README.md).
+  - `python -m monocle_eval bench` times the ONNX models on the CPU and Core ML
+    providers; `pnpm --filter @monoclejs/desktop bench:live-depth` times the
+    in-app WebGPU path.
+  - To score a real capture, start the app with `MONOCLE_KEEP_SESSIONS=1`,
+    scan, quit (the kept folder is printed), then run
+    `python -m monocle_eval score-capture <folder>/frames`.
 - Contribution rules, including no AI attribution in commits, are in
   [CLAUDE.md](CLAUDE.md).
 
