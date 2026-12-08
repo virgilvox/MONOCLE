@@ -87,6 +87,41 @@ Done. Read [baseline/README.md](baseline/README.md) for the numbers.
 - Still open: three real webcam captures (needs a person at the camera; run
   the app with `MONOCLE_KEEP_SESSIONS=1`).
 
+### Phase 2 status (same branch)
+
+Mostly done; the remaining gap is listed last. Every step reproduced the
+orbit-box Phase 1 numbers exactly (36/36 placed, 0.730 degrees, F 0.150
+tracked, 0.607 shape), and the walk tier stayed green.
+
+- `core/project.py`: the one frame lister, intrinsics reader, and 60 degree
+  fallback camera (the opt-in pose path used a different guess before).
+- `models/depth/da2_onnx.py`: one Depth Anything V2 session per process, shared
+  by snapshot, walk, and live; weight lookup tries the HF cache offline first.
+  `core/compute.py` picks providers per model role from the Phase 1 numbers.
+- `geometry/two_view.py`: the ORB matching and essential-matrix code that
+  live, visual odometry, and loop closure each carried.
+- `fusion/tsdf_volume.py`: one incremental volume for live and batch.
+  `outputs/` holds every writer plus `mesh_export.py` (one quality table, the
+  y-up export frame for every fused mesh and the live preview).
+- `pipelines/`: content-addressed stage cache. The Object scan runs as fuse,
+  finish, export; another quality on the same frames reruns only finish and
+  export (44.5 s to 3.5 s on orbit-box). Per-frame depth is cached by pixels,
+  so a live scan's depth carries into the Object scan after it. The app passes
+  `cacheDir` inside each session's temp root, so the cache dies with it.
+- `jobs.py` and `errors.py`, protocol 2: long requests are named jobs with
+  per-job cancel (ending live no longer kills an import), and failures carry a
+  kind the renderer maps to guidance.
+- Removed: the unused `needs_poses` / `poses.json` stage, the identity and
+  MASt3R estimators, and the `slam` extra.
+- Review fixes from the Phase 1 audit: the live preview no longer starves when
+  notes outpace reads; the depth readout reports the backend that really runs;
+  a dead sidecar pipe rejects requests instead of hanging; fused meshes export
+  y up like the snapshot.
+- Not done: the snapshot and DA3 recipes share the model, finish, and export
+  modules but do not run on the stage cache yet, and live is still its own loop
+  over the same engine rather than the walk recipe on a growing project. Both
+  are mechanical next steps; neither blocks Phase 3.
+
 ## What it is
 
 Webcam-first 3D scanning suite. One ordinary webcam in, a printable mesh out. No
