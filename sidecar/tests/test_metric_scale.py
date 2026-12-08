@@ -20,7 +20,7 @@ from monocle_sidecar.pose.metric_scale import (
     translation_scale,
     triangulate,
 )
-from monocle_sidecar.pose.visual_odometry import _compose_camera_from_world
+from monocle_sidecar.geometry.two_view import compose_camera_from_world
 
 _K = np.array([[400.0, 0.0, 160.0], [0.0, 400.0, 120.0], [0.0, 0.0, 1.0]])
 
@@ -157,7 +157,7 @@ def test_cross_frame_world_consistency():
     metric1 = affine.depth(disp1, min_depth=0.0, max_depth=10.0)
 
     ts = translation_scale(metric0, recovered[:, 2])
-    cfw1 = _compose_camera_from_world(np.eye(4), rot, unit_t * ts)
+    cfw1 = compose_camera_from_world(np.eye(4), rot, unit_t * ts)
 
     world0 = _backproject_to_world(px0, metric0, np.eye(4))
     world1 = _backproject_to_world(px1, metric1, cfw1)
@@ -182,7 +182,7 @@ def test_per_frame_normalization_breaks_consistency():
         return far - norm * (far - near)
 
     # A plausible (even generous) fixed camera baseline, as the old engine used.
-    cfw1 = _compose_camera_from_world(np.eye(4), rot, trans)
+    cfw1 = compose_camera_from_world(np.eye(4), rot, trans)
     world0 = _backproject_to_world(px0, per_frame_metric(z0), np.eye(4))
     world1 = _backproject_to_world(px1, per_frame_metric(z1), cfw1)
     # Independent per-frame windows put the same surface in different places.

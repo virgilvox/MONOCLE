@@ -26,6 +26,14 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..core.project import fallback_intrinsics
+from ..geometry.two_view import (
+    camera_matrix,
+    compose_camera_from_world,
+    hamming_matcher,
+    keypoint_array,
+    ratio_matches,
+    relative_pose,
+)
 from .base import FrameRef, PoseEstimator, PoseResult
 
 
@@ -51,35 +59,6 @@ class KeyframeFeatures:
     k: np.ndarray
     width: int
     height: int
-
-
-def _camera_matrix(intrinsics: dict) -> np.ndarray:
-    """Build the 3x3 pinhole matrix K from an intrinsics dict."""
-    return np.array(
-        [
-            [intrinsics["fx"], 0.0, intrinsics["cx"]],
-            [0.0, intrinsics["fy"], intrinsics["cy"]],
-            [0.0, 0.0, 1.0],
-        ],
-        dtype=np.float64,
-    )
-
-
-def _compose_camera_from_world(
-    prev_cfw: np.ndarray, rel_r: np.ndarray, rel_t: np.ndarray
-) -> np.ndarray:
-    """Chain a relative motion onto the running camera-from-world pose.
-
-    recoverPose returns (R, t) mapping a point from the previous camera frame
-    into the current one, which is the current-from-previous rigid transform. The
-    running pose is camera-from-world (world->camera); left-multiplying by the
-    relative transform advances it to the new frame. Kept pure so the chaining
-    math is unit-tested without OpenCV.
-    """
-    rel = np.eye(4, dtype=np.float64)
-    rel[:3, :3] = rel_r
-    rel[:3, 3] = np.asarray(rel_t, dtype=np.float64).reshape(3)
-    return rel @ prev_cfw
 
 
 class OrbVisualOdometry(PoseEstimator):
@@ -117,7 +96,7 @@ class OrbVisualOdometry(PoseEstimator):
         import cv2  # lazy: keeps the pose package numpy-only until VO is used
 
         orb = cv2.ORB_create(self.n_features)
-        matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
+        matcher = hamming_matcher(cv2)
 
         # The first camera defines the world frame: its camera-from-world is
         # identity, so its world-from-camera is identity too.
@@ -129,7 +108,7 @@ class OrbVisualOdometry(PoseEstimator):
         for ref in frames[1:]:
             curr = self._features(cv2, orb, ref)
             rel_r, rel_t = self._relative_motion(cv2, matcher, prev, curr, ref)
-            cfw = _compose_camera_from_world(cfw, rel_r, rel_t)
+            cfw = compose_camera_from_world(cfw, rel_r, rel_t)
             poses.append(np.linalg.inv(cfw))
             features.append(_to_keyframe_features(curr))
             prev = curr
@@ -144,7 +123,7 @@ class OrbVisualOdometry(PoseEstimator):
         height, width = image.shape[:2]
         keypoints, descriptors = orb.detectAndCompute(image, None)
         intrinsics = ref.intrinsics or fallback_intrinsics(width, height)
-        return keypoints, descriptors, _camera_matrix(intrinsics), width, height
+        return keypoints, descriptors, camera_matrix(intrinsics), width, height
 
     def _relative_motion(self, cv2, matcher, prev, curr, ref: FrameRef):
         """Return (R, t) mapping the previous camera frame into the current one.
@@ -156,24 +135,16 @@ class OrbVisualOdometry(PoseEstimator):
         prev_kp, prev_desc, *_ = prev
         curr_kp, curr_desc, k, *_ = curr
         identity = (np.eye(3, dtype=np.float64), np.zeros(3, dtype=np.float64))
-        if prev_desc is None or curr_desc is None or len(prev_desc) < 2 or len(curr_desc) < 2:
+        matched = ratio_matches(matcher, prev_desc, curr_desc, self.ratio, self.min_matches)
+        if matched is None:
             return identity
-
-        pairs = [p for p in matcher.knnMatch(prev_desc, curr_desc, k=2) if len(p) == 2]
-        good = [m for m, n in pairs if m.distance < self.ratio * n.distance]
-        if len(good) < self.min_matches:
-            return identity
-
-        prev_pts = np.float64([prev_kp[m.queryIdx].pt for m in good])
-        curr_pts = np.float64([curr_kp[m.trainIdx].pt for m in good])
-        essential, mask = cv2.findEssentialMat(
-            prev_pts, curr_pts, k, method=cv2.RANSAC, prob=0.999, threshold=1.0
+        prev_idx, curr_idx = matched
+        pose = relative_pose(
+            cv2, keypoint_array(prev_kp)[prev_idx], keypoint_array(curr_kp)[curr_idx], k, min_inliers=0
         )
-        if essential is None or essential.shape != (3, 3):
+        if pose is None:
             return identity
-
-        _, rot, trans, _ = cv2.recoverPose(essential, prev_pts, curr_pts, k, mask=mask)
-        return rot.astype(np.float64), trans.reshape(3).astype(np.float64)
+        return pose.rot, pose.unit_t
 
 
 def _to_keyframe_features(feature) -> KeyframeFeatures:

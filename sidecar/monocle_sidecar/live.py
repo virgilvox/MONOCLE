@@ -40,7 +40,14 @@ from .pose.metric_scale import (
     translation_scale,
     triangulate,
 )
-from .pose.visual_odometry import _compose_camera_from_world
+from .geometry.two_view import (
+    camera_matrix,
+    compose_camera_from_world,
+    hamming_matcher,
+    keypoint_array,
+    ratio_matches,
+    relative_pose,
+)
 
 
 class DepthRunner:
@@ -133,7 +140,7 @@ class LiveWalkFusion:
         self._depth_trunc = depth_trunc
         self._depth = depth_runner or DepthRunner(frames_dir=frames_dir)
         self._orb = cv2.ORB_create(n_features)
-        self._matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
+        self._matcher = hamming_matcher(cv2)
         self._ratio = ratio
         self._min_matches = min_matches
         self._min_parallax_px = min_parallax_px
@@ -168,12 +175,12 @@ class LiveWalkFusion:
         step = grid_step(full.shape[:2], disparity.shape[:2])
         gray = self._cv2.cvtColor(full, self._cv2.COLOR_RGB2GRAY)
         keypoints, descriptors = self._orb.detectAndCompute(gray, None)
-        k = _intrinsics_matrix(intr)
+        k = camera_matrix(intr)
         k[:2] *= step  # the grid intrinsics are the full ones divided by step
         curr = {
             "index": self.frame_count,
             "step": step,
-            "kp": keypoints,
+            "pts": keypoint_array(keypoints),
             "desc": descriptors,
             "k": k,
             "disparity": disparity,
@@ -247,38 +254,26 @@ class LiveWalkFusion:
             # The previous frame is the anchor: integrate it at the world origin.
             self._integrate_frame(prev, np.eye(4, dtype=np.float64))
 
-        self._cfw = _compose_camera_from_world(self._cfw, rot, unit_t * scale)
+        self._cfw = compose_camera_from_world(self._cfw, rot, unit_t * scale)
         self._integrate_frame(curr, self._cfw)
         return True
 
     def _match(self, prev: dict, curr: dict) -> tuple[np.ndarray, np.ndarray] | None:
         """Ratio-tested ORB correspondences as (prev_pts, curr_pts), or None."""
-        prev_desc, curr_desc = prev["desc"], curr["desc"]
-        if prev_desc is None or curr_desc is None or len(prev_desc) < 2 or len(curr_desc) < 2:
+        matched = ratio_matches(self._matcher, prev["desc"], curr["desc"], self._ratio, self._min_matches)
+        if matched is None:
             return None
-        pairs = [p for p in self._matcher.knnMatch(prev_desc, curr_desc, k=2) if len(p) == 2]
-        good = [m for m, n in pairs if m.distance < self._ratio * n.distance]
-        if len(good) < self._min_matches:
-            return None
-        prev_pts = np.float64([prev["kp"][m.queryIdx].pt for m in good])
-        curr_pts = np.float64([curr["kp"][m.trainIdx].pt for m in good])
-        return prev_pts, curr_pts
+        prev_idx, curr_idx = matched
+        return prev["pts"][prev_idx], curr["pts"][curr_idx]
 
     def _recover_pose(
         self, prev_pts: np.ndarray, curr_pts: np.ndarray, k: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
         """(R, unit_t, inlier_mask) for the current-from-previous motion, or None."""
-        cv2 = self._cv2
-        essential, mask = cv2.findEssentialMat(
-            prev_pts, curr_pts, k, method=cv2.RANSAC, prob=0.999, threshold=1.0
-        )
-        if essential is None or essential.shape != (3, 3):
+        pose = relative_pose(self._cv2, prev_pts, curr_pts, k, self._min_matches)
+        if pose is None:
             return None
-        count, rot, trans, mask = cv2.recoverPose(essential, prev_pts, curr_pts, k, mask=mask)
-        if count < self._min_matches:
-            return None
-        inliers = mask.ravel() > 0
-        return rot.astype(np.float64), trans.reshape(3).astype(np.float64), inliers
+        return pose.rot, pose.unit_t, pose.inliers
 
     def _integrate_frame(self, frame: dict, cfw: np.ndarray) -> None:
         """Build a metric PosedDepthFrame from a stored frame and integrate it."""
@@ -313,10 +308,3 @@ def grid_step(image_hw: tuple[int, int], grid_hw: tuple[int, int]) -> int:
     stride from the two shapes alone, so the engine needs no copy of max_dim.
     """
     return max(1, math.ceil(max(image_hw) / max(1, max(grid_hw))))
-
-
-def _intrinsics_matrix(intr: dict) -> np.ndarray:
-    return np.array(
-        [[intr["fx"], 0.0, intr["cx"]], [0.0, intr["fy"], intr["cy"]], [0.0, 0.0, 1.0]],
-        dtype=np.float64,
-    )

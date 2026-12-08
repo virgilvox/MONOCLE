@@ -41,6 +41,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..geometry.two_view import hamming_matcher, ratio_matches, relative_pose
 from .gates import OFFLINE_GATES
 from .metric_scale import (
     DepthAffine,
@@ -240,71 +241,6 @@ def metric_translation(
     return np.asarray(unit_t, dtype=np.float64).reshape(3) * scale
 
 
-def _bf_matcher(cv2):
-    """A Hamming brute-force matcher for ORB descriptors."""
-    return cv2.BFMatcher(cv2.NORM_HAMMING)
-
-
-def match_descriptors(
-    cv2,
-    matcher,
-    desc_source: np.ndarray | None,
-    desc_target: np.ndarray | None,
-    ratio: float = _RATIO,
-    min_matches: int = _MIN_MATCHES,
-) -> tuple[np.ndarray, np.ndarray] | None:
-    """Ratio-tested ORB matches as (source_idx, target_idx), or None.
-
-    Returns the keypoint index arrays of the good matches, so the caller pulls
-    the matched pixel coordinates from each keyframe. None when either frame has
-    too few descriptors or the pair does not reach ``min_matches`` good matches.
-    """
-    if desc_source is None or desc_target is None:
-        return None
-    if len(desc_source) < 2 or len(desc_target) < 2:
-        return None
-    pairs = [p for p in matcher.knnMatch(desc_source, desc_target, k=2) if len(p) == 2]
-    good = [m for m, n in pairs if m.distance < ratio * n.distance]
-    if len(good) < min_matches:
-        return None
-    source_idx = np.array([m.queryIdx for m in good], dtype=np.int64)
-    target_idx = np.array([m.trainIdx for m in good], dtype=np.int64)
-    return source_idx, target_idx
-
-
-def verify_essential(
-    cv2,
-    k: np.ndarray,
-    pts_source: np.ndarray,
-    pts_target: np.ndarray,
-    min_inliers: int = _MIN_INLIERS,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-    """Recover a target-from-source pose from matched pixels, or None.
-
-    Estimates the essential matrix with RANSAC and decomposes it with
-    ``recoverPose``, which returns the rotation and unit translation mapping the
-    source camera frame into the target camera frame. Returns
-    ``(rot, unit_t, inlier_mask)`` or None when the estimate is degenerate or
-    supported by fewer than ``min_inliers`` inliers.
-
-    ``k`` is the single camera matrix for both views: ``findEssentialMat`` and
-    ``recoverPose`` take one intrinsic, and callers enforce that source and target
-    share it (see ``_assert_single_camera``).
-    """
-    pts_source = np.asarray(pts_source, dtype=np.float64)
-    pts_target = np.asarray(pts_target, dtype=np.float64)
-    essential, mask = cv2.findEssentialMat(
-        pts_source, pts_target, k, method=cv2.RANSAC, prob=0.999, threshold=1.0
-    )
-    if essential is None or essential.shape != (3, 3):
-        return None
-    _, rot, trans, mask = cv2.recoverPose(essential, pts_source, pts_target, k, mask=mask)
-    inliers = mask.ravel() > 0
-    if int(inliers.sum()) < min_inliers:
-        return None
-    return rot.astype(np.float64), trans.reshape(3).astype(np.float64), inliers
-
-
 def verify_pair(
     source: Keyframe,
     target: Keyframe,
@@ -327,14 +263,12 @@ def verify_pair(
     if cv2 is None:
         import cv2 as cv2  # noqa: PLC0414 - lazy, keeps import numpy-only
     if matcher is None:
-        matcher = _bf_matcher(cv2)
+        matcher = hamming_matcher(cv2)
     if source.disparity is None:
         return None
     _assert_single_camera(source, target)
 
-    matched = match_descriptors(
-        cv2, matcher, source.descriptors, target.descriptors, ratio, min_matches
-    )
+    matched = ratio_matches(matcher, source.descriptors, target.descriptors, ratio, min_matches)
     if matched is None:
         return None
     source_idx, target_idx = matched
@@ -344,10 +278,10 @@ def verify_pair(
     if median_displacement(pts_source, pts_target) < min_parallax_px:
         return None
 
-    verified = verify_essential(cv2, source.k, pts_source, pts_target, min_inliers)
+    verified = relative_pose(cv2, pts_source, pts_target, source.k, min_inliers)
     if verified is None:
         return None
-    rot, unit_t, inliers = verified
+    rot, unit_t, inliers = verified.rot, verified.unit_t, verified.inliers
 
     metric_t = metric_translation(
         source.k,
@@ -386,14 +320,12 @@ def calibrate_pair(
     if cv2 is None:
         import cv2 as cv2  # noqa: PLC0414 - lazy
     if matcher is None:
-        matcher = _bf_matcher(cv2)
+        matcher = hamming_matcher(cv2)
     if source.disparity is None:
         return None
     _assert_single_camera(source, target)
 
-    matched = match_descriptors(
-        cv2, matcher, source.descriptors, target.descriptors, ratio, min_matches
-    )
+    matched = ratio_matches(matcher, source.descriptors, target.descriptors, ratio, min_matches)
     if matched is None:
         return None
     source_idx, target_idx = matched
@@ -402,10 +334,10 @@ def calibrate_pair(
     if median_displacement(pts_source, pts_target) < min_parallax_px:
         return None
 
-    verified = verify_essential(cv2, source.k, pts_source, pts_target, min_inliers)
+    verified = relative_pose(cv2, pts_source, pts_target, source.k, min_inliers)
     if verified is None:
         return None
-    rot, unit_t, inliers = verified
+    rot, unit_t, inliers = verified.rot, verified.unit_t, verified.inliers
 
     points, valid = triangulate(source.k, rot, unit_t, pts_source[inliers], pts_target[inliers])
     if int(valid.sum()) < min_matches:
@@ -445,7 +377,7 @@ def detect_loop_edges(
     if cv2 is None:
         import cv2 as cv2  # noqa: PLC0414 - lazy
     if matcher is None:
-        matcher = _bf_matcher(cv2)
+        matcher = hamming_matcher(cv2)
 
     pairs = candidate_pairs(len(keyframes), min_index_gap)
     if not pairs:

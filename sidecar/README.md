@@ -27,6 +27,8 @@ monocle_sidecar/
   core/
     project.py       the capture folder: frame order, intrinsics, fallback camera
     compute.py       onnxruntime providers per model role (measured, see docs/baseline)
+  geometry/
+    two_view.py      ORB ratio matches, essential-matrix pose, pose chaining
   models/
     depth/da2_onnx.py  Depth Anything V2: weights, preprocessing, one shared session
   live.py            LiveWalkFusion, the default Object scan engine

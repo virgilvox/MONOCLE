@@ -12,19 +12,16 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from monocle_sidecar.geometry.two_view import camera_matrix, compose_camera_from_world
 from monocle_sidecar.pose import OrbVisualOdometry, PoseResult
 from monocle_sidecar.pose.base import FrameRef
-from monocle_sidecar.pose.visual_odometry import (
-    _camera_matrix,
-    _compose_camera_from_world,
-)
 
 
 def test_camera_matrix_from_the_shared_fallback():
     from monocle_sidecar.core.project import fallback_intrinsics
 
     intr = fallback_intrinsics(640, 480)
-    k = _camera_matrix(intr)
+    k = camera_matrix(intr)
     assert (k[0, 2], k[1, 2]) == (320.0, 240.0)
     assert k.shape == (3, 3)
     assert k[2, 2] == 1.0
@@ -35,7 +32,7 @@ def test_compose_pure_translation():
     # (the new camera sees world points shifted by -t) advances camera-from-world
     # to that translation, so the camera sits at world position -t.
     prev_cfw = np.eye(4)
-    cfw = _compose_camera_from_world(prev_cfw, np.eye(3), np.array([1.0, 0.0, 0.0]))
+    cfw = compose_camera_from_world(prev_cfw, np.eye(3), np.array([1.0, 0.0, 0.0]))
     world_from_camera = np.linalg.inv(cfw)
     assert np.allclose(world_from_camera[:3, 3], [-1.0, 0.0, 0.0])
     assert np.allclose(world_from_camera[:3, :3], np.eye(3))
@@ -44,8 +41,8 @@ def test_compose_pure_translation():
 def test_compose_chains_rotations():
     # Two successive 90 degree yaw steps compose to 180 degrees.
     yaw = np.array([[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]])
-    cfw = _compose_camera_from_world(np.eye(4), yaw, np.zeros(3))
-    cfw = _compose_camera_from_world(cfw, yaw, np.zeros(3))
+    cfw = compose_camera_from_world(np.eye(4), yaw, np.zeros(3))
+    cfw = compose_camera_from_world(cfw, yaw, np.zeros(3))
     expected = yaw @ yaw
     assert np.allclose(cfw[:3, :3], expected)
 

@@ -42,7 +42,8 @@ from .loop_closure import (
 )
 from .metric_scale import DepthAffine
 from .pose_graph import optimize_pose_graph
-from .visual_odometry import KeyframeFeatures, OrbVisualOdometry, _compose_camera_from_world
+from ..geometry.two_view import compose_camera_from_world
+from .visual_odometry import KeyframeFeatures, OrbVisualOdometry
 
 
 @dataclass(frozen=True)
@@ -319,7 +320,7 @@ class OrbPgoPoseEstimator(PoseEstimator):
                 placed.append(False)
                 continue
             rot, trans = result
-            cfw = _compose_camera_from_world(cfw, rot, trans)
+            cfw = compose_camera_from_world(cfw, rot, trans)
             poses.append(np.linalg.inv(cfw))
             placed.append(True)
             prev = index
