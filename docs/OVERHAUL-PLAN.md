@@ -394,6 +394,14 @@ Avoid pymeshlab (GPL-3) and pymeshfix (now AGPL-3) in the shipped app.
 
 ## 5. Compute plan
 
+> **Measured in Phase 1 ([docs/baseline](baseline/README.md)):** the
+> onnxruntime 1.19 Core ML provider makes Depth Anything V2 slower (1343 ms vs
+> 901 ms CPU at 518 px; it takes 534 of 662 nodes), while in-app WebGPU runs it
+> in 115 ms vs 284 ms CPU at 308 px. ISNet on Core ML is 6x faster than CPU.
+> Read the depth bullets below in that light: Core ML is for the mask model;
+> depth acceleration on macOS 12 should come from WebGPU or a native Core ML
+> model.
+
 **Now, on macOS 12 (no upgrade):**
 
 - Route every ONNX session through `core/compute.py`. On macOS request

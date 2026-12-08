@@ -65,6 +65,28 @@ Done, each with tests:
 Deliberately left for Phase 1: the capability readout still says "CPU only",
 which is true until Depth Anything V2 is moved to Core ML behind a benchmark.
 
+### Phase 1 status (same branch)
+
+Done. Read [baseline/README.md](baseline/README.md) for the numbers.
+
+- `sidecar/monocle_eval`: synthetic fixtures (exact depth, poses, masks; four
+  objects by orbit, turntable, turntable+mask, turntable+board), scoring, a
+  Core ML benchmark, and `score-capture` for real captures. Not shipped.
+- The tracker now runs ORB at full camera resolution. Orbit fixtures went from
+  50% to 100% of frames placed and about 6 to under 1.3 degrees per step.
+- CI `sidecar-walk` job runs the default recipe end to end with floors.
+- Fixed along the way: colored 3MF never wrote with lib3mf 2.5; the live depth
+  worker picked the WebGPU model without checking for an adapter. Live depth
+  now shows the real backend and per-frame time.
+- Decisions the data made: the Core ML provider (onnxruntime 1.19) slows depth
+  down, so "CPU only" stays true and Phase 5 should look at WebGPU or native
+  Core ML for depth; ISNet on Core ML is the mask model (BiRefNet-lite is out,
+  and the ISNet ONNX on Hugging Face is labeled AGPL, so convert upstream
+  Apache weights); turning the object needs mask plus PnP (Phase 3), a mask
+  alone is not enough; apply masks to depth after inference, not to the image.
+- Still open: three real webcam captures (needs a person at the camera; run
+  the app with `MONOCLE_KEEP_SESSIONS=1`).
+
 ## What it is
 
 Webcam-first 3D scanning suite. One ordinary webcam in, a printable mesh out. No
