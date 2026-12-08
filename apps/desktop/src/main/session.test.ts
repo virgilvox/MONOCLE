@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { SessionManager } from './session'
 
@@ -48,5 +48,14 @@ describe('SessionManager', () => {
 
     sessions.cleanupAll()
     expect(existsSync(sessionId)).toBe(false)
+  })
+  it('keepOnQuit leaves capture folders on disk and reports them', async () => {
+    const sessions = new SessionManager(true)
+    const { sessionId } = await sessions.createSession()
+    await sessions.stageFrame(sessionId, new Uint8Array([1, 2, 3]))
+
+    expect(sessions.cleanupAll()).toEqual([sessionId])
+    expect(existsSync(sessionId)).toBe(true)
+    rmSync(sessionId, { recursive: true, force: true })
   })
 })

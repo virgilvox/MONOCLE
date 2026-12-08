@@ -111,5 +111,7 @@ app.on('window-all-closed', () => {
 // never leave capture temp dirs behind.
 app.on('will-quit', () => {
   void supervisor.stop()
-  sessions?.cleanupAll()
+  for (const kept of sessions?.cleanupAll() ?? []) {
+    console.log(`kept capture session ${kept}`)
+  }
 })

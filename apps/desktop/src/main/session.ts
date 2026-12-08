@@ -26,6 +26,13 @@ interface SessionState extends SessionDirs {
  * backends can read them in capture order.
  */
 export class SessionManager {
+  /**
+   * @param keepOnQuit leave capture folders on disk at quit instead of deleting
+   *   them. Off by default; set MONOCLE_KEEP_SESSIONS=1 to record real captures
+   *   for the evaluation harness (sidecar/monocle_eval, `score-capture`).
+   */
+  constructor(private readonly keepOnQuit = false) {}
+
   private readonly sessions = new Map<string, SessionState>()
   // Every root ever created, kept past endSession so cleanupAll can remove the
   // temp directories at quit even after their sessions were forgotten.
@@ -88,14 +95,19 @@ export class SessionManager {
   /**
    * Remove every temp directory this manager created. Called from the app's
    * `will-quit` handler; synchronous so the removal completes before the process
-   * exits (a returned promise would not be awaited during shutdown).
+   * exits (a returned promise would not be awaited during shutdown). Returns the
+   * folders it left in place, which is all of them when keepOnQuit is set.
    */
-  cleanupAll(): void {
-    for (const root of this.roots) {
-      rmSync(root, { recursive: true, force: true })
+  cleanupAll(): string[] {
+    const kept = this.keepOnQuit ? [...this.roots] : []
+    if (!this.keepOnQuit) {
+      for (const root of this.roots) {
+        rmSync(root, { recursive: true, force: true })
+      }
     }
     this.roots.clear()
     this.sessions.clear()
+    return kept
   }
 
   private require(sessionId: string): SessionState {

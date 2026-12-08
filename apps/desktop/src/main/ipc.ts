@@ -25,7 +25,7 @@ import type { SidecarSupervisor } from './sidecar'
  * Returns the SessionManager so the caller can clean up temp dirs on quit.
  */
 export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): SessionManager {
-  const sessions = new SessionManager()
+  const sessions = new SessionManager(process.env.MONOCLE_KEEP_SESSIONS === '1')
   // Maps an opaque token to a dialog-approved media path. The renderer only ever
   // sees the token, so it cannot ask the sidecar to read an arbitrary file.
   const approvedMedia = new Map<string, string>()
