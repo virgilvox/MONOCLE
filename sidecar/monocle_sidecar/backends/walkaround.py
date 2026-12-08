@@ -8,11 +8,12 @@ affine from the first pair that places, freeze it, track each frame against the
 last placed frame, derive every baseline from metric depth, and integrate nothing
 on a tracking failure. A fixed surface then lands at one world position in every
 view and the volume converges to a bounded single body rather than a smear. This
-is the path used unless a caller opts into loop closure, because on real captures
+is the path used unless a caller injects an estimator, because on real captures
 it reconstructs a coherent object where the two-pass path below did not.
 
-Opt-in two-pass loop-closed (a caller injects an estimator or passes
-``loopClosure``). Runs the capture in two passes so a walk-around that returns to
+Opt-in two-pass loop-closed (reached only when a caller injects an estimator;
+there is deliberately no request param for it until loop closure is a verified
+refine pass, see docs/OVERHAUL-PLAN.md). Runs the capture in two passes so a walk-around that returns to
 an earlier viewpoint can be closed instead of drifting open:
 
   1. POSE pass: the ``orb-pgo`` estimator recovers globally consistent, loop-closed
@@ -103,10 +104,10 @@ class WalkaroundBackend(Backend):
         # fuses a bounded single body; the two-pass loop-closed estimator, by
         # contrast, cascaded to 1-of-50 frames placed and exploded the volume on the
         # same frames because it restarts tracking from frame 0 against a decoupled
-        # frozen affine. The two-pass path stays available for a caller that injects
-        # an estimator or asks for loop closure (a long capture that truly revisits).
-        use_two_pass = self._estimator is not None or bool(params.get("loopClosure", False))
-        if not use_two_pass:
+        # frozen affine. The two-pass path stays reachable only through an injected
+        # estimator. A request param used to select it, but it built the estimator
+        # with loop closure off, so it promised a feature it never ran.
+        if self._estimator is None:
             return self._reconstruct_live(
                 frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel
             )

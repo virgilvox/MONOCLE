@@ -20,8 +20,12 @@ Vec3 = tuple[float, float, float]
 def backproject(depth: np.ndarray, fx: float, fy: float, cx: float, cy: float) -> np.ndarray:
     """Back-project a metric depth map to camera-space points.
 
-    Returns an (H, W, 3) float array. The camera looks down +z, x points right
-    and y points up (image rows run top to bottom, so the row term is negated).
+    Returns an (H, W, 3) float array in the right-handed OpenGL camera frame:
+    x points right, y points up, and the camera looks down -z, so a surface at
+    metric depth d sits at z = -d. Image rows run top to bottom, so the row term
+    is negated. Negating only y (and keeping z forward) would be a reflection
+    (determinant -1) and export a mirror image of the scene; flipping both y and
+    z is a proper 180 degree rotation about x from the OpenCV frame.
     Pixels with depth 0 are left at the origin; callers gate on the depth map,
     not on these coordinates.
     """
@@ -33,7 +37,7 @@ def backproject(depth: np.ndarray, fx: float, fy: float, cx: float, cy: float) -
     z = depth.astype(np.float64)
     x = (grid_u - cx) / fx * z
     y = -(grid_v - cy) / fy * z
-    return np.stack((x, y, z), axis=-1)
+    return np.stack((x, y, -z), axis=-1)
 
 
 def quad_keep_mask(depth: np.ndarray, edge_threshold: float) -> np.ndarray:

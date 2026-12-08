@@ -240,18 +240,25 @@ def _infer_disparity(
 
 
 def _to_metric_depth(np: Any, disparity: Any, near: float, far: float) -> Any:
-    """Map normalised inverse depth into the near..far metric window.
+    """Map relative inverse depth into the near..far metric window.
 
-    Higher disparity means nearer, so the closest pixel lands at ``near`` and
-    the farthest at ``far``. A flat prediction collapses to the window midpoint.
+    Depth Anything V2 predicts affine-invariant inverse depth, so a valid
+    reconstruction has the form ``depth = 1 / (s * disparity + t)``. The
+    normalized disparity is therefore interpolated in inverse depth, between
+    ``1/far`` (lowest disparity) and ``1/near`` (highest), and then inverted.
+    A linear map from disparity straight to depth is not in that family and
+    stretches mid-range relief by up to a third inside the default window.
+    A flat prediction collapses to the window's harmonic midpoint.
     """
     lo = float(disparity.min())
     hi = float(disparity.max())
+    inv_near = 1.0 / near
+    inv_far = 1.0 / far
     if hi - lo < 1e-9:
-        return np.full_like(disparity, (near + far) / 2.0, dtype=np.float32)
+        return np.full_like(disparity, 2.0 / (inv_near + inv_far), dtype=np.float32)
     normalised = (disparity - lo) / (hi - lo)
-    depth = far - normalised * (far - near)
-    return depth.astype(np.float32)
+    inverse_depth = inv_far + normalised * (inv_near - inv_far)
+    return (1.0 / inverse_depth).astype(np.float32)
 
 
 def _quality_mesh_dim(quality: str) -> int:

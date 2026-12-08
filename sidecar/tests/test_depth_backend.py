@@ -93,11 +93,24 @@ def test_metric_normalization_maps_disparity_to_window() -> None:
     assert depth.min() == pytest.approx(0.2)  # nearest pixel (max disparity)
 
 
-def test_metric_normalization_flat_input_uses_midpoint() -> None:
+def test_metric_normalization_flat_input_uses_harmonic_midpoint() -> None:
     np = pytest.importorskip("numpy")
     disparity = np.full((3, 3), 5.0, dtype=np.float32)
     depth = _to_metric_depth(np, disparity, near=0.2, far=0.6)
-    assert np.allclose(depth, 0.4)
+    assert np.allclose(depth, 0.3)  # 2 / (1/0.2 + 1/0.6)
+
+
+def test_metric_normalization_is_linear_in_inverse_depth() -> None:
+    # DA2 output is affine in inverse depth, so equal disparity steps must be
+    # equal steps in 1/depth, not in depth. A linear depth map would put the
+    # midpoint at 0.4 m instead of 0.3 m.
+    np = pytest.importorskip("numpy")
+    disparity = np.array([[0.0, 0.25, 0.5, 0.75, 1.0]], dtype=np.float32)
+    depth = _to_metric_depth(np, disparity, near=0.2, far=0.6)
+    inverse = 1.0 / depth[0].astype(np.float64)
+    steps = np.diff(inverse)
+    assert np.allclose(steps, steps[0])
+    assert depth[0, 2] == pytest.approx(0.3, rel=1e-5)
 
 
 def test_grid_mesh_flat_depth_is_fully_connected() -> None:
@@ -109,6 +122,39 @@ def test_grid_mesh_flat_depth_is_fully_connected() -> None:
     triangles = _depth_grid.build_grid_mesh(points, depth, edge_threshold=0.02)
     # (H-1) * (W-1) quads, two triangles each.
     assert len(triangles) == (4 - 1) * (5 - 1) * 2
+
+
+def test_backproject_is_a_proper_rotation_not_a_mirror() -> None:
+    # Right of the image must land at +x, top of the image at +y, and depth in
+    # front of the camera at -z (OpenGL frame). Those three together form a
+    # right-handed frame; flipping only y would mirror the exported object.
+    np = pytest.importorskip("numpy")
+    from monocle_sidecar.backends import _depth_grid
+
+    depth = np.full((3, 3), 0.5, dtype=np.float32)
+    points = _depth_grid.backproject(depth, fx=100.0, fy=100.0, cx=1.0, cy=1.0)
+    center = points[1, 1]
+    right = points[1, 2] - center
+    up = points[0, 1] - center
+    assert right[0] > 0 and abs(right[1]) < 1e-12
+    assert up[1] > 0 and abs(up[0]) < 1e-12
+    assert center[2] == pytest.approx(-0.5)
+    # right x up must point back toward the camera (+z) in a right-handed frame.
+    assert np.cross(right, up)[2] > 0
+
+
+def test_grid_mesh_normals_face_the_camera() -> None:
+    np = pytest.importorskip("numpy")
+    from monocle_sidecar.backends import _depth_grid
+
+    depth = np.full((3, 4), 0.5, dtype=np.float32)
+    points = _depth_grid.backproject(depth, fx=100.0, fy=100.0, cx=1.5, cy=1.0)
+    vertices, faces, _ = _depth_grid.build_indexed_grid_mesh(points, depth, edge_threshold=0.02)
+    verts = np.asarray(vertices)
+    for a, b, c in faces:
+        normal = np.cross(verts[b] - verts[a], verts[c] - verts[a])
+        to_camera = -(verts[a] + verts[b] + verts[c]) / 3.0  # camera sits at the origin
+        assert float(np.dot(normal, to_camera)) > 0
 
 
 def test_grid_mesh_drops_discontinuous_and_invalid_quads() -> None:
