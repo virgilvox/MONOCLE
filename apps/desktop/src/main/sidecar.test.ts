@@ -96,11 +96,20 @@ describe('childTransport', () => {
     expect(logged).toEqual(['sidecar stdin: write EPIPE'])
   })
 
-  it('drops a write once the pipe is no longer writable', () => {
+  it('refuses a write once the pipe is no longer writable', () => {
     const child = new FakeChild()
     const transport = childTransport(child as never, () => {})
     child.stdin.writable = false
-    transport.send(new Uint8Array([1]))
+    expect(() => transport.send(new Uint8Array([1]))).toThrow(/closed/)
     expect(child.stdin.write).not.toHaveBeenCalled()
+  })
+
+  it('rejects a request at once when the pipe is dead, instead of hanging', async () => {
+    const { RpcClient } = await import('@monoclejs/protocol')
+    const child = new FakeChild()
+    const transport = childTransport(child as never, () => {})
+    const client = new RpcClient(transport)
+    child.stdin.destroyed = true
+    await expect(client.request('health')).rejects.toThrow(/closed/)
   })
 })

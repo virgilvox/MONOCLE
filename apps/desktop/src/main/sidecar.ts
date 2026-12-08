@@ -217,7 +217,11 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
    */
   async cancelReconstruct(): Promise<void> {
     if (this.client && this.status === 'ready') {
-      this.client.notify(SidecarMethod.Cancel)
+      try {
+        this.client.notify(SidecarMethod.Cancel)
+      } catch {
+        // The pipe is already gone, so there is nothing left to cancel.
+      }
     }
   }
 
@@ -320,7 +324,11 @@ export function childTransport(
   return {
     send: (data) => {
       const stdin = child.stdin
-      if (!stdin || stdin.destroyed || !stdin.writable) return
+      // Throw rather than drop: RpcClient rejects a request whose send throws,
+      // so the caller hears about a dead pipe now instead of waiting forever.
+      if (!stdin || stdin.destroyed || !stdin.writable) {
+        throw new Error('sidecar stdin is closed')
+      }
       stdin.write(data)
     },
     onData: (listener) => {
