@@ -13,13 +13,17 @@ vi.mock('node:child_process', () => ({
   spawn: () => hoisted.queue.shift(),
 }))
 
-import { SidecarSupervisor } from './sidecar'
+import { SidecarSupervisor, childTransport } from './sidecar'
 
 class FakeChild extends EventEmitter {
   exitCode: number | null = null
   signalCode: string | null = null
   kill = vi.fn(() => true)
-  stdin = { write: vi.fn() }
+  stdin = Object.assign(new EventEmitter(), {
+    write: vi.fn(),
+    destroyed: false,
+    writable: true,
+  })
   stdout = new EventEmitter()
   stderr = new EventEmitter()
 }
@@ -80,5 +84,23 @@ describe('SidecarSupervisor restart races', () => {
     await vi.advanceTimersByTimeAsync(600)
     // Exactly one relaunch consumed exactly one queued child.
     expect(hoisted.queue.length).toBe(queueBefore - 1)
+  })
+})
+
+describe('childTransport', () => {
+  it('turns a stdin EPIPE into a log line instead of an uncaught error', () => {
+    const child = new FakeChild()
+    const logged: string[] = []
+    childTransport(child as never, (message) => logged.push(message))
+    expect(() => child.stdin.emit('error', new Error('write EPIPE'))).not.toThrow()
+    expect(logged).toEqual(['sidecar stdin: write EPIPE'])
+  })
+
+  it('drops a write once the pipe is no longer writable', () => {
+    const child = new FakeChild()
+    const transport = childTransport(child as never, () => {})
+    child.stdin.writable = false
+    transport.send(new Uint8Array([1]))
+    expect(child.stdin.write).not.toHaveBeenCalled()
   })
 })

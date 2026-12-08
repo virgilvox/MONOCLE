@@ -1,6 +1,12 @@
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { Da3Pack, DA3_WEIGHTS_FILES, MARKER_VERSION, type PackFileSystem } from './pack'
+import {
+  Da3Pack,
+  DA3_WEIGHTS_FILES,
+  MARKER_VERSION,
+  resolveRedirect,
+  type PackFileSystem,
+} from './pack'
 import { buildMarker, type DownloadedFile } from './integrity'
 import type { Da3Platform } from './support'
 
@@ -115,5 +121,26 @@ describe('Da3Pack.env', () => {
   it('prepends the pack to an inherited PYTHONPATH so its torch wins', () => {
     const env = pack(fsFor(installedEntries())).env({ PYTHONPATH: '/other' })
     expect(env.PYTHONPATH).toBe(`${pkgs}${delimiter}/other`)
+  })
+})
+
+describe('resolveRedirect', () => {
+  const from = 'https://huggingface.co/depth-anything/DA3-BASE/resolve/abc/config.json'
+
+  it('resolves a relative Location against the requesting URL', () => {
+    expect(
+      resolveRedirect(from, '/api/resolve-cache/models/depth-anything/DA3-BASE/abc/config.json'),
+    ).toBe(
+      'https://huggingface.co/api/resolve-cache/models/depth-anything/DA3-BASE/abc/config.json',
+    )
+  })
+
+  it('keeps an absolute https Location as is', () => {
+    const cdn = 'https://cas-bridge.xethub.hf.co/xet-bridge-us/abc?sig=1'
+    expect(resolveRedirect(from, cdn)).toBe(cdn)
+  })
+
+  it('refuses a redirect that downgrades to http', () => {
+    expect(() => resolveRedirect(from, 'http://example.com/config.json')).toThrow(/non-https/)
   })
 })

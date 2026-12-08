@@ -399,6 +399,21 @@ async function downloadPinnedFile(
 }
 
 /**
+ * Resolve a redirect `Location` against the URL that returned it. HTTP allows a
+ * relative reference there (RFC 9110 section 10.2.2), and Hugging Face now
+ * answers small files with `307 Location: /api/resolve-cache/...`. Passing that
+ * straight to `https.get` fails with ERR_INVALID_URL. Only https targets are
+ * followed, so a redirect cannot downgrade the transport.
+ */
+export function resolveRedirect(from: string, location: string): string {
+  const next = new URL(location, from)
+  if (next.protocol !== 'https:') {
+    throw new Error(`refusing a non-https redirect from ${from} to ${next.href}`)
+  }
+  return next.href
+}
+
+/**
  * One streaming request: write the body to `dest` (appending past a resume
  * offset), feed every byte to `hash`, and report cumulative bytes on disk. The
  * offset is preserved across redirects; past the redirects, a resume expects
@@ -421,9 +436,14 @@ function streamToFile(
       const { statusCode = 0, headers: resHeaders } = res
       if (statusCode >= 300 && statusCode < 400 && resHeaders.location) {
         res.resume()
-        resolve(
-          streamToFile(resHeaders.location, dest, offset, hash, signal, onProgress, depth + 1),
-        )
+        let next: string
+        try {
+          next = resolveRedirect(url, resHeaders.location)
+        } catch (error) {
+          reject(error)
+          return
+        }
+        resolve(streamToFile(next, dest, offset, hash, signal, onProgress, depth + 1))
         return
       }
       if (offset > 0 && statusCode === 200) {

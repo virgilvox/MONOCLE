@@ -100,7 +100,9 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
         this.emit('log', { level: 'debug', message: buffer.toString().trimEnd() })
       })
 
-      this.client = new RpcClient(childTransport(child))
+      this.client = new RpcClient(
+        childTransport(child, (message) => this.emit('log', { level: 'warn', message })),
+      )
       this.client.onNotification<ProgressNote>(SidecarNotification.Progress, (note) =>
         this.emit('progress', note),
       )
@@ -303,10 +305,23 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
   }
 }
 
-function childTransport(child: ChildProcess): Transport {
+/**
+ * Wrap the child's stdio as an RPC transport. Writing to a pipe whose reader has
+ * died raises EPIPE as an asynchronous 'error' on the stream; with no listener
+ * Node rethrows it, which in Electron's main process is an uncaught exception.
+ * The listener turns it into a log line: the child's own exit event drives the
+ * restart, and the pending request is rejected by the client on close.
+ */
+export function childTransport(
+  child: ChildProcess,
+  onWriteError: (message: string) => void,
+): Transport {
+  child.stdin?.on('error', (error: Error) => onWriteError(`sidecar stdin: ${error.message}`))
   return {
     send: (data) => {
-      child.stdin?.write(data)
+      const stdin = child.stdin
+      if (!stdin || stdin.destroyed || !stdin.writable) return
+      stdin.write(data)
     },
     onData: (listener) => {
       child.stdout?.on('data', (buffer: Buffer) => listener(new Uint8Array(buffer)))
