@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SessionManager } from './session'
 
@@ -21,6 +22,16 @@ describe('SessionManager', () => {
     const written = readdirSync(framesDir).sort()
     expect(written).toEqual(['frame_00000.png', 'frame_00001.png'])
 
+    sessions.cleanupAll()
+  })
+
+  it('gives each session a cache folder inside its root, so it is deleted with it', async () => {
+    const sessions = new SessionManager()
+    const { sessionId, cacheDir } = await sessions.createSession()
+    expect(cacheDir).toBe(join(sessionId, 'cache'))
+    expect(sessions.resolve(sessionId).cacheDir).toBe(cacheDir)
+    await sessions.endSession(sessionId)
+    expect(sessions.resolve(sessionId).cacheDir).toBe(cacheDir)
     sessions.cleanupAll()
   })
 

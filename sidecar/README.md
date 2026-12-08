@@ -38,6 +38,9 @@ monocle_sidecar/
     two_view.py      ORB ratio matches, essential-matrix pose, pose chaining
   models/
     depth/da2_onnx.py  Depth Anything V2: weights, preprocessing, one shared session
+  pipelines/
+    cache.py         content-addressed stage outputs and per-frame arrays
+    walk.py          the Object scan recipe: fuse, finish, export as cached stages
   live.py            LiveWalkFusion, the default Object scan engine
   backends/
     base.py          the Backend interface (+ require_mesh_output guard)

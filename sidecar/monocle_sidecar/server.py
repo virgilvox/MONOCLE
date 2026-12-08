@@ -145,14 +145,19 @@ def _run_live(params: dict[str, Any], server: RpcServer, cancel_event: Any) -> d
 
     Returns a summary when the app cancels (which ends a live scan).
     """
-    from .live import LiveWalkFusion
+    from .live import DepthRunner, LiveWalkFusion
     from .outputs.mesh_export import write_preview
 
     frames_dir = Path(params["framesDir"])
     out_dir = Path(params["outputDir"])
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    fusion = LiveWalkFusion(frames_dir=frames_dir)
+    # Depth goes into the session cache so the Object scan after this live
+    # scan reuses it instead of running the model on every frame again.
+    cache_dir = Path(params["cacheDir"]) if params.get("cacheDir") else None
+    fusion = LiveWalkFusion(
+        depth_runner=DepthRunner(frames_dir=frames_dir, cache_dir=cache_dir), frames_dir=frames_dir
+    )
     processed = 0
     version = 0
     while not cancel_event.is_set():

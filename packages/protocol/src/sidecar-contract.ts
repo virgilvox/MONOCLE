@@ -48,6 +48,8 @@ export const SidecarNotification = {
 export interface LiveReconstructParams {
   framesDir: string
   outputDir: string
+  /** Stage and depth cache shared with the reconstruct that follows; optional. */
+  cacheDir?: string
   color?: boolean
 }
 
@@ -126,6 +128,10 @@ export interface ReconstructParams {
   backend: string
   /** Directory the sidecar writes mesh and point-cloud output into. */
   outputDir: string
+  /** Folder for cached stage outputs (depth, fused volume, finished mesh), so a
+   * rerun of the same frames redoes only what changed. Omit to cache nothing.
+   * Backends that do not cache ignore it. */
+  cacheDir?: string
   intrinsics?: Intrinsics
   /** Resolution and decimation preset. Defaults to `balanced` when omitted. */
   quality?: ReconstructQuality

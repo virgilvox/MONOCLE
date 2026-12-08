@@ -53,39 +53,65 @@ from .geometry.two_view import (
 class DepthRunner:
     """Per-frame Depth Anything V2 disparity at a bounded working resolution.
 
-    Wraps the single-view backend's proven inference and downsampling so live
-    fusion reuses exactly the same depth pipeline, loading the ONNX session once.
-    It returns the model's raw up-to-scale disparity (inverse depth), NOT a metric
-    depth: the walk-around calibrates one global disparity-to-depth mapping across
-    the whole capture, so mapping per frame here would be the very inconsistency
-    that garbled fusion.
+    Returns the model's raw up-to-scale disparity (inverse depth) strided to the
+    depth grid, NOT metric depth: the walk-around calibrates one global
+    disparity-to-depth mapping across the whole capture, so mapping per frame
+    here would be the very inconsistency that garbled fusion.
+
+    With ``cache_dir``, each frame's grid disparity is stored under a key built
+    from its pixels, the model, and the grid size. A live scan and the Object
+    scan run after it on the same session share that folder, so the final
+    reconstruction does not run the model again on frames live already saw.
     """
 
-    def __init__(self, frames_dir: Path | None = None, mesh_max_dim: int = 224) -> None:
-        from .backends import depth_anything_v2 as da2
+    def __init__(
+        self, frames_dir: Path | None = None, mesh_max_dim: int = 224, cache_dir: Path | None = None
+    ) -> None:
         from .models.depth.da2_onnx import require_runtime, shared_model
+        from .pipelines.cache import ArrayCache
 
-        self._da2 = da2
         self._np = require_runtime()[0]
         self._model = shared_model()
         self._mesh_max_dim = mesh_max_dim
         # Real intrinsics live in framesDir/intrinsics.json; fall back to a guess
         # only when the capture did not write them.
         self._frames_dir = Path(frames_dir) if frames_dir is not None else Path(".")
+        self._cache = ArrayCache(Path(cache_dir) / "depth") if cache_dir is not None else None
+        model_path = Path(self._model.model_path)
+        self._model_id = f"{model_path.name}:{model_path.stat().st_size if model_path.exists() else 0}"
 
     def run(self, image: Any) -> tuple[Any, Any, dict]:
-        """Return (disparity, rgb, intrinsics) downsampled and aligned for fusion."""
-        da2, np = self._da2, self._np
+        """Return (disparity, rgb, intrinsics) on the depth grid, aligned for fusion."""
+        np = self._np
         width, height = image.size
         rgb = np.asarray(image, dtype=np.uint8)
         intrinsics = intrinsics_for(self._frames_dir, width, height)
-        disparity = self._model.disparity(image)
-        disp_ds, rgb_ds, fx, fy, cx, cy = da2._downsample(
-            np, disparity, rgb, intrinsics, self._mesh_max_dim
-        )
-        h, w = disp_ds.shape[:2]
-        intr = {"fx": fx, "fy": fy, "cx": cx, "cy": cy, "width": float(w), "height": float(h)}
-        return disp_ds.astype(np.float32), rgb_ds, intr
+        step = max(1, math.ceil(max(height, width) / max(1, self._mesh_max_dim)))
+        disparity = self._grid_disparity(image, rgb, step)
+        h, w = disparity.shape[:2]
+        intr = {
+            "fx": intrinsics["fx"] / step,
+            "fy": intrinsics["fy"] / step,
+            "cx": intrinsics["cx"] / step,
+            "cy": intrinsics["cy"] / step,
+            "width": float(w),
+            "height": float(h),
+        }
+        return disparity, rgb[::step, ::step], intr
+
+    def _grid_disparity(self, image: Any, rgb: Any, step: int) -> Any:
+        key = None
+        if self._cache is not None:
+            from .pipelines.cache import hash_array, hash_bytes
+
+            key = hash_bytes(f"{hash_array(rgb)}|{self._model_id}|{step}".encode())
+            cached = self._cache.get(key)
+            if cached is not None:
+                return cached
+        disparity = self._model.disparity(image)[::step, ::step].astype(self._np.float32)
+        if self._cache is not None and key is not None:
+            self._cache.put(key, disparity)
+        return disparity
 
 
 class LiveWalkFusion:

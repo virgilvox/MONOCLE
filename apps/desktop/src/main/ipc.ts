@@ -64,19 +64,21 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     // allocate a fresh (empty) session directory as a fallback.
     let framesDir: string
     let outputDir: string
+    let cacheDir: string
     if (request.sessionId) {
       // The session id is a temp-dir path; reject anything outside temp so a
       // hostile renderer cannot point reconstruction at arbitrary directories.
       await assertUnderTmp(request.sessionId)
-      ;({ framesDir, outputDir } = sessions.resolve(request.sessionId))
+      ;({ framesDir, outputDir, cacheDir } = sessions.resolve(request.sessionId))
     } else {
       const session = await sessions.createSession()
-      ;({ framesDir, outputDir } = session)
+      ;({ framesDir, outputDir, cacheDir } = session)
     }
     return supervisor.reconstruct({
       framesDir,
       backend: request.backend,
       outputDir,
+      cacheDir,
       quality: request.quality,
       color: request.color,
       checkpoint: request.checkpoint,
@@ -130,8 +132,8 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
   handleTrusted(Channel.SidecarLiveReconstruct, async (_event, request: LiveReconstructRequest) => {
     // Live reconstruction always runs against a real capture session's frames.
     await assertUnderTmp(request.sessionId)
-    const { framesDir, outputDir } = sessions.resolve(request.sessionId)
-    await supervisor.liveReconstruct({ framesDir, outputDir, color: request.color })
+    const { framesDir, outputDir, cacheDir } = sessions.resolve(request.sessionId)
+    await supervisor.liveReconstruct({ framesDir, outputDir, cacheDir, color: request.color })
   })
 
   handleTrusted(Channel.SidecarCancel, () => supervisor.cancelReconstruct())

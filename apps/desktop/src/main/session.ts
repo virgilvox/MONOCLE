@@ -7,6 +7,8 @@ import { join } from 'node:path'
 export interface SessionDirs {
   framesDir: string
   outputDir: string
+  /** Cached stage outputs; deleted with the session like everything else. */
+  cacheDir: string
 }
 
 /** A newly created session, plus its id, for the renderer to reference. */
@@ -48,8 +50,9 @@ export class SessionManager {
 
     const sessionId = root
     this.roots.add(root)
-    this.sessions.set(sessionId, { root, framesDir, outputDir, frameCount: 0 })
-    return { sessionId, framesDir, outputDir }
+    const cacheDir = join(root, 'cache')
+    this.sessions.set(sessionId, { root, framesDir, outputDir, cacheDir, frameCount: 0 })
+    return { sessionId, framesDir, outputDir, cacheDir }
   }
 
   /**
@@ -75,8 +78,14 @@ export class SessionManager {
    */
   resolve(sessionId: string): SessionDirs {
     const state = this.sessions.get(sessionId)
-    if (state) return { framesDir: state.framesDir, outputDir: state.outputDir }
-    return { framesDir: join(sessionId, 'frames'), outputDir: join(sessionId, 'output') }
+    if (state) {
+      return { framesDir: state.framesDir, outputDir: state.outputDir, cacheDir: state.cacheDir }
+    }
+    return {
+      framesDir: join(sessionId, 'frames'),
+      outputDir: join(sessionId, 'output'),
+      cacheDir: join(sessionId, 'cache'),
+    }
   }
 
   /**

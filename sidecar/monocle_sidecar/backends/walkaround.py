@@ -115,48 +115,35 @@ class WalkaroundBackend(Backend):
         # estimator. A request param used to select it, but it built the estimator
         # with loop closure off, so it promised a feature it never ran.
         if self._estimator is None:
+            cache_dir = Path(params["cacheDir"]) if params.get("cacheDir") else None
             return self._reconstruct_live(
-                frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel
+                frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel, cache_dir
             )
         return self._reconstruct_two_pass(
             frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel
         )
 
     def _reconstruct_live(
-        self, frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel
+        self, frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel, cache_dir=None
     ) -> dict[str, Any]:
         """The working reference (commit 90f5cd9): fuse the whole walk-around with
-        LiveWalkFusion. It calibrates one depth affine on the first pair it actually
-        places, tracks each frame against the last placed frame, derives every
-        baseline from metric depth, and integrates nothing on a tracking failure, so
-        a fixed surface lands at one world position in every view and the volume
-        converges to a single body instead of a smear."""
-        from ..live import LiveWalkFusion
+        LiveWalkFusion, run as cached stages (``pipelines/walk.py``). It calibrates
+        one depth affine on the first pair it actually places, tracks each frame
+        against the last placed frame, and integrates nothing on a tracking
+        failure, so the volume converges to a single body instead of a smear."""
+        from ..pipelines.walk import run_walk_recipe
 
-        if self._fusion_factory is not None:
-            fusion = self._fusion_factory(frames_dir)
-        else:
-            fusion = LiveWalkFusion(frames_dir=frames_dir)
-        mesh = None
-        for index, path in enumerate(frame_paths):
-            _check(should_cancel)
-            mesh = fusion.add_frame(path)
-            notify(
-                "progress",
-                {"stage": "fuse", "ratio": (index + 1) / len(frame_paths), "message": path.name},
-            )
-        if mesh is None or len(mesh.triangles) == 0:
-            raise RuntimeError(
-                "walk-around fusion produced an empty mesh: the frames may not track "
-                "(too little parallax or texture). Try a slower, more textured sweep."
-            )
-        notify("progress", {"stage": "mesh", "ratio": 0.9, "message": "cleaning mesh"})
-        mesh = finish_fused_mesh(mesh, quality)
-        _check(should_cancel)
-        notify("progress", {"stage": "write", "ratio": 0.95, "message": "writing outputs"})
-        result = export_fused_mesh(mesh, out_dir, want_color)
-        notify("progress", {"stage": "write", "ratio": 1.0, "message": "done"})
-        return result
+        return run_walk_recipe(
+            frame_paths,
+            frames_dir,
+            out_dir,
+            quality,
+            want_color,
+            notify,
+            should_cancel,
+            cache_dir=cache_dir,
+            engine_factory=self._fusion_factory,
+        )
 
     def _reconstruct_two_pass(
         self, frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel

@@ -1,0 +1,168 @@
+"""The Object scan (walk-around) recipe as cached stages.
+
+    fuse    LiveWalkFusion over every frame: depth, tracking, scale, TSDF
+    finish  repair, keep the main body, smooth, decimate to the quality tier
+    export  every format, in the y-up export frame, into the output folder
+
+``fuse`` is keyed by the frames' content and intrinsics, ``finish`` by the fuse
+key and the quality tier. Asking again at another quality reruns only finish
+and export; reconstructing the same frames twice reruns only export. With a
+cache folder the per-frame depth is cached as well (see ``live.DepthRunner``),
+so a live scan's depth carries over to the Object scan run after it.
+
+Without a cache folder every stage runs in a temporary one that is removed at
+the end, so callers that inject their own engine (the evaluation harness feeds
+exact depth) can never mix results with real runs.
+"""
+
+from __future__ import annotations
+
+import json
+import tempfile
+from collections.abc import Callable
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from ..backends.base import Cancelled, Notify, ShouldCancel
+from ..core.project import INTRINSICS_FILE
+from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
+from .cache import StageCache, hash_file, stage_key
+
+# Bump when a stage's output changes for the same inputs.
+FUSE_VERSION = 1
+FINISH_VERSION = 1
+
+FUSED_MESH = "fused.ply"
+PLACED_POSES = "placed.json"
+FINISHED_MESH = "finished.ply"
+
+EngineFactory = Callable[[Path], Any]
+
+
+def run_walk_recipe(
+    frame_paths: list[Path],
+    frames_dir: Path,
+    out_dir: Path,
+    quality: str,
+    want_color: bool,
+    notify: Notify,
+    should_cancel: ShouldCancel,
+    *,
+    cache_dir: Path | None = None,
+    engine_factory: EngineFactory | None = None,
+) -> dict[str, Any]:
+    """Reconstruct ``frame_paths`` and write every export format to ``out_dir``."""
+    persistent = cache_dir if engine_factory is None else None
+    with _cache_root(persistent) as root:
+        cache = StageCache(root)
+        factory = engine_factory or _default_engine(Path(root) if persistent else None)
+        fuse_key = stage_key("fuse", FUSE_VERSION, _fuse_params(), _input_hashes(frame_paths, frames_dir))
+        fused = cache.get_or_build(
+            "fuse", fuse_key, lambda folder: _fuse(folder, factory, frame_paths, frames_dir, notify, should_cancel)
+        )
+        _check(should_cancel)
+
+        notify("progress", {"stage": "mesh", "ratio": 0.9, "message": "cleaning mesh"})
+        finish_key = stage_key("finish", FINISH_VERSION, {"quality": quality}, [fuse_key])
+        finished = cache.get_or_build("finish", finish_key, lambda folder: _finish(fused, folder, quality))
+        _check(should_cancel)
+
+        notify("progress", {"stage": "write", "ratio": 0.95, "message": "writing outputs"})
+        result = export_fused_mesh(_read_mesh(finished / FINISHED_MESH), out_dir, want_color)
+        notify("progress", {"stage": "write", "ratio": 1.0, "message": "done"})
+        return result
+
+
+def read_placed_poses(fused_folder: Path) -> dict[int, list[list[float]]]:
+    """Camera-from-world pose per placed frame index, as stored by ``fuse``."""
+    raw = json.loads((fused_folder / PLACED_POSES).read_text(encoding="utf-8"))
+    return {int(index): pose for index, pose in raw.items()}
+
+
+@contextmanager
+def _cache_root(cache_dir: Path | None):
+    if cache_dir is not None:
+        Path(cache_dir).mkdir(parents=True, exist_ok=True)
+        yield Path(cache_dir)
+        return
+    with tempfile.TemporaryDirectory(prefix="monocle-stages-") as scratch:
+        yield Path(scratch)
+
+
+def _default_engine(depth_cache: Path | None) -> EngineFactory:
+    def build(frames_dir: Path) -> Any:
+        from ..live import DepthRunner, LiveWalkFusion
+
+        runner = DepthRunner(frames_dir=frames_dir, cache_dir=depth_cache)
+        return LiveWalkFusion(depth_runner=runner, frames_dir=frames_dir)
+
+    return build
+
+
+def _fuse_params() -> dict[str, Any]:
+    from ..models.depth.da2_onnx import resolve_model_path
+
+    model = Path(resolve_model_path())
+    return {
+        "engine": "live-walk",
+        "depth_model": model.name,
+        "depth_model_bytes": model.stat().st_size if model.exists() else 0,
+    }
+
+
+def _input_hashes(frame_paths: list[Path], frames_dir: Path) -> list[str]:
+    hashes = [hash_file(path) for path in frame_paths]
+    intrinsics = Path(frames_dir) / INTRINSICS_FILE
+    hashes.append(hash_file(intrinsics) if intrinsics.exists() else "no-intrinsics")
+    return hashes
+
+
+def _fuse(
+    folder: Path,
+    factory: EngineFactory,
+    frame_paths: list[Path],
+    frames_dir: Path,
+    notify: Notify,
+    should_cancel: ShouldCancel,
+) -> dict[str, Any]:
+    from ..fusion.tsdf_volume import require_open3d
+
+    o3d = require_open3d()
+    engine = factory(frames_dir)
+    mesh = None
+    for index, path in enumerate(frame_paths):
+        _check(should_cancel)
+        mesh = engine.add_frame(path)
+        notify("progress", {"stage": "fuse", "ratio": (index + 1) / len(frame_paths), "message": path.name})
+    if mesh is None or len(mesh.triangles) == 0:
+        raise RuntimeError(
+            "walk-around fusion produced an empty mesh: the frames may not track "
+            "(too little parallax or texture). Try a slower, more textured sweep."
+        )
+    o3d.io.write_triangle_mesh(str(folder / FUSED_MESH), mesh, write_vertex_colors=True)
+    placed = {str(i): pose.tolist() for i, pose in getattr(engine, "placed_poses", {}).items()}
+    (folder / PLACED_POSES).write_text(json.dumps(placed), encoding="utf-8")
+    return {"frames": len(frame_paths), "placed": len(placed)}
+
+
+def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
+    from ..fusion.tsdf_volume import require_open3d
+
+    o3d = require_open3d()
+    mesh = finish_fused_mesh(_read_mesh(fused / FUSED_MESH), quality)
+    o3d.io.write_triangle_mesh(str(folder / FINISHED_MESH), mesh, write_vertex_colors=True)
+    return {"quality": quality, "triangles": len(mesh.triangles)}
+
+
+def _read_mesh(path: Path) -> Any:
+    from ..fusion.tsdf_volume import require_open3d
+
+    mesh = require_open3d().io.read_triangle_mesh(str(path))
+    mesh.compute_vertex_normals()
+    return mesh
+
+
+def _check(should_cancel: ShouldCancel) -> None:
+    if should_cancel():
+        raise Cancelled()
