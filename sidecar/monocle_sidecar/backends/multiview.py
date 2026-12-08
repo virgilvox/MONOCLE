@@ -552,8 +552,9 @@ def _write(mesh: Any, out_dir: Path, want_color: bool) -> dict[str, Any]:
     import numpy as np
 
     from ..fusion.export import write_all
+    from ..fusion.frames import to_viewer_frame
 
-    vertices = np.asarray(mesh.vertices, dtype=np.float64)
+    vertices = to_viewer_frame(np.asarray(mesh.vertices, dtype=np.float64))
     triangles = np.asarray(mesh.triangles, dtype=np.int64)
     colors = None
     if want_color and mesh.has_vertex_colors():

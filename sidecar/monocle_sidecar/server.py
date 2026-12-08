@@ -148,6 +148,8 @@ def _run_live(params: dict[str, Any], server: RpcServer, cancel_event: Any) -> d
 
     import open3d as o3d
 
+    from .fusion.frames import VIEWER_FROM_OPENCV
+
     frames_dir = Path(params["framesDir"])
     out_dir = Path(params["outputDir"])
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -178,6 +180,9 @@ def _run_live(params: dict[str, Any], server: RpcServer, cancel_event: Any) -> d
             version += 1
             # Versioned paths so the app reads a complete file, never one mid-write.
             mesh_path = out_dir / f"live_{version:04d}.ply"
+            # Same y-up frame as the final export, so the preview does not flip
+            # when the finished mesh replaces it.
+            mesh.rotate(VIEWER_FROM_OPENCV, center=(0.0, 0.0, 0.0))
             o3d.io.write_triangle_mesh(str(mesh_path), mesh, write_vertex_colors=True)
             server.notify(
                 "meshUpdate",

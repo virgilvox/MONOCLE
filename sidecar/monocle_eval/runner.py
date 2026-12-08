@@ -92,6 +92,7 @@ def run_walk(fixture: Fixture, depth: str, work_dir: Path) -> dict[str, Any]:
         "depth": depth,
         "seconds": seconds,
         "error": error,
+        "output_dir": str(out_dir),
         "pose": pose,
         "health": None,
         "surface": None,
@@ -124,6 +125,11 @@ def _score_mesh(fixture: Fixture, mesh_path: Path, alignment: Alignment | None):
     import trimesh
 
     recon = trimesh.load(mesh_path, force="mesh", process=False)
+    # Exports are in the y-up viewer frame; the track lives in the fusion
+    # (OpenCV) frame. The conversion is its own inverse.
+    from monocle_sidecar.fusion.frames import to_viewer_frame
+
+    recon.vertices = to_viewer_frame(np.asarray(recon.vertices))
     health = mesh_health(np.asarray(recon.vertices), np.asarray(recon.faces))
     if alignment is None or len(recon.faces) == 0:
         return health, None

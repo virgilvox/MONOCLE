@@ -68,9 +68,9 @@ class WalkaroundBackend(Backend):
     Args:
         config: the registry BackendConfig.
         estimator: an optional injected pose estimator exposing
-            ``estimate_with_scale``; the loop-closing ``OrbPgoPoseEstimator`` is
-            constructed lazily when omitted. Injection keeps the fuse pass
-            testable without the Depth Anything weights.
+            ``estimate_with_scale``. Supplying one selects the two-pass
+            loop-closed path; without one the default LiveWalkFusion path runs.
+            There is no request param for the two-pass path.
         fusion_factory: an optional ``frames_dir -> LiveWalkFusion`` used by the
             default path instead of the stock engine. The evaluation harness uses
             it to swap in ground-truth depth and to read back per-frame poses
@@ -179,7 +179,7 @@ class WalkaroundBackend(Backend):
         notify("progress", {"stage": "pose", "ratio": 0.05, "message": "estimating loop-closed pose"})
         intrinsics = _load_intrinsics(frames_dir)
         refs = [FrameRef(image=path, intrinsics=intrinsics) for path in frame_paths]
-        pose_result = self._make_estimator().estimate_with_scale(refs)
+        pose_result = self._estimator.estimate_with_scale(refs)
         _check(should_cancel)
 
         if pose_result.affine is None or len(pose_result.keyframes) < 2:
@@ -226,13 +226,6 @@ class WalkaroundBackend(Backend):
         result = _write_mesh(write_all, out_dir, mesh, want_color)
         notify("progress", {"stage": "write", "ratio": 1.0, "message": "done"})
         return result
-
-    def _make_estimator(self) -> Any:
-        if self._estimator is not None:
-            return self._estimator
-        from ..pose.orb_pgo import OrbPgoPoseEstimator
-
-        return OrbPgoPoseEstimator()
 
 
 def build_posed_frames(
@@ -324,7 +317,9 @@ def _load_intrinsics(frames_dir: Path) -> dict | None:
 def _write_mesh(write_all: Any, out_dir: Path, mesh: Any, want_color: bool) -> dict[str, Any]:
     import numpy as np
 
-    vertices = np.asarray(mesh.vertices, dtype=np.float64)
+    from ..fusion.frames import to_viewer_frame
+
+    vertices = to_viewer_frame(np.asarray(mesh.vertices, dtype=np.float64))
     triangles = np.asarray(mesh.triangles, dtype=np.int64)
     colors = None
     if want_color and mesh.has_vertex_colors():

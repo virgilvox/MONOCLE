@@ -200,3 +200,16 @@ def test_colored_3mf_is_written_and_reads_back(tmp_path: Path) -> None:
     mesh = objects.GetCurrentMeshObject()
     assert mesh.GetTriangleCount() == 4
     assert mesh.GetTriangleProperties(0).ResourceID != 0
+
+
+def test_fused_meshes_export_y_up_as_a_rotation_not_a_mirror() -> None:
+    """Fusion works in OpenCV axes (y down); exports are y up like the viewer and
+    the snapshot. The conversion must be a proper rotation so winding holds."""
+    import numpy as np
+
+    from monocle_sidecar.fusion.frames import VIEWER_FROM_OPENCV, to_viewer_frame
+
+    assert np.linalg.det(VIEWER_FROM_OPENCV) == pytest.approx(1.0)
+    # A point below the camera's optical axis (OpenCV +y) ends up below (-y).
+    np.testing.assert_allclose(to_viewer_frame(np.array([[0.1, 0.2, 0.5]])), [[0.1, -0.2, -0.5]])
+    np.testing.assert_allclose(to_viewer_frame(to_viewer_frame(np.eye(3))), np.eye(3))
