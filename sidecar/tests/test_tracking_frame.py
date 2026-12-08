@@ -52,3 +52,23 @@ def test_keypoints_stay_inside_the_object_when_asked(tmp_path):
     whole = FrameObserver(cv2, _Depth(), lambda p, rgb: mask, 1000, False).observe(path, 0)
     outside = ~((whole.pixels[:, 0] > 200) & (whole.pixels[:, 0] < 400))
     assert outside.any()
+
+
+def test_a_provider_that_sees_no_object_masks_everything_out(tmp_path):
+    # None from a mask provider means "no object here". It must not fall back
+    # to the unmasked frame, which would track and fuse the room.
+    cv2 = pytest.importorskip("cv2")
+    path = tmp_path / "frame_00000.png"
+    _textured(path)
+    frame = FrameObserver(cv2, _Depth(), lambda p, rgb: None, 1000, True).observe(path, 0)
+    assert len(frame.pixels) == 0 and frame.descriptors is None
+    assert frame.grid_mask is not None and not frame.grid_mask.any()
+
+
+def test_a_mask_at_the_wrong_size_is_refused(tmp_path):
+    cv2 = pytest.importorskip("cv2")
+    path = tmp_path / "frame_00000.png"
+    _textured(path)
+    half = np.ones((240, 320), dtype=bool)
+    with pytest.raises(ValueError, match="240, 320"):
+        FrameObserver(cv2, _Depth(), lambda p, rgb: half, 1000, True).observe(path, 0)

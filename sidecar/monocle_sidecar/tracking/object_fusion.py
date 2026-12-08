@@ -123,6 +123,7 @@ class ObjectScanFusion:
             keyframe.pixels,
             point_map.xyz[keyframe.point_ids],
             point_map.observation_counts()[keyframe.point_ids] >= 2,
+            unknown_scale=keyframe.scale,
         )
         if affine is None:
             return

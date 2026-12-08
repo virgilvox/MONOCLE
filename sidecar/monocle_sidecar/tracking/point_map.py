@@ -23,7 +23,8 @@ class Keyframe:
     """A placed frame: its pose, which points it saw, and where.
 
     ``frame`` holds what fusion needs (depth, color, mask) until the frame is
-    fused, then is dropped.
+    fused, then is dropped. ``scale`` is the depth scale, relative to the
+    map's shared affine, the tracker placed it at.
     """
 
     index: int
@@ -32,6 +33,7 @@ class Keyframe:
     pixels: np.ndarray
     frame: Any = None
     fused: bool = False
+    scale: float = 1.0
 
 
 @dataclass

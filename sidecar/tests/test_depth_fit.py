@@ -32,11 +32,13 @@ def test_scale_recovers_a_uniform_depth_error():
     assert scale_to_points(shared, disparity, STEP, np.eye(4), pixels, world) == pytest.approx(1.25, rel=0.01)
 
 
-def test_scale_with_too_few_points_is_neutral_and_absurd_scales_are_rejected():
+def test_scale_with_too_few_points_reports_the_fallback_and_absurd_scales_are_rejected():
     true_depth, pixels, world = _scene()
     shared = DepthAffine(a=1.0, b=0.0)
     disparity = (1.0 / true_depth).astype(np.float32)
     assert scale_to_points(shared, disparity, STEP, np.eye(4), pixels[:3], world[:3]) == 1.0
+    # A tracker that last measured 1.2 passes it on rather than snapping back to 1.
+    assert scale_to_points(shared, disparity, STEP, np.eye(4), pixels[:3], world[:3], unknown=1.2) == 1.2
     assert scale_to_points(shared, disparity, STEP, np.eye(4), pixels, world * 10.0) is None
 
 

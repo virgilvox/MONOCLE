@@ -28,11 +28,17 @@ MIN_AFFINE_INLIERS = 20
 
 
 def scale_to_points(
-    affine: DepthAffine, disparity: np.ndarray, step: int, cfw: np.ndarray, pixels: np.ndarray, world: np.ndarray
+    affine: DepthAffine,
+    disparity: np.ndarray,
+    step: int,
+    cfw: np.ndarray,
+    pixels: np.ndarray,
+    world: np.ndarray,
+    unknown: float = 1.0,
 ) -> float | None:
     """Factor that makes ``affine``'s depth agree with map points the frame
-    sees: 1.0 with too few samples to tell, None when implausible at any drift
-    (the pose or the points are wrong).
+    sees: ``unknown`` with too few samples to tell, None when implausible at
+    any drift (the pose or the points are wrong).
 
     Args:
         affine: the disparity-to-depth map being checked.
@@ -41,12 +47,15 @@ def scale_to_points(
         cfw: the frame's camera-from-world pose.
         pixels: (N, 2) full-resolution pixels of the points in this frame.
         world: (N, 3) the points' world positions.
+        unknown: what to report without enough samples; pass the scale last
+            measured, so a frame that cannot be measured inherits it rather
+            than snapping back to the shared affine.
     """
     map_depth = world_to_camera(world, cfw)[:, 2]
     predicted = sample_nearest(affine.depth(disparity), pixels / step)
     good = (predicted > 0) & (map_depth > 0)
     if int(good.sum()) < MIN_SCALE_SAMPLES:
-        return 1.0
+        return unknown
     scale = float(np.median(map_depth[good] / predicted[good]))
     lo, hi = SCALE_LIMITS
     return scale if lo <= scale <= hi else None
@@ -60,6 +69,7 @@ def frame_affine(
     pixels: np.ndarray,
     world: np.ndarray,
     triangulated: np.ndarray,
+    unknown_scale: float = 1.0,
 ) -> DepthAffine | None:
     """This frame's own disparity-to-depth map: fit to the triangulated points it
     sees when there are enough, else ``shared`` rescaled to the map, else None
@@ -71,6 +81,8 @@ def frame_affine(
     Args:
         triangulated: (N,) True for points seen by two or more keyframes, whose
             positions come from triangulation rather than this frame's depth.
+        unknown_scale: the scale to rescale ``shared`` by when even that cannot
+            be measured (the scale the tracker placed the frame at).
     """
     z = world_to_camera(world, cfw)[:, 2]
     sampled = sample_nearest(disparity, pixels / step).astype(np.float64)
@@ -79,7 +91,7 @@ def frame_affine(
         fit = fit_scale_shift(sampled[good], 1.0 / z[good])
         if np.isfinite(fit.scale) and fit.scale > 0 and int(fit.inliers.sum()) >= MIN_AFFINE_INLIERS:
             return DepthAffine(a=float(fit.scale), b=float(fit.shift))
-    scale = scale_to_points(shared, disparity, step, cfw, pixels, world)
+    scale = scale_to_points(shared, disparity, step, cfw, pixels, world, unknown_scale)
     if scale is None:
         return None
     # Scaling depth by s is dividing the inverse-depth affine by s.

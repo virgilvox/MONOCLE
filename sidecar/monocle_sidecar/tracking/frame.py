@@ -16,6 +16,8 @@ import numpy as np
 
 from ..geometry.two_view import camera_matrix, keypoint_array
 
+# ``(path, full-resolution rgb) -> bool mask`` of the object at the image's
+# size; None means the object is not in view.
 MaskProvider = Callable[[Path, np.ndarray], "np.ndarray | None"]
 
 # Keypoints closer than this to the silhouette mix object and background in
@@ -87,8 +89,7 @@ class FrameObserver:
         disparity, rgb_grid, intr = self._depth.run(image)
         full = np.asarray(image, dtype=np.uint8)
         step = max(1, int(round(full.shape[1] / disparity.shape[1])))
-        mask = self._masks(path, full) if self._masks is not None else None
-        mask = None if mask is None else np.asarray(mask, dtype=bool)
+        mask = _object_mask(self._masks, path, full)
 
         detect_mask = None
         if self._on_object and mask is not None:
@@ -114,6 +115,21 @@ class FrameObserver:
             intr=intr,
             grid_mask=grid_mask,
         )
+
+
+def _object_mask(provider: MaskProvider | None, path: Path, full: np.ndarray) -> np.ndarray | None:
+    """The provider's mask, checked against the image. A provider that sees no
+    object gets an empty mask, not None: None would mean "no masking" and let
+    the whole room be tracked and fused."""
+    if provider is None:
+        return None
+    mask = provider(path, full)
+    if mask is None:
+        return np.zeros(full.shape[:2], dtype=bool)
+    mask = np.asarray(mask, dtype=bool)
+    if mask.shape != full.shape[:2]:
+        raise ValueError(f"mask for {Path(path).name} is {mask.shape}, the image is {full.shape[:2]}")
+    return mask
 
 
 def drop_depth_edges(depth: np.ndarray, jump: float = EDGE_JUMP) -> np.ndarray:

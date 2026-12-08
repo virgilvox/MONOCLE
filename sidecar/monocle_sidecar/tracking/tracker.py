@@ -3,9 +3,14 @@
 Given prepared frames (:mod:`.frame`), the tracker decides where each camera
 was and keeps the map those poses come from. It knows nothing about fusion.
 
-* **PnP against a map.** Every frame after the first is placed by matching its
-  keypoints to map points seen by recent keyframes and solving PnP, falling
-  back to the whole map to relocalize after a lost stretch.
+* **PnP against a map, in two passes.** A seed pose comes from descriptor
+  matches against the newest keyframe (then recent keyframes, then the whole
+  map to relocalize after a lost stretch). Every point seen by recent
+  keyframes is then projected with that pose and matched by position
+  (:mod:`.guided`), and PnP runs again on those matches. Matching the recent
+  keyframes' points by descriptor alone failed on look-alike texture: on the
+  turntable board fixtures a third of the frames lost track and relocalized
+  to the board's quarter-turn twin, 90 degrees off.
 * **Bundle adjustment.** Map points start at the depth model's depth, which on
   a small object is a centimeter off: enough to put PnP degrees off (2 to 5
   per step on the fixtures, against 0.2 to 0.9 with exact depth). Each new
@@ -43,6 +48,7 @@ from ..pose.metric_scale import (
 )
 from .depth_fit import scale_to_points
 from .frame import Frame, drop_depth_edges
+from .guided import guided_matches, project
 from .point_map import Keyframe, PointMap
 
 # A frame whose depth scale (against the map) jumps by more than this from the
@@ -104,10 +110,18 @@ class ObjectTracker:
         self.placed_poses: dict[int, np.ndarray] = {}
 
     def track(self, frame: Frame) -> str:
+        """Place one frame. ``"tracking"`` means this frame was placed;
+        ``"lost"`` that the map exists but this frame could not join it."""
         if self.affine is None:
-            started = self._start_object(frame) if self._start_on_object else self._start_two_view(frame)
-            return "tracking" if started else "starting"
-        return "tracking" if self._place(frame) else "lost"
+            if self._start_on_object:
+                self._start_object(frame)
+            else:
+                self._start_two_view(frame)
+        else:
+            self._place(frame)
+        if frame.index in self.placed_poses:
+            return "tracking"
+        return "starting" if self.affine is None else "lost"
 
     def settled(self) -> list[Keyframe]:
         """Keyframes outside the adjustment window: their poses no longer move."""
@@ -181,19 +195,21 @@ class ObjectTracker:
     # Placing frames --------------------------------------------------------
 
     def _place(self, frame: Frame) -> bool:
-        """Place the frame against points seen by recent keyframes, or the whole
-        map if that fails (relocalizing after a lost stretch)."""
-        recent = self.map.keyframes[-self.window :]
-        placed = self._locate(frame, self.map.seen_by(recent), self._min_inliers)
-        if placed is None and len(self.map.keyframes) > self.window:
-            placed = self._locate(
-                frame, np.arange(len(self.map)), self._min_inliers * RELOCALIZE_INLIER_FACTOR
-            )
-        if placed is None:
+        """Seed a pose by descriptors, refine it against the local map by
+        position, and keep the frame if its depth scale is plausible."""
+        seed = self._seed(frame)
+        if seed is None:
             return False
+        placed = self._track_local_map(frame, seed[0]) or seed
         cfw, frame_idx, point_ids = placed
         scale = scale_to_points(
-            self.affine, frame.disparity, frame.step, cfw, frame.pixels[frame_idx], self.map.xyz[point_ids]
+            self.affine,
+            frame.disparity,
+            frame.step,
+            cfw,
+            frame.pixels[frame_idx],
+            self.map.xyz[point_ids],
+            unknown=self._last_scale,
         )
         lo, hi = SCALE_STEP_BAND
         if scale is None or not lo <= scale / self._last_scale <= hi:
@@ -201,6 +217,36 @@ class ObjectTracker:
         self._add_keyframe(frame, cfw, scale, frame_idx, point_ids)
         self._adjust()
         return True
+
+    def _seed(self, frame: Frame):
+        """A pose from descriptor matches alone: against the newest keyframe,
+        then the recent ones, then the whole map (relocalizing after a lost
+        stretch). The newest keyframe goes first because the fewer points a
+        ratio test sees, the fewer look-alikes can spoil it."""
+        keyframes = self.map.keyframes
+        placed = self._locate(frame, self.map.seen_by(keyframes[-1:]), self._min_inliers)
+        if placed is None and len(keyframes) > 1:
+            placed = self._locate(frame, self.map.seen_by(keyframes[-self.window :]), self._min_inliers)
+        if placed is None and len(keyframes) > self.window:
+            placed = self._locate(
+                frame, np.arange(len(self.map)), self._min_inliers * RELOCALIZE_INLIER_FACTOR
+            )
+        return placed
+
+    def _track_local_map(self, frame: Frame, cfw: np.ndarray):
+        """Match every point seen by recent keyframes near where ``cfw``
+        projects it and solve PnP on those matches; None if too few."""
+        ids = self.map.seen_by(self.map.keyframes[-self.window :])
+        pixels, in_front = project(self.map.xyz[ids], cfw, frame.k)
+        ids, pixels = ids[in_front], pixels[in_front]
+        frame_idx, local = guided_matches(frame.pixels, frame.descriptors, pixels, self.map.descriptors[ids])
+        if len(frame_idx) < self._min_inliers:
+            return None
+        point_ids = ids[local]
+        solved = solve_pnp(self._cv2, self.map.xyz[point_ids], frame.pixels[frame_idx], frame.k, self._min_inliers)
+        if solved is None:
+            return None
+        return solved.cfw, frame_idx[solved.inliers], point_ids[solved.inliers]
 
     def _locate(self, frame: Frame, candidates: np.ndarray, min_inliers: int):
         frame_idx, point_ids = self.map.match(self._matcher, frame.descriptors, candidates, self._ratio)
@@ -235,7 +281,7 @@ class ObjectTracker:
             new_ids = self.map.add_points(world, frame.descriptors[fresh], position, z[fresh])
             ids = np.concatenate((ids, new_ids))
             observed = np.vstack((observed, pixels[fresh]))
-        self.map.keyframes.append(Keyframe(frame.index, cfw.copy(), ids, observed, frame=frame))
+        self.map.keyframes.append(Keyframe(frame.index, cfw.copy(), ids, observed, frame=frame, scale=scale))
         self._last_scale = scale
         self.placed_poses[frame.index] = cfw.copy()
 
