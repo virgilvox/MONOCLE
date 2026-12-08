@@ -23,6 +23,7 @@ from typing import Any
 
 import numpy as np
 
+from ..core.project import read_intrinsics, require_frames
 from .base import FrameRef, PoseEstimator
 from .identity import IdentityPoseEstimator
 from .orb_pgo import OrbPgoPoseEstimator
@@ -54,20 +55,6 @@ def make_estimator(name: str) -> PoseEstimator:
     return estimator()
 
 
-def list_frames(frames_dir: Path) -> list[Path]:
-    """The sorted RGB keyframes of a capture."""
-    return sorted(frames_dir.glob("frame_*.png"))
-
-
-def _load_intrinsics(frames_dir: Path) -> dict | None:
-    """Read framesDir/intrinsics.json if present, else None (estimator assumes)."""
-    path = frames_dir / "intrinsics.json"
-    if not path.exists():
-        return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return {key: float(data[key]) for key in ("fx", "fy", "cx", "cy") if key in data}
-
-
 def run_pose_stage(
     frames_dir: Path,
     estimator: str = "orb",
@@ -78,9 +65,7 @@ def run_pose_stage(
     Returns the path written. Raises if the capture has no frames.
     """
     frames_dir = Path(frames_dir)
-    paths = list_frames(frames_dir)
-    if not paths:
-        raise RuntimeError(f"no frames found in {frames_dir} (expected frame_00000.png ...)")
+    paths = require_frames(frames_dir)
 
     if notify is not None:
         notify(
@@ -88,7 +73,7 @@ def run_pose_stage(
             {"stage": "pose", "ratio": 0.0, "message": f"estimating pose ({estimator})"},
         )
 
-    intrinsics = _load_intrinsics(frames_dir)
+    intrinsics = read_intrinsics(frames_dir)
     refs = [FrameRef(image=path, intrinsics=intrinsics) for path in paths]
     result = make_estimator(estimator).estimate(refs)
 

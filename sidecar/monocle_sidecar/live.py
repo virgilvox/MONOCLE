@@ -30,6 +30,7 @@ from typing import Any
 
 import numpy as np
 
+from .core.project import intrinsics_for
 from .fusion.frames import PosedDepthFrame
 from .pose.gates import LIVE_GATES
 from .pose.metric_scale import (
@@ -69,7 +70,7 @@ class DepthRunner:
         da2, np = self._da2, self._np
         width, height = image.size
         rgb = np.asarray(image, dtype=np.uint8)
-        intrinsics = da2._load_intrinsics(np, self._frames_dir, width, height)
+        intrinsics = intrinsics_for(self._frames_dir, width, height)
         disparity = da2._infer_disparity(np, self._Image, self._session, image, width, height)
         disp_ds, rgb_ds, fx, fy, cx, cy = da2._downsample(
             np, disparity, rgb, intrinsics, self._mesh_max_dim

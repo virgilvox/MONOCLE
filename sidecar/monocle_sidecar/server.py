@@ -9,6 +9,7 @@ from typing import Any
 
 from . import PROTOCOL_VERSION
 from .backends.base import Cancelled
+from .core.project import list_frames
 from .params import require_params
 from .registry import Registry
 from .rpc import FramedStream, RpcServer
@@ -158,7 +159,7 @@ def _run_live(params: dict[str, Any], server: RpcServer, cancel_event: Any) -> d
     processed = 0
     version = 0
     while not cancel_event.is_set():
-        frames = sorted(frames_dir.glob("frame_*.png"))
+        frames = list_frames(frames_dir)
         if len(frames) <= processed:
             time.sleep(0.25)
             continue

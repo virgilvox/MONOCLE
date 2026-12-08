@@ -34,6 +34,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from ..core.project import require_frames
 from ..params import require_params
 from . import da3_outputs
 from .base import Backend, Cancelled, Notify, ShouldCancel
@@ -185,9 +186,7 @@ def _require_torch() -> Any:
 
 def _select_frame_paths(frames_dir: Path) -> list[Path]:
     """Sorted RGB keyframes, subsampled to at most _MAX_FRAMES evenly spaced views."""
-    paths = sorted(frames_dir.glob("frame_*.png"))
-    if not paths:
-        raise RuntimeError(f"no frames found in {frames_dir} (expected frame_00000.png ...)")
+    paths = require_frames(frames_dir)
     if len(paths) <= _MAX_FRAMES:
         return paths
     last = len(paths) - 1

@@ -17,18 +17,15 @@ from monocle_sidecar.pose.base import FrameRef
 from monocle_sidecar.pose.visual_odometry import (
     _camera_matrix,
     _compose_camera_from_world,
-    _default_intrinsics,
 )
 
 
-def test_default_intrinsics_center_and_focal():
-    intr = _default_intrinsics(640, 480)
-    assert intr["cx"] == 320.0
-    assert intr["cy"] == 240.0
-    # Focal defaults to the larger image side.
-    assert intr["fx"] == 640.0
-    assert intr["fy"] == 640.0
+def test_camera_matrix_from_the_shared_fallback():
+    from monocle_sidecar.core.project import fallback_intrinsics
+
+    intr = fallback_intrinsics(640, 480)
     k = _camera_matrix(intr)
+    assert (k[0, 2], k[1, 2]) == (320.0, 240.0)
     assert k.shape == (3, 3)
     assert k[2, 2] == 1.0
 

@@ -21,6 +21,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from ..core.project import intrinsics_for, require_frames
 from ..fusion.export import write_all
 from ..params import require_depth_window, require_params
 from .base import Backend, Cancelled, Notify, ShouldCancel, require_mesh_output
@@ -44,7 +45,6 @@ _DEFAULT_QUALITY = "balanced"
 # frame edge, where the model has no context on one side.
 _BORDER_TRIM = 2
 # Fallback horizontal field of view when no intrinsics are supplied.
-_FALLBACK_HFOV_DEG = 60.0
 
 # Hugging Face repo and in-repo path for the ONNX export.
 _HF_REPO = "onnx-community/depth-anything-v2-small"
@@ -83,14 +83,12 @@ class DepthAnythingV2Backend(Backend):
         out_dir.mkdir(parents=True, exist_ok=True)
 
         notify("progress", {"stage": "load", "ratio": 0.0, "message": "reading frames"})
-        frame_paths = _list_frames(frames_dir)
-        if not frame_paths:
-            raise RuntimeError(f"no frames found in {frames_dir} (expected frame_00000.png ...)")
+        frame_paths = require_frames(frames_dir)
 
         image = _pick_sharpest(np, Image, frame_paths)
         width, height = image.size
         rgb = np.asarray(image, dtype=np.uint8)
-        intrinsics = _load_intrinsics(np, frames_dir, width, height)
+        intrinsics = intrinsics_for(frames_dir, width, height)
         _check(should_cancel)
 
         notify("progress", {"stage": "infer", "ratio": 0.2, "message": "running depth model"})
@@ -141,10 +139,6 @@ def _require_deps() -> tuple[Any, Any, Any]:
     return np, ort, Image
 
 
-def _list_frames(frames_dir: Path) -> list[Path]:
-    return sorted(frames_dir.glob("frame_*.png"))
-
-
 def _pick_sharpest(np: Any, Image: Any, frame_paths: list[Path]) -> Any:
     """Return the sharpest frame by variance of its Laplacian.
 
@@ -176,23 +170,6 @@ def _variance_of_laplacian(np: Any, gray: Any) -> float:
         - gray[1:-1, 2:]
     )
     return float(laplacian.var())
-
-
-def _load_intrinsics(np: Any, frames_dir: Path, width: int, height: int) -> dict[str, float]:
-    """Read framesDir/intrinsics.json or fall back to a 60-degree HFOV pinhole."""
-    path = frames_dir / "intrinsics.json"
-    if path.exists():
-        import json
-
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return {
-            "fx": float(data["fx"]),
-            "fy": float(data["fy"]),
-            "cx": float(data["cx"]),
-            "cy": float(data["cy"]),
-        }
-    fx = (width / 2.0) / math.tan(math.radians(_FALLBACK_HFOV_DEG) / 2.0)
-    return {"fx": fx, "fy": fx, "cx": width / 2.0, "cy": height / 2.0}
 
 
 def _load_session(ort: Any) -> Any:

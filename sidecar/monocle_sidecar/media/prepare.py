@@ -18,6 +18,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from ..core.project import list_frames
 from .ingest import ShouldCancel, _never_cancel, ingest_media
 from .selection import select_keyframes
 
@@ -70,7 +71,7 @@ def prepare_media(
             max_frames=max_frames * max(1, oversample),
             should_cancel=should_cancel,
         )
-        candidates = sorted(staging.glob("frame_*.png"))
+        candidates = list_frames(staging)
         selected = select_keyframes(candidates, max_frames)
         return _stage_selected(selected, frames_dir)
     finally:

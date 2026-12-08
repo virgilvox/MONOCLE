@@ -190,7 +190,7 @@ def score_capture(frames_dir: Path, work_dir: Path) -> dict[str, Any]:
     """
     from monocle_sidecar.backends.walkaround import WalkaroundBackend
     from monocle_sidecar.live import LiveWalkFusion
-    from monocle_sidecar.pose.pipeline import list_frames
+    from monocle_sidecar.core.project import list_frames
     from monocle_sidecar.registry import Registry
 
     import trimesh

@@ -2,8 +2,7 @@
 
 A source is either a video file or a directory of still images. Either way the
 output is the same zero-padded, five-digit ``frame_00000.png`` run the capture
-pipeline stages and every backend reads (see ``_list_frames`` in the depth
-backend, which globs ``frame_*.png``). This is the one place that owns the
+pipeline stages and every backend reads (see ``core.project.list_frames``). This is the one place that owns the
 source-to-frame-sequence conversion; keyframe selection and reconstruction are
 separate concerns downstream.
 

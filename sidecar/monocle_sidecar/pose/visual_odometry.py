@@ -25,6 +25,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..core.project import fallback_intrinsics
 from .base import FrameRef, PoseEstimator, PoseResult
 
 
@@ -50,25 +51,6 @@ class KeyframeFeatures:
     k: np.ndarray
     width: int
     height: int
-
-
-def _default_intrinsics(width: int, height: int) -> dict:
-    """A neutral pinhole guess when a frame carries no intrinsics.
-
-    Uses a focal length equal to the larger image side (roughly a 53 degree
-    horizontal field of view on a landscape frame) and a centered principal
-    point. Approximate by design: essential-matrix pose is not very sensitive to
-    a modest focal error, and a real capture should supply true intrinsics.
-    """
-    focal = float(max(width, height))
-    return {
-        "fx": focal,
-        "fy": focal,
-        "cx": width / 2.0,
-        "cy": height / 2.0,
-        "width": float(width),
-        "height": float(height),
-    }
 
 
 def _camera_matrix(intrinsics: dict) -> np.ndarray:
@@ -161,7 +143,7 @@ class OrbVisualOdometry(PoseEstimator):
             raise ValueError(f"could not read frame image: {ref.image}")
         height, width = image.shape[:2]
         keypoints, descriptors = orb.detectAndCompute(image, None)
-        intrinsics = ref.intrinsics or _default_intrinsics(width, height)
+        intrinsics = ref.intrinsics or fallback_intrinsics(width, height)
         return keypoints, descriptors, _camera_matrix(intrinsics), width, height
 
     def _relative_motion(self, cv2, matcher, prev, curr, ref: FrameRef):

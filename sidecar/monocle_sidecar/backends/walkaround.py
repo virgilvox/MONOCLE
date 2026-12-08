@@ -55,6 +55,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ..core.project import read_intrinsics, require_frames
 from ..params import require_params
 from .base import Backend, BackendConfig, Cancelled, Notify, ShouldCancel, require_mesh_output
 
@@ -93,8 +94,6 @@ class WalkaroundBackend(Backend):
         require_mesh_output(params)
         require_params(params, "reconstruct", "framesDir", "outputDir")
 
-        from ..pose.pipeline import list_frames
-
         quality = str(params.get("quality", "balanced"))
         want_color = bool(params.get("color", True))
         frames_dir = Path(params["framesDir"])
@@ -102,9 +101,7 @@ class WalkaroundBackend(Backend):
         out_dir.mkdir(parents=True, exist_ok=True)
 
         notify("progress", {"stage": "load", "ratio": 0.0, "message": "reading frames"})
-        frame_paths = list_frames(frames_dir)
-        if not frame_paths:
-            raise RuntimeError(f"no frames found in {frames_dir} (expected frame_00000.png ...)")
+        frame_paths = require_frames(frames_dir)
         if len(frame_paths) < 2:
             raise RuntimeError(
                 "walk-around needs at least 2 captured frames; capture a short "
@@ -177,7 +174,7 @@ class WalkaroundBackend(Backend):
 
         # POSE pass: loop-closed poses plus the metric context fusion needs.
         notify("progress", {"stage": "pose", "ratio": 0.05, "message": "estimating loop-closed pose"})
-        intrinsics = _load_intrinsics(frames_dir)
+        intrinsics = read_intrinsics(frames_dir)
         refs = [FrameRef(image=path, intrinsics=intrinsics) for path in frame_paths]
         pose_result = self._estimator.estimate_with_scale(refs)
         _check(should_cancel)
@@ -301,17 +298,6 @@ def _resize_rgb(np: Any, rgb: Any, target_hw: tuple[int, int]) -> Any:
     rows = np.linspace(0, rgb.shape[0] - 1, target_h).round().astype(int)
     cols = np.linspace(0, rgb.shape[1] - 1, target_w).round().astype(int)
     return rgb[rows][:, cols]
-
-
-def _load_intrinsics(frames_dir: Path) -> dict | None:
-    """Read framesDir/intrinsics.json for the pose estimator, or None."""
-    import json
-
-    path = frames_dir / "intrinsics.json"
-    if not path.exists():
-        return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return {key: float(data[key]) for key in ("fx", "fy", "cx", "cy") if key in data}
 
 
 def _write_mesh(write_all: Any, out_dir: Path, mesh: Any, want_color: bool) -> dict[str, Any]:
