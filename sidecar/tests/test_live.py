@@ -53,3 +53,16 @@ def test_live_walk_fusion_forms_a_growing_mesh(tmp_path):
             assert hasattr(mesh, "vertices")
             assert len(mesh.triangles) >= 0
     assert fusion.frame_count == 4
+
+
+def test_grid_step_recovers_the_depth_runner_stride():
+    """Tracking runs on the full image and fusion on the depth grid; the engine
+    must recover the exact stride between them from the shapes alone."""
+    import math
+
+    from monocle_sidecar.live import grid_step
+
+    for width, height in ((640, 480), (1280, 720), (673, 505), (224, 168), (100, 80), (1920, 1080)):
+        stride = max(1, math.ceil(max(width, height) / 224))  # DepthRunner's rule
+        grid = (math.ceil(height / stride), math.ceil(width / stride))
+        assert grid_step((height, width), grid) == stride

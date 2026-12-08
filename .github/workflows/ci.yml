@@ -45,3 +45,26 @@ jobs:
       - name: Run tests (heavy extras skip gracefully)
         working-directory: sidecar
         run: python -m pytest tests -q
+
+  sidecar-walk:
+    name: Sidecar walk tier (synthetic scans)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # The Depth Anything V2 small weights (~100 MB) download once and are
+      # reused across runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-depth-anything-v2-small-onnx-v1
+      - name: Install the walk extra
+        working-directory: sidecar
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[walk]" pytest scipy
+      - name: Run the walk tier
+        working-directory: sidecar
+        run: python -m pytest tests -q -m walk

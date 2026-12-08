@@ -24,6 +24,7 @@ import stays cheap.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any
 
@@ -156,11 +157,20 @@ class LiveWalkFusion:
             image = handle.convert("RGB")
         disparity, rgb, intr = self._depth.run(image)
 
-        gray = self._cv2.cvtColor(rgb, self._cv2.COLOR_RGB2GRAY)
+        # Track on the full camera image; fuse on the coarser depth grid. Running
+        # ORB on the depth grid (about 214 x 160 for a 640 x 480 webcam) left too
+        # few matches for a stable essential matrix: on synthetic orbits with
+        # exact depth it cost 9-18 degrees of rotation error per 10 degree step,
+        # against under 3 at full resolution (sidecar/monocle_eval, Phase 1).
+        full = np.asarray(image, dtype=np.uint8)
+        step = grid_step(full.shape[:2], disparity.shape[:2])
+        gray = self._cv2.cvtColor(full, self._cv2.COLOR_RGB2GRAY)
         keypoints, descriptors = self._orb.detectAndCompute(gray, None)
         k = _intrinsics_matrix(intr)
+        k[:2] *= step  # the grid intrinsics are the full ones divided by step
         curr = {
             "index": self.frame_count,
+            "step": step,
             "kp": keypoints,
             "desc": descriptors,
             "k": k,
@@ -197,7 +207,8 @@ class LiveWalkFusion:
         if match is None:
             return False
         prev_pts, curr_pts = match
-        if median_displacement(prev_pts, curr_pts) < self._min_parallax_px:
+        # The parallax gate was tuned in depth-grid pixels; measure it there.
+        if median_displacement(prev_pts, curr_pts) / curr["step"] < self._min_parallax_px:
             return False
 
         pose = self._recover_pose(prev_pts, curr_pts, curr["k"])
@@ -209,19 +220,20 @@ class LiveWalkFusion:
         points, valid = triangulate(curr["k"], rot, unit_t, prev_pts, curr_pts)
         if int(valid.sum()) < self._min_matches:
             return False
-        prev_pts = prev_pts[valid]
+        # Matches are in full-image pixels; the disparity lives on the depth grid.
+        prev_grid = prev_pts[valid] / prev["step"]
         unit_depths = points[valid, 2]
 
         anchor_pending = self._affine is None
         if anchor_pending:
-            disp_samples = sample_nearest(prev["disparity"], prev_pts)
+            disp_samples = sample_nearest(prev["disparity"], prev_grid)
             affine = calibrate_depth_affine(disp_samples, unit_depths)
             if affine is None:
                 return False
             self._affine = affine
 
         prev_metric = self._affine.depth(prev["disparity"])
-        metric_depths = sample_nearest(prev_metric, prev_pts)
+        metric_depths = sample_nearest(prev_metric, prev_grid)
         scale = translation_scale(metric_depths, unit_depths)
         if scale is None:
             # Roll back a just-set affine so a later, better pair can calibrate.
@@ -290,6 +302,15 @@ class LiveWalkFusion:
         mesh = self._volume.extract_triangle_mesh()
         mesh.compute_vertex_normals()
         return mesh
+
+
+def grid_step(image_hw: tuple[int, int], grid_hw: tuple[int, int]) -> int:
+    """The integer stride that took an image down to its depth grid.
+
+    The depth runner strides by ``ceil(max(H, W) / max_dim)``; this recovers that
+    stride from the two shapes alone, so the engine needs no copy of max_dim.
+    """
+    return max(1, math.ceil(max(image_hw) / max(1, max(grid_hw))))
 
 
 def _intrinsics_matrix(intr: dict) -> np.ndarray:
