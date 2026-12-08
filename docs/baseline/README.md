@@ -1,7 +1,8 @@
 # Baselines
 
-Phase 3's object engine has its own write-up:
-[object-engine.md](object-engine.md). The rest of this page is Phase 1.
+Phase 3's object engine, and the finish stage that crops every Object scan
+to the object, have their own write-up: [object-engine.md](object-engine.md).
+The rest of this page is Phase 1, measured before that stage existed.
 
 ## Phase 1
 

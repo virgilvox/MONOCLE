@@ -605,7 +605,9 @@ with edge culling), 2, and 3 are built as `ObjectScanFusion` and measured in
 [baseline/object-engine.md](baseline/object-engine.md). Two findings change
 the design above: on a moving camera the tracker should follow the whole
 scene and only fusion is masked, and the bootstrap needs no homography (the
-first masked frame becomes the world). Not yet in the app.
+first masked frame becomes the world). Not yet in the app. The finishing
+chain's crop and floor removal (section 4.6 steps 1 and 2) are built from the
+camera path alone and run in the app's Object scan today.
 
 ### Phase 4: the new UX
 

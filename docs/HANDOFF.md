@@ -124,11 +124,13 @@ tracked, 0.607 shape), and the walk tier stayed green.
 
 ### Phase 3 status (same branch, 2026-12-08)
 
-The engine is built and measured; the app does not use it yet. Read
+The engine is built and measured; the app does not use it yet. The finish
+stage below does run in the app. Read
 [baseline/object-engine.md](baseline/object-engine.md) for the numbers.
 
 - `sidecar/monocle_sidecar/tracking/`: `ObjectScanFusion` composes a frame
-  observer (masked ORB, depth grid), `ObjectTracker` (PnP against a point map,
+  observer (masked ORB, depth grid), `ObjectTracker` (a descriptor seed, then
+  matching the local map by projected position in `guided.py`, PnP,
   relocalization, windowed bundle adjustment in `geometry/bundle.py`),
   `depth_fit.py` (each frame's depth fitted to triangulated points), and
   deferred fusion of only the object's pixels.
@@ -137,22 +139,47 @@ The engine is built and measured; the app does not use it yet. Read
   picks by fixture mode (`monocle_eval/engines.py`); the app will pick by
   capture mode.
 - `models/mask/background_diff.py`: masks for a still camera from one
-  empty-scene frame, no model and no license question. Within 0.04 of true
-  masks on plain turntables.
-- Results: turntables went from 0 frames placed to all 36 (mean F tracked 0.87
-  exact depth, 0.47 Depth Anything V2); orbits from 0.31 to 0.95 exact and 0.26
-  to 0.36 with the model, with 0% of the mesh off the object.
+  empty-scene frame, no model and no license question.
+- `finishing/`: the walk recipe's finish stage now finds the axis the
+  cameras circled, crops to a cylinder around it, and cuts the support
+  (plate, board, table) before cleanup. No axis (short arc, hand-held
+  wander), no change. `FINISH_VERSION` is 2, so cached finishes rerun.
+- Results: turntables from 0 frames placed to all 36 (mean F tracked 0.83
+  exact depth, 0.55 Depth Anything V2); board turntables with empty-scene
+  masks 0.99 and 0.44; orbits 0.97 and 0.38. The shipped engine on orbits
+  went from 0.31 to 0.61 (exact) and 0.26 to 0.54 (model) from the finish
+  stage alone, and from 98% table and wall to 0 to 13%.
+- Open: on orbits with model depth the shipped engine now beats the object
+  engine (0.54 against 0.38) despite 5 to 10 times the rotation error, so the
+  object engine's fusion, not its tracking, is the problem there. See finding
+  5 in the write-up.
 - `add_frame` on the new engine does not return a mesh (extraction costs about
   0.5 s); call `mesh()` when a preview needs one.
-- Harness: `--engine walk,object,object-bg`, `--reuse-depth`; the runner is
-  split into `engines.py`, `runner.py`, `scoring.py`. Walk tier has a turntable
-  and an orbit test for the engine.
-- Next, in order: wire it into the app behind the capture-mode choice (needs
-  the owner's default-mode decision) with a "clear the table" step for
-  empty-scene masks; a plate cut so a board or lazy Susan top is not fused; an
-  ISNet mask for moving-camera captures; then the board recipe and finishing
-  chain. Depth Anything V2 is now the accuracy limit (exact depth scores about
-  twice as high), which is Phase 5.
+- Next, in order: wire the object engine into the app for turn-the-object
+  captures behind the capture-mode choice (needs the owner's default-mode
+  decision) with a "clear the table" step; finding 5 before it takes over
+  orbits; an ISNet mask for moving-camera captures (license rule pending);
+  then the board recipe and the rest of the finishing chain (flat base,
+  scale, orientation, validation). Depth Anything V2 is the accuracy limit
+  elsewhere, which is Phase 5.
+
+### Audit after Phase 3 (2026-12-08)
+
+An independent review plus the fixture runs found five problems; all are
+fixed with tests.
+
+- A mask provider returning None ("no object in view") meant "no masking":
+  the whole room was tracked and fused. It now gives an empty mask, and a
+  mask at the wrong size raises.
+- The board fixtures relocalized to the board's quarter-turn twin (F 0.00 on
+  the mug); fixed by matching the local map by position.
+- A frame whose depth could not be measured snapped the depth scale back to
+  the shared affine instead of keeping the drift.
+- The two-view start reported "tracking" for a frame it had not placed.
+- The tracker had no fast tests; `tests/test_object_tracker.py` now drives it
+  on a synthetic turntable with no images (start, lost, scale band, drifted
+  scale, relocalization threshold, look-alike points). Each test fails with
+  its fix reverted.
 
 ### Audit after Phase 2 (2026-12-08)
 

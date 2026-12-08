@@ -5,7 +5,7 @@
   "mode": "orbit",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 10.1811801251024,
+  "seconds": 6.069051790982485,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-box--walk--gt",
   "pose": {
@@ -19,25 +19,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 149999,
-   "components": 18,
-   "largest_fraction": 0.9986933246221642,
+   "triangles": 5472,
+   "components": 2,
+   "largest_fraction": 0.9996345029239766,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9826,
+   "outside_fraction": 0.0,
    "scale": 0.8140190526798186,
    "tracked": {
-    "precision": 0.23754789272030652,
-    "recall": 0.11011834783290227,
-    "fscore": 0.15047984777540827,
-    "chamfer_mm": 7.2051997281054465
+    "precision": 0.24893333333333334,
+    "recall": 0.22768242025237087,
+    "fscore": 0.23783411852597036,
+    "chamfer_mm": 5.762648355893902
    },
    "refined": {
-    "precision": 0.867816091954023,
-    "recall": 0.46688611960184967,
-    "fscore": 0.6071336125653743,
-    "chamfer_mm": 4.441568311400376
+    "precision": 1.0,
+    "recall": 0.9858139352613842,
+    "fscore": 0.9928562971148913,
+    "chamfer_mm": 1.7015715770635678
    }
   }
  },
@@ -47,7 +47,7 @@
   "mode": "orbit",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 9.451742665842175,
+  "seconds": 5.561405874788761,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-box--walk--da2",
   "pose": {
@@ -61,25 +61,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 150000,
-   "components": 14,
-   "largest_fraction": 0.9997133333333333,
+   "triangles": 5217,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9816,
+   "outside_fraction": 0.0,
    "scale": 0.8356466016173987,
    "tracked": {
-    "precision": 0.358695652173913,
-    "recall": 0.14111607492750217,
-    "fscore": 0.20254715839459478,
-    "chamfer_mm": 7.166747426334433
+    "precision": 0.37466666666666665,
+    "recall": 0.35186926875146957,
+    "fscore": 0.3629102969275088,
+    "chamfer_mm": 5.645217810433114
    },
    "refined": {
-    "precision": 0.8152173913043478,
-    "recall": 0.40222587977114194,
-    "fscore": 0.5386723804099032,
-    "chamfer_mm": 4.84438321887191
+    "precision": 0.9678,
+    "recall": 0.9412963398385453,
+    "fscore": 0.9543641970135331,
+    "chamfer_mm": 2.3362745524875015
    }
   },
   "depth_drift": {
@@ -172,7 +172,7 @@
   "mode": "orbit",
   "engine": "object",
   "depth": "gt",
-  "seconds": 6.710178041830659,
+  "seconds": 8.7107724994421,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-box--object--gt",
   "pose": {
@@ -180,31 +180,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.048380337055386656,
-   "rel_rot_err_max_deg": 0.091929685921086,
-   "ate_rmse_mm": 0.5488773270714531,
+   "rel_rot_err_median_deg": 0.03334833387600411,
+   "rel_rot_err_max_deg": 0.08074337231219408,
+   "ate_rmse_mm": 0.9175614481378631,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 10851,
-   "components": 4,
-   "largest_fraction": 0.9994470555709152,
+   "triangles": 10974,
+   "components": 3,
+   "largest_fraction": 0.9996355020958629,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8281778721980433,
+   "scale": 0.8295924787631062,
    "tracked": {
     "precision": 1.0,
-    "recall": 0.989380045458108,
-    "fscore": 0.9946616763518171,
-    "chamfer_mm": 0.8614219488108733
+    "recall": 0.9933380358962302,
+    "fscore": 0.9966578854244487,
+    "chamfer_mm": 0.8151042851831167
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.9935731640410691,
-    "fscore": 0.9967762226765214,
-    "chamfer_mm": 0.7925015713674306
+    "recall": 0.9948271808135434,
+    "fscore": 0.9974068835454974,
+    "chamfer_mm": 0.7874903332832754
    }
   }
  },
@@ -214,7 +214,7 @@
   "mode": "orbit",
   "engine": "object",
   "depth": "da2",
-  "seconds": 5.7534300005063415,
+  "seconds": 7.47443254198879,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-box--object--da2",
   "pose": {
@@ -222,31 +222,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.17309360394670664,
-   "rel_rot_err_max_deg": 0.5277318212902709,
-   "ate_rmse_mm": 10.526150137345137,
+   "rel_rot_err_median_deg": 0.16796237531159056,
+   "rel_rot_err_max_deg": 0.4893089641813936,
+   "ate_rmse_mm": 6.869192002754872,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 13396,
-   "components": 3,
-   "largest_fraction": 0.9997014034040012,
+   "triangles": 12769,
+   "components": 2,
+   "largest_fraction": 0.9998433706633253,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8452573296049449,
+   "scale": 0.8363474504309281,
    "tracked": {
-    "precision": 0.3663666666666667,
-    "recall": 0.41821459362018965,
-    "fscore": 0.39057748220997196,
-    "chamfer_mm": 7.243646133434868
+    "precision": 0.42943333333333333,
+    "recall": 0.4554432165530214,
+    "fscore": 0.4420560103068342,
+    "chamfer_mm": 5.3050559308040395
    },
    "refined": {
-    "precision": 0.48593333333333333,
-    "recall": 0.5212007210596442,
-    "fscore": 0.5029495380789217,
-    "chamfer_mm": 5.408459658936468
+    "precision": 0.6401333333333333,
+    "recall": 0.6755623481464065,
+    "fscore": 0.6573708250027607,
+    "chamfer_mm": 3.955036171517176
    }
   },
   "depth_drift": {
@@ -339,7 +339,7 @@
   "mode": "turntable",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 0.7987901661545038,
+  "seconds": 0.7706850413233042,
   "error": "walk-around fusion produced an empty mesh: the frames may not track (too little parallax or texture). Try a slower, more textured sweep.",
   "output_dir": "sidecar/.eval/runs/turntable-box--walk--gt",
   "pose": {
@@ -361,7 +361,7 @@
   "mode": "turntable",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 0.7491137506440282,
+  "seconds": 0.7167875412851572,
   "error": "walk-around fusion produced an empty mesh: the frames may not track (too little parallax or texture). Try a slower, more textured sweep.",
   "output_dir": "sidecar/.eval/runs/turntable-box--walk--da2",
   "pose": {
@@ -466,7 +466,7 @@
   "mode": "turntable",
   "engine": "object",
   "depth": "gt",
-  "seconds": 2.944988790899515,
+  "seconds": 3.516852665692568,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-box--object--gt",
   "pose": {
@@ -474,31 +474,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.3944130771417003,
-   "rel_rot_err_max_deg": 1.3212193546161695,
-   "ate_rmse_mm": 5.441451125042762,
+   "rel_rot_err_median_deg": 0.3194867317015818,
+   "rel_rot_err_max_deg": 1.0065685788259235,
+   "ate_rmse_mm": 3.819999647789177,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 11852,
-   "components": 5,
-   "largest_fraction": 0.9993250084373946,
+   "triangles": 11783,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8028876076914491,
+   "scale": 0.8052528510522868,
    "tracked": {
     "precision": 1.0,
-    "recall": 0.9808762442197665,
-    "fscore": 0.9903458099232413,
-    "chamfer_mm": 2.1543776572632054
+    "recall": 0.9827180813543381,
+    "fscore": 0.9912837236881115,
+    "chamfer_mm": 1.4388009082310975
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.9931812837996709,
-    "fscore": 0.9965789784121742,
-    "chamfer_mm": 0.8787434126247672
+    "recall": 0.9917705149306372,
+    "fscore": 0.9958682564042026,
+    "chamfer_mm": 0.7984556108310444
    }
   }
  },
@@ -508,7 +508,7 @@
   "mode": "turntable",
   "engine": "object",
   "depth": "da2",
-  "seconds": 2.7103612096980214,
+  "seconds": 3.2278674161061645,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-box--object--da2",
   "pose": {
@@ -516,31 +516,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.5223350280262207,
-   "rel_rot_err_max_deg": 1.8181573865560434,
-   "ate_rmse_mm": 12.956638276705938,
+   "rel_rot_err_median_deg": 0.494167308114183,
+   "rel_rot_err_max_deg": 1.9673818189096914,
+   "ate_rmse_mm": 14.903112838117465,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 13143,
-   "components": 2,
-   "largest_fraction": 0.9998478277410028,
+   "triangles": 12874,
+   "components": 5,
+   "largest_fraction": 0.9993785925120398,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.016133333333333333,
-   "scale": 0.7867668360264706,
+   "outside_fraction": 0.013866666666666694,
+   "scale": 0.7982128591422654,
    "tracked": {
-    "precision": 0.635960157202873,
-    "recall": 0.6145857825848421,
-    "fscore": 0.625090304117345,
-    "chamfer_mm": 4.303144580647376
+    "precision": 0.5311654948620876,
+    "recall": 0.5175954228387805,
+    "fscore": 0.5242926662698708,
+    "chamfer_mm": 5.322070781125109
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.9980405987930089,
-    "fscore": 0.9990193386419801,
-    "chamfer_mm": 1.5885055907980785
+    "recall": 0.9983932910102673,
+    "fscore": 0.9991959996078047,
+    "chamfer_mm": 1.4477349169395832
    }
   },
   "depth_drift": {
@@ -633,7 +633,7 @@
   "mode": "turntable",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 4.322669541463256,
+  "seconds": 4.89580849930644,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-box--object-bg--gt",
   "pose": {
@@ -641,31 +641,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.4180857290950865,
-   "rel_rot_err_max_deg": 1.2917447786855798,
-   "ate_rmse_mm": 5.702030187234699,
+   "rel_rot_err_median_deg": 0.3159330262457722,
+   "rel_rot_err_max_deg": 1.0515803498925536,
+   "ate_rmse_mm": 3.241066282944681,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 12901,
-   "components": 4,
-   "largest_fraction": 0.9995349197736609,
+   "triangles": 12280,
+   "components": 3,
+   "largest_fraction": 0.9996742671009772,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.00873333333333337,
-   "scale": 0.8006977206043897,
+   "outside_fraction": 0.006933333333333347,
+   "scale": 0.8028151202878514,
    "tracked": {
-    "precision": 1.0,
-    "recall": 0.9958460694411788,
-    "fscore": 0.9979187119575889,
-    "chamfer_mm": 1.8379315220551824
+    "precision": 0.9985566595059077,
+    "recall": 0.9958852574653186,
+    "fscore": 0.9972191694165002,
+    "chamfer_mm": 1.3302458045367924
    },
    "refined": {
-    "precision": 0.9997309839262896,
-    "recall": 0.9988635472999451,
-    "fscore": 0.9992970773692567,
-    "chamfer_mm": 0.7932400832163562
+    "precision": 0.9991608485499462,
+    "recall": 0.9989419233482247,
+    "fscore": 0.9990513739556474,
+    "chamfer_mm": 0.7757749471205427
    }
   }
  },
@@ -675,7 +675,7 @@
   "mode": "turntable",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 3.873376957140863,
+  "seconds": 4.6401609582826495,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-box--object-bg--da2",
   "pose": {
@@ -683,31 +683,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.48514140131420036,
-   "rel_rot_err_max_deg": 1.6068827035194688,
-   "ate_rmse_mm": 13.644541688315188,
+   "rel_rot_err_median_deg": 0.4276572206689941,
+   "rel_rot_err_max_deg": 1.6372726420140762,
+   "ate_rmse_mm": 13.607614208608512,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 14620,
-   "components": 6,
-   "largest_fraction": 0.9993160054719562,
+   "triangles": 13383,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.08079999999999998,
-   "scale": 0.7941961375278184,
+   "outside_fraction": 0.049000000000000044,
+   "scale": 0.8002187735941027,
    "tracked": {
-    "precision": 0.41021177835799244,
-    "recall": 0.3942707108707579,
-    "fscore": 0.40208330604141995,
-    "chamfer_mm": 6.075770620425091
+    "precision": 0.5686996144409394,
+    "recall": 0.5654048122893643,
+    "fscore": 0.5670474273326833,
+    "chamfer_mm": 4.439525686608065
    },
    "refined": {
-    "precision": 0.9915506237307804,
-    "recall": 0.9864017556234814,
-    "fscore": 0.9889694880894022,
-    "chamfer_mm": 1.916667999650051
+    "precision": 1.0,
+    "recall": 0.9985892311309664,
+    "fscore": 0.9992941176470589,
+    "chamfer_mm": 1.5385905795053703
    }
   },
   "depth_drift": {
@@ -800,7 +800,7 @@
   "mode": "turntable+mask",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 7.783120917156339,
+  "seconds": 3.8522988334298134,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-box--walk--gt",
   "pose": {
@@ -814,25 +814,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 150000,
-   "components": 7,
-   "largest_fraction": 0.9999,
+   "triangles": 5912,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9801333333333333,
+   "outside_fraction": 0.2707333333333334,
    "scale": 0.7740659915816139,
    "tracked": {
-    "precision": 0.2902684563758389,
-    "recall": 0.11623167959871464,
-    "fscore": 0.165994484298042,
-    "chamfer_mm": 14.124136520520542
+    "precision": 0.29001736904653075,
+    "recall": 0.17658123677404186,
+    "fscore": 0.21951041033278704,
+    "chamfer_mm": 14.293300557407582
    },
    "refined": {
-    "precision": 0.49328859060402686,
-    "recall": 0.23128771847323457,
-    "fscore": 0.3149194673918527,
-    "chamfer_mm": 10.025503132280022
+    "precision": 0.712907944053387,
+    "recall": 0.45085821772866214,
+    "fscore": 0.5523797058480047,
+    "chamfer_mm": 6.7661982629994775
    }
   }
  },
@@ -842,7 +842,7 @@
   "mode": "turntable+mask",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 2.3876383751630783,
+  "seconds": 1.9342422503978014,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-box--walk--da2",
   "pose": {
@@ -856,25 +856,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 55118,
-   "components": 4,
-   "largest_fraction": 0.9998911426394281,
+   "triangles": 18169,
+   "components": 2,
+   "largest_fraction": 0.6323408002641863,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.8980333333333334,
+   "outside_fraction": 0.7284999999999999,
    "scale": 0.7779724968421907,
    "tracked": {
-    "precision": 0.2536776724419745,
-    "recall": 0.16952739242887374,
-    "fscore": 0.20323629321231335,
-    "chamfer_mm": 14.127199443946655
+    "precision": 0.26715776550030695,
+    "recall": 0.16948820440473392,
+    "fscore": 0.2073995551923918,
+    "chamfer_mm": 14.224217018324572
    },
    "refined": {
-    "precision": 0.6194834913370383,
-    "recall": 0.4504663374872639,
-    "fscore": 0.5216253172974582,
-    "chamfer_mm": 7.515633310770726
+    "precision": 0.6588090853284223,
+    "recall": 0.45583509679441964,
+    "fscore": 0.5388415567877217,
+    "chamfer_mm": 6.802335494762316
    }
   },
   "depth_drift": {
@@ -967,7 +967,7 @@
   "mode": "turntable+mask",
   "engine": "object",
   "depth": "gt",
-  "seconds": 2.785828166641295,
+  "seconds": 3.5122379595413804,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-box--object--gt",
   "pose": {
@@ -975,31 +975,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.358592111956794,
-   "rel_rot_err_max_deg": 1.235210876201458,
-   "ate_rmse_mm": 4.154278409038736,
+   "rel_rot_err_median_deg": 0.2878647817497683,
+   "rel_rot_err_max_deg": 1.8453967481014562,
+   "ate_rmse_mm": 7.197793739087691,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 12556,
-   "components": 7,
-   "largest_fraction": 0.9990442816183498,
+   "triangles": 12059,
+   "components": 3,
+   "largest_fraction": 0.9996682975371092,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8049307946238471,
+   "scale": 0.8004157493835987,
    "tracked": {
-    "precision": 1.0,
-    "recall": 0.9799749196645505,
-    "fscore": 0.9898861949529936,
-    "chamfer_mm": 1.8616193729216357
+    "precision": 0.8943666666666666,
+    "recall": 0.8754212712595031,
+    "fscore": 0.8847925647215252,
+    "chamfer_mm": 2.8989227935855046
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.994474488596285,
-    "fscore": 0.9972295903330386,
-    "chamfer_mm": 0.9080153545457175
+    "recall": 0.9914570107375186,
+    "fscore": 0.9957101814317761,
+    "chamfer_mm": 0.8437163806045533
    }
   }
  },
@@ -1009,7 +1009,7 @@
   "mode": "turntable+mask",
   "engine": "object",
   "depth": "da2",
-  "seconds": 3.0471447091549635,
+  "seconds": 3.1864654161036015,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-box--object--da2",
   "pose": {
@@ -1017,31 +1017,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 3.124723354558117,
-   "rel_rot_err_max_deg": 6.673770324996526,
-   "ate_rmse_mm": 132.9791529992398,
+   "rel_rot_err_median_deg": 1.4114929838354848,
+   "rel_rot_err_max_deg": 6.537930415608918,
+   "ate_rmse_mm": 80.65562739715926,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 44643,
-   "components": 3,
-   "largest_fraction": 0.9999328002150393,
+   "triangles": 28180,
+   "components": 6,
+   "largest_fraction": 0.9996451383960255,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9242,
-   "scale": 0.7950463963093268,
+   "outside_fraction": 0.618,
+   "scale": 0.7906948795733313,
    "tracked": {
-    "precision": 0.0,
-    "recall": 0.0,
-    "fscore": 0.0,
-    "chamfer_mm": 37.17355910460384
+    "precision": 0.17774869109947644,
+    "recall": 0.1081197586017713,
+    "fscore": 0.13445447088365642,
+    "chamfer_mm": 20.956067970415383
    },
    "refined": {
-    "precision": 0.8676341248900615,
-    "recall": 0.15009013245552158,
-    "fscore": 0.25591081235958135,
-    "chamfer_mm": 23.976720304111165
+    "precision": 0.2425828970331588,
+    "recall": 0.15048201269691983,
+    "fscore": 0.18574215956579432,
+    "chamfer_mm": 20.485731215058777
    }
   },
   "depth_drift": {
@@ -1134,7 +1134,7 @@
   "mode": "turntable+mask",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 3.8901372086256742,
+  "seconds": 4.54314920771867,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-box--object-bg--gt",
   "pose": {
@@ -1142,31 +1142,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.34734788147175744,
-   "rel_rot_err_max_deg": 0.9559158524042796,
-   "ate_rmse_mm": 4.059956852856833,
+   "rel_rot_err_median_deg": 0.2409582734123775,
+   "rel_rot_err_max_deg": 0.7047591182870439,
+   "ate_rmse_mm": 3.5631038217429536,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 12443,
-   "components": 1,
-   "largest_fraction": 1.0,
+   "triangles": 11971,
+   "components": 2,
+   "largest_fraction": 0.9998329295798178,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8068481617851262,
+   "scale": 0.8061376390998019,
    "tracked": {
     "precision": 1.0,
-    "recall": 0.9820518849439611,
-    "fscore": 0.9909446795049232,
-    "chamfer_mm": 2.2956281026889935
+    "recall": 0.981855944823262,
+    "fscore": 0.9908449172483341,
+    "chamfer_mm": 2.1158044761669386
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.9969433341170938,
-    "fscore": 0.9984693276816201,
-    "chamfer_mm": 0.9046796775019337
+    "recall": 0.9957285053687593,
+    "fscore": 0.9978596815048991,
+    "chamfer_mm": 0.8207965596136576
    }
   }
  },
@@ -1176,7 +1176,7 @@
   "mode": "turntable+mask",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 4.254744917154312,
+  "seconds": 4.239701375365257,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-box--object-bg--da2",
   "pose": {
@@ -1184,31 +1184,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 3.239525251507343,
-   "rel_rot_err_max_deg": 7.205544090069453,
-   "ate_rmse_mm": 132.55019708076372,
+   "rel_rot_err_median_deg": 1.8941529593275643,
+   "rel_rot_err_max_deg": 6.231727700696727,
+   "ate_rmse_mm": 97.0100838501439,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 44643,
-   "components": 3,
-   "largest_fraction": 0.9999104002867191,
+   "triangles": 34070,
+   "components": 2,
+   "largest_fraction": 0.9999412973290285,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9312,
-   "scale": 0.8106703002334761,
+   "outside_fraction": 0.7685,
+   "scale": 0.8108281344749332,
    "tracked": {
-    "precision": 0.0,
-    "recall": 0.0,
-    "fscore": 0.0,
-    "chamfer_mm": 38.02428890328613
+    "precision": 0.2810655147588193,
+    "recall": 0.11901402931264206,
+    "fscore": 0.1672204435741111,
+    "chamfer_mm": 23.802137833087126
    },
    "refined": {
-    "precision": 0.9132751937984496,
-    "recall": 0.13990124617916766,
-    "fscore": 0.24263424981219553,
-    "chamfer_mm": 24.963861228076038
+    "precision": 0.3205183585313175,
+    "recall": 0.14452543302766674,
+    "fscore": 0.1992201827047945,
+    "chamfer_mm": 24.5013466455017
    }
   },
   "depth_drift": {
@@ -1301,7 +1301,7 @@
   "mode": "turntable+board",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 25.364198124967515,
+  "seconds": 14.227565082721412,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-box--walk--gt",
   "pose": {
@@ -1315,21 +1315,26 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 149999,
-   "components": 680,
-   "largest_fraction": 0.9724464829765532,
+   "triangles": 3771,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9999,
+   "outside_fraction": 0.9565,
    "scale": 0.9578018521973047,
    "tracked": {
-    "precision": 0.0,
-    "recall": 0.0,
-    "fscore": 0.0,
-    "chamfer_mm": 50.77127323977333
+    "precision": 0.17471264367816092,
+    "recall": 0.0062308958382318366,
+    "fscore": 0.01203266264482585,
+    "chamfer_mm": 45.74523858576171
    },
-   "refined": null
+   "refined": {
+    "precision": 0.9869731800766284,
+    "recall": 0.04608511638843169,
+    "fscore": 0.08805848427282893,
+    "chamfer_mm": 30.979239350794376
+   }
   }
  },
  {
@@ -1338,7 +1343,7 @@
   "mode": "turntable+board",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 20.34617354068905,
+  "seconds": 10.742544999346137,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-box--walk--da2",
   "pose": {
@@ -1352,21 +1357,26 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 149999,
-   "components": 301,
-   "largest_fraction": 0.9928799525330169,
+   "triangles": 3740,
+   "components": 2,
+   "largest_fraction": 0.9994652406417113,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9994333333333333,
+   "outside_fraction": 0.9128000000000001,
    "scale": 1.0141793956131353,
    "tracked": {
-    "precision": 0.17647058823529413,
-    "recall": 0.003291794027745121,
-    "fscore": 0.006463029929983842,
-    "chamfer_mm": 43.62052438081516
+    "precision": 0.11123853211009174,
+    "recall": 0.00956187789011678,
+    "fscore": 0.01761002732872671,
+    "chamfer_mm": 41.50775180731767
    },
-   "refined": null
+   "refined": {
+    "precision": 0.529434250764526,
+    "recall": 0.039579904381221095,
+    "fscore": 0.07365355266438312,
+    "chamfer_mm": 40.96088609612004
+   }
   },
   "depth_drift": {
    "frames": 36,
@@ -1458,7 +1468,7 @@
   "mode": "turntable+board",
   "engine": "object",
   "depth": "gt",
-  "seconds": 2.880685541778803,
+  "seconds": 3.7427963754162192,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-box--object--gt",
   "pose": {
@@ -1466,31 +1476,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.41928618339737955,
-   "rel_rot_err_max_deg": 1.5855500116084449,
-   "ate_rmse_mm": 4.799312427807763,
+   "rel_rot_err_median_deg": 0.30616169478158967,
+   "rel_rot_err_max_deg": 1.0156458912923476,
+   "ate_rmse_mm": 4.521075484134405,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 12707,
-   "components": 6,
-   "largest_fraction": 0.9992130321869835,
+   "triangles": 11907,
+   "components": 4,
+   "largest_fraction": 0.99949609473419,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8006689901661569,
+   "scale": 0.8034884216508271,
    "tracked": {
     "precision": 1.0,
-    "recall": 0.9742926561642762,
-    "fscore": 0.9869789599047241,
-    "chamfer_mm": 2.014519859785318
+    "recall": 0.9837369699819735,
+    "fscore": 0.9918018213784793,
+    "chamfer_mm": 1.8154210341250112
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.9895367975546673,
-    "fscore": 0.9947408851858417,
-    "chamfer_mm": 1.00919699356593
+    "recall": 0.9926718394858531,
+    "fscore": 0.9963224448858384,
+    "chamfer_mm": 0.8049596193770958
    }
   }
  },
@@ -1500,7 +1510,7 @@
   "mode": "turntable+board",
   "engine": "object",
   "depth": "da2",
-  "seconds": 2.9279718743637204,
+  "seconds": 3.3721939576789737,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-box--object--da2",
   "pose": {
@@ -1508,31 +1518,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.6195175583442261,
-   "rel_rot_err_max_deg": 2.387251252451186,
-   "ate_rmse_mm": 23.043669824799192,
+   "rel_rot_err_median_deg": 0.5050386733992354,
+   "rel_rot_err_max_deg": 1.3560211774868944,
+   "ate_rmse_mm": 12.133067305430288,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 14362,
-   "components": 3,
-   "largest_fraction": 0.9997214872580421,
+   "triangles": 12967,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.050933333333333386,
-   "scale": 0.7718735970362742,
+   "outside_fraction": 0.017066666666666674,
+   "scale": 0.7949972030648552,
    "tracked": {
-    "precision": 0.17849114919921327,
-    "recall": 0.16118034328709147,
-    "fscore": 0.1693946376898062,
-    "chamfer_mm": 7.881830527899799
+    "precision": 0.5569723277265328,
+    "recall": 0.5309585390704601,
+    "fscore": 0.543654422275963,
+    "chamfer_mm": 4.635752375314485
    },
    "refined": {
-    "precision": 0.9827198651306547,
-    "recall": 0.9649659064189984,
-    "fscore": 0.9737619684485979,
-    "chamfer_mm": 1.8659225582646601
+    "precision": 1.0,
+    "recall": 0.9967865820205345,
+    "fscore": 0.9983907053420732,
+    "chamfer_mm": 1.4072643613601632
    }
   },
   "depth_drift": {
@@ -1625,7 +1635,7 @@
   "mode": "turntable+board",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 8.219999000430107,
+  "seconds": 11.650773999281228,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-box--object-bg--gt",
   "pose": {
@@ -1633,31 +1643,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.1225278878669414,
-   "rel_rot_err_max_deg": 0.6316288079892195,
-   "ate_rmse_mm": 2.8292822371485236,
+   "rel_rot_err_median_deg": 0.08405738608398698,
+   "rel_rot_err_max_deg": 0.5786255014173516,
+   "ate_rmse_mm": 1.2053206169619672,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 30612,
+   "triangles": 12736,
    "components": 4,
-   "largest_fraction": 0.9998039984319874,
+   "largest_fraction": 0.9995288944723618,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.5569,
-   "scale": 0.7935606794962387,
+   "outside_fraction": 0.0,
+   "scale": 0.7975362504711793,
    "tracked": {
     "precision": 1.0,
     "recall": 1.0,
     "fscore": 1.0,
-    "chamfer_mm": 1.302889031640195
+    "chamfer_mm": 0.7867175192756632
    },
    "refined": {
     "precision": 1.0,
     "recall": 1.0,
     "fscore": 1.0,
-    "chamfer_mm": 0.9591193014091506
+    "chamfer_mm": 0.7638241016955477
    }
   }
  },
@@ -1667,39 +1677,39 @@
   "mode": "turntable+board",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 8.60423900000751,
+  "seconds": 11.174795875325799,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-box--object-bg--da2",
   "pose": {
-   "placed": 35,
+   "placed": 36,
    "total": 36,
-   "placed_ratio": 0.9722222222222222,
-   "longest_run": 28,
-   "rel_rot_err_median_deg": 0.573879456398084,
-   "rel_rot_err_max_deg": 83.48338426888299,
-   "ate_rmse_mm": 173.61270366766155,
+   "placed_ratio": 1.0,
+   "longest_run": 36,
+   "rel_rot_err_median_deg": 0.44080566725695575,
+   "rel_rot_err_max_deg": 1.058729777370789,
+   "ate_rmse_mm": 16.11979223946542,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 56843,
-   "components": 8,
-   "largest_fraction": 0.9997537075805288,
+   "triangles": 24896,
+   "components": 4,
+   "largest_fraction": 0.999758997429306,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.7714,
-   "scale": 0.6462183098536449,
+   "outside_fraction": 0.030100000000000016,
+   "scale": 0.7175962560695786,
    "tracked": {
-    "precision": 0.22586759988334792,
-    "recall": 0.1300650521200721,
-    "fscore": 0.16507325745872262,
-    "chamfer_mm": 22.5309079255779
+    "precision": 0.4947245420490085,
+    "recall": 0.607531938239674,
+    "fscore": 0.5453557593910483,
+    "chamfer_mm": 6.4027214729132345
    },
    "refined": {
-    "precision": 0.5379119276757072,
-    "recall": 0.2921075319382397,
-    "fscore": 0.3786131126770789,
-    "chamfer_mm": 18.45773901104738
+    "precision": 0.5259305082998247,
+    "recall": 0.645348381534603,
+    "fscore": 0.5795518134522886,
+    "chamfer_mm": 5.085578577374137
    }
   },
   "depth_drift": {
@@ -1792,7 +1802,7 @@
   "mode": "orbit",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 11.316285790875554,
+  "seconds": 6.369558958336711,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-mug--walk--gt",
   "pose": {
@@ -1806,25 +1816,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 149999,
-   "components": 26,
-   "largest_fraction": 0.9956066373775825,
+   "triangles": 3750,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9891666666666666,
+   "outside_fraction": 0.0,
    "scale": 0.8563647005593266,
    "tracked": {
-    "precision": 0.6984615384615385,
-    "recall": 0.25347931685878405,
-    "fscore": 0.3719675495213225,
-    "chamfer_mm": 8.094039316294761
+    "precision": 0.9000333333333334,
+    "recall": 0.8240101777246617,
+    "fscore": 0.8603456028821442,
+    "chamfer_mm": 3.484288888675556
    },
    "refined": {
-    "precision": 0.8061538461538461,
-    "recall": 0.4009021165041058,
-    "fscore": 0.5354992529747113,
-    "chamfer_mm": 6.6198367629482515
+    "precision": 0.9967333333333334,
+    "recall": 0.9411696672963491,
+    "fscore": 0.9681549380043266,
+    "chamfer_mm": 1.5391530254665653
    }
   }
  },
@@ -1834,7 +1844,7 @@
   "mode": "orbit",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 14.223108250647783,
+  "seconds": 7.693468292243779,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-mug--walk--da2",
   "pose": {
@@ -1848,25 +1858,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 150000,
-   "components": 25,
-   "largest_fraction": 0.9836266666666666,
+   "triangles": 4004,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9910333333333333,
+   "outside_fraction": 0.0,
    "scale": 0.8255622858709842,
    "tracked": {
-    "precision": 0.37174721189591076,
-    "recall": 0.11754500944523691,
-    "fscore": 0.17861321978008138,
-    "chamfer_mm": 10.282169746268485
+    "precision": 0.47906666666666664,
+    "recall": 0.4584987856123983,
+    "fscore": 0.46855712176704084,
+    "chamfer_mm": 5.578456714670917
    },
    "refined": {
-    "precision": 0.7100371747211895,
-    "recall": 0.25266972512433017,
-    "fscore": 0.3727092800387056,
-    "chamfer_mm": 8.531576251071382
+    "precision": 0.9157,
+    "recall": 0.8325687189174602,
+    "fscore": 0.8721578870149792,
+    "chamfer_mm": 3.3110734772275494
    }
   },
   "depth_drift": {
@@ -1959,7 +1969,7 @@
   "mode": "orbit",
   "engine": "object",
   "depth": "gt",
-  "seconds": 7.6005643755197525,
+  "seconds": 8.62485116533935,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-mug--object--gt",
   "pose": {
@@ -1967,31 +1977,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.06782338612154046,
-   "rel_rot_err_max_deg": 0.27629364035683296,
-   "ate_rmse_mm": 4.34808617066702,
+   "rel_rot_err_median_deg": 0.0839397021152464,
+   "rel_rot_err_max_deg": 0.18513530081784652,
+   "ate_rmse_mm": 3.27694770315683,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 7845,
-   "components": 2,
-   "largest_fraction": 0.9997450605481198,
+   "triangles": 7838,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8516086768944956,
+   "scale": 0.8507575479325225,
    "tracked": {
     "precision": 1.0,
-    "recall": 0.9360037009907861,
-    "fscore": 0.9669441236210123,
-    "chamfer_mm": 1.4571850014182355
+    "recall": 0.9358880450287212,
+    "fscore": 0.9668824056556806,
+    "chamfer_mm": 1.3023691191448648
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.9347314854080728,
-    "fscore": 0.9662648201653881,
-    "chamfer_mm": 1.079747873101155
+    "recall": 0.9351555572689773,
+    "fscore": 0.9664913538927405,
+    "chamfer_mm": 1.0169300523950648
    }
   }
  },
@@ -2001,7 +2011,7 @@
   "mode": "orbit",
   "engine": "object",
   "depth": "da2",
-  "seconds": 6.987622957676649,
+  "seconds": 7.897706083022058,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-mug--object--da2",
   "pose": {
@@ -2009,31 +2019,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.060211874030984935,
-   "rel_rot_err_max_deg": 0.14556931254818278,
-   "ate_rmse_mm": 2.5222448974898115,
+   "rel_rot_err_median_deg": 0.04960803229661174,
+   "rel_rot_err_max_deg": 0.10518505012526934,
+   "ate_rmse_mm": 1.4026536366797717,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 10597,
-   "components": 3,
-   "largest_fraction": 0.9996225346796264,
+   "triangles": 10930,
+   "components": 2,
+   "largest_fraction": 0.9998170173833486,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8722279854494982,
+   "scale": 0.8609021239843105,
    "tracked": {
-    "precision": 0.07273333333333333,
-    "recall": 0.1020085585411928,
-    "fscore": 0.08491864671531608,
-    "chamfer_mm": 10.401805956263358
+    "precision": 0.09813333333333334,
+    "recall": 0.11638844982458846,
+    "fscore": 0.10648416561387795,
+    "chamfer_mm": 10.465450300168328
    },
    "refined": {
-    "precision": 0.4094,
-    "recall": 0.47773622730251747,
-    "fscore": 0.4409361390918719,
-    "chamfer_mm": 9.330202762853467
+    "precision": 0.3738,
+    "recall": 0.43876016808666485,
+    "fscore": 0.4036834619077777,
+    "chamfer_mm": 9.368060157360244
    }
   },
   "depth_drift": {
@@ -2126,7 +2136,7 @@
   "mode": "turntable",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 0.8347497917711735,
+  "seconds": 0.8024267507717013,
   "error": "walk-around fusion produced an empty mesh: the frames may not track (too little parallax or texture). Try a slower, more textured sweep.",
   "output_dir": "sidecar/.eval/runs/turntable-mug--walk--gt",
   "pose": {
@@ -2148,7 +2158,7 @@
   "mode": "turntable",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 0.7675808751955628,
+  "seconds": 0.709610290825367,
   "error": "walk-around fusion produced an empty mesh: the frames may not track (too little parallax or texture). Try a slower, more textured sweep.",
   "output_dir": "sidecar/.eval/runs/turntable-mug--walk--da2",
   "pose": {
@@ -2253,7 +2263,7 @@
   "mode": "turntable",
   "engine": "object",
   "depth": "gt",
-  "seconds": 2.516760166734457,
+  "seconds": 2.9491848750039935,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-mug--object--gt",
   "pose": {
@@ -2261,31 +2271,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.6217457886976829,
-   "rel_rot_err_max_deg": 2.3578453796118777,
-   "ate_rmse_mm": 10.941002272826973,
+   "rel_rot_err_median_deg": 0.5464075196076271,
+   "rel_rot_err_max_deg": 1.4079525931166252,
+   "ate_rmse_mm": 8.14158064257007,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 8331,
-   "components": 3,
-   "largest_fraction": 0.9995198655623575,
+   "triangles": 8187,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8267145038325948,
+   "scale": 0.8207812515641906,
    "tracked": {
-    "precision": 0.6083666666666666,
-    "recall": 0.5550329619491885,
-    "fscore": 0.5804773263558405,
-    "chamfer_mm": 4.4444223396949525
+    "precision": 0.40723333333333334,
+    "recall": 0.3824357145610856,
+    "fscore": 0.39444516976243205,
+    "chamfer_mm": 5.894010191794382
    },
    "refined": {
-    "precision": 0.9973333333333333,
-    "recall": 0.9363892208643355,
-    "fscore": 0.9659009053959313,
-    "chamfer_mm": 1.4247803208671739
+    "precision": 0.9952,
+    "recall": 0.9316858784070319,
+    "fscore": 0.9623961611646781,
+    "chamfer_mm": 1.646598797304893
    }
   }
  },
@@ -2295,7 +2305,7 @@
   "mode": "turntable",
   "engine": "object",
   "depth": "da2",
-  "seconds": 2.3870657505467534,
+  "seconds": 2.691316374577582,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-mug--object--da2",
   "pose": {
@@ -2303,31 +2313,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 1.06598335968213,
-   "rel_rot_err_max_deg": 3.810785344500562,
-   "ate_rmse_mm": 35.46798460008437,
+   "rel_rot_err_median_deg": 0.6055713111399148,
+   "rel_rot_err_max_deg": 1.9006467293751301,
+   "ate_rmse_mm": 14.123447354578325,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 7982,
+   "triangles": 7722,
    "components": 1,
    "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.10986666666666667,
-   "scale": 0.8271025693531276,
+   "outside_fraction": 0.0,
+   "scale": 0.8167689104723291,
    "tracked": {
-    "precision": 0.3431321150389455,
-    "recall": 0.2734106943212923,
-    "fscore": 0.30432919950548376,
-    "chamfer_mm": 10.981099671042017
+    "precision": 0.7814,
+    "recall": 0.658699255946644,
+    "fscore": 0.7148223936250374,
+    "chamfer_mm": 4.838096064869854
    },
    "refined": {
-    "precision": 0.9913121629718394,
-    "recall": 0.7827209992675123,
-    "fscore": 0.8747534863530023,
-    "chamfer_mm": 3.1492406123530756
+    "precision": 0.925,
+    "recall": 0.7822969274066078,
+    "fscore": 0.8476846015886663,
+    "chamfer_mm": 3.859615554991634
    }
   },
   "depth_drift": {
@@ -2420,7 +2430,7 @@
   "mode": "turntable",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 3.8854170832782984,
+  "seconds": 4.086155124939978,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-mug--object-bg--gt",
   "pose": {
@@ -2428,31 +2438,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.8118847551716355,
-   "rel_rot_err_max_deg": 2.3600824389677113,
-   "ate_rmse_mm": 14.107590555588695,
+   "rel_rot_err_median_deg": 0.5066439666572561,
+   "rel_rot_err_max_deg": 1.3833550997912922,
+   "ate_rmse_mm": 9.090008849719057,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 8783,
+   "triangles": 8592,
    "components": 2,
-   "largest_fraction": 0.9997722873733349,
+   "largest_fraction": 0.9997672253258846,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8295530708478236,
+   "scale": 0.8186762493888551,
    "tracked": {
-    "precision": 0.3813666666666667,
-    "recall": 0.3712170862407957,
-    "fscore": 0.37622343624197846,
-    "chamfer_mm": 5.690843634534921
+    "precision": 0.4021666666666667,
+    "recall": 0.39006900805736533,
+    "fscore": 0.3960254700599009,
+    "chamfer_mm": 5.990291683618939
    },
    "refined": {
-    "precision": 0.9962,
-    "recall": 0.9469910173869462,
-    "fscore": 0.970972429452126,
-    "chamfer_mm": 1.2447914379670908
+    "precision": 0.9933,
+    "recall": 0.9472608812984309,
+    "fscore": 0.9697343097673544,
+    "chamfer_mm": 1.6509079050245956
    }
   }
  },
@@ -2462,7 +2472,7 @@
   "mode": "turntable",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 3.6315823746845126,
+  "seconds": 4.2528792498633265,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-mug--object-bg--da2",
   "pose": {
@@ -2470,31 +2480,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 1.072447759505315,
-   "rel_rot_err_max_deg": 4.672768462874515,
-   "ate_rmse_mm": 47.57455727612154,
+   "rel_rot_err_median_deg": 0.6948815733994328,
+   "rel_rot_err_max_deg": 2.231771605843818,
+   "ate_rmse_mm": 22.271672072649082,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 9004,
-   "components": 2,
-   "largest_fraction": 0.9997778764993336,
+   "triangles": 8595,
+   "components": 4,
+   "largest_fraction": 0.9994182664339732,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.22983333333333333,
-   "scale": 0.810398085978289,
+   "outside_fraction": 0.024933333333333363,
+   "scale": 0.818322206319929,
    "tracked": {
-    "precision": 0.31097165115775804,
-    "recall": 0.21134199467982576,
-    "fscore": 0.25165480384556504,
-    "chamfer_mm": 13.502233110019125
+    "precision": 0.44273895801996443,
+    "recall": 0.3855198735494815,
+    "fscore": 0.41215296621192676,
+    "chamfer_mm": 7.513695723188876
    },
    "refined": {
-    "precision": 0.9771045228305562,
-    "recall": 0.7277073133120012,
-    "fscore": 0.8341637382608726,
-    "chamfer_mm": 3.8280614719540114
+    "precision": 0.9602762204293723,
+    "recall": 0.8272870966498324,
+    "fscore": 0.8888346709630873,
+    "chamfer_mm": 3.289121263294124
    }
   },
   "depth_drift": {
@@ -2587,7 +2597,7 @@
   "mode": "turntable+mask",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 4.746437416411936,
+  "seconds": 4.889634625054896,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-mug--walk--gt",
   "pose": {
@@ -2624,7 +2634,7 @@
   "mode": "turntable+mask",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 1.1944893347099423,
+  "seconds": 1.1611253749579191,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-mug--walk--da2",
   "pose": {
@@ -2744,7 +2754,7 @@
   "mode": "turntable+mask",
   "engine": "object",
   "depth": "gt",
-  "seconds": 2.4050877075642347,
+  "seconds": 2.6367540415376425,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-mug--object--gt",
   "pose": {
@@ -2752,31 +2762,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.6390722478636164,
-   "rel_rot_err_max_deg": 2.3691241984388047,
-   "ate_rmse_mm": 10.582916591178,
+   "rel_rot_err_median_deg": 0.6421012233908826,
+   "rel_rot_err_max_deg": 1.63768771600054,
+   "ate_rmse_mm": 8.255482309642403,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 8141,
-   "components": 1,
-   "largest_fraction": 1.0,
+   "triangles": 8012,
+   "components": 4,
+   "largest_fraction": 0.9992511233150274,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8278147886632288,
+   "scale": 0.8304893355674436,
    "tracked": {
-    "precision": 0.3305,
-    "recall": 0.32314275800917536,
-    "fscore": 0.3267799733521512,
-    "chamfer_mm": 6.619236839952022
+    "precision": 0.6034666666666667,
+    "recall": 0.545009445236902,
+    "fscore": 0.57275032507873,
+    "chamfer_mm": 4.986941605989613
    },
    "refined": {
-    "precision": 0.9962333333333333,
-    "recall": 0.9295655191025097,
-    "fscore": 0.9617454642014072,
-    "chamfer_mm": 1.6150659469955655
+    "precision": 0.9948333333333333,
+    "recall": 0.931647326419677,
+    "fscore": 0.9622041213245324,
+    "chamfer_mm": 1.6277479816126563
    }
   }
  },
@@ -2786,7 +2796,7 @@
   "mode": "turntable+mask",
   "engine": "object",
   "depth": "da2",
-  "seconds": 2.096418458968401,
+  "seconds": 2.4169812500476837,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-mug--object--da2",
   "pose": {
@@ -2794,31 +2804,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 2.9948302011861254,
-   "rel_rot_err_max_deg": 7.5292813318453,
-   "ate_rmse_mm": 124.08270114119898,
+   "rel_rot_err_median_deg": 1.5135589966969745,
+   "rel_rot_err_max_deg": 5.43393893820277,
+   "ate_rmse_mm": 67.7584599538075,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 14801,
-   "components": 1,
-   "largest_fraction": 1.0,
+   "triangles": 8105,
+   "components": 2,
+   "largest_fraction": 0.9997532387415176,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9225333333333333,
-   "scale": 0.8456333430675981,
+   "outside_fraction": 0.48563333333333336,
+   "scale": 0.8562028309114499,
    "tracked": {
-    "precision": 0.0008605851979345956,
-    "recall": 7.71039747098963e-05,
-    "fscore": 0.00014152779252025617,
-    "chamfer_mm": 37.39602561913509
+    "precision": 0.1789903441125008,
+    "recall": 0.07583175912718301,
+    "fscore": 0.10653041858040041,
+    "chamfer_mm": 20.630613734328946
    },
    "refined": {
-    "precision": 0.560671256454389,
-    "recall": 0.06607810632638113,
-    "fscore": 0.11822299980892945,
-    "chamfer_mm": 25.677690980120293
+    "precision": 0.2632363424275808,
+    "recall": 0.13254173252631174,
+    "fscore": 0.17630992264190293,
+    "chamfer_mm": 14.84001550786185
    }
   },
   "depth_drift": {
@@ -2911,7 +2921,7 @@
   "mode": "turntable+mask",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 3.934625499881804,
+  "seconds": 3.970754833891988,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-mug--object-bg--gt",
   "pose": {
@@ -2919,31 +2929,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.6160028281857315,
-   "rel_rot_err_max_deg": 4.577528159602939,
-   "ate_rmse_mm": 12.804056431662298,
+   "rel_rot_err_median_deg": 0.5100042632008136,
+   "rel_rot_err_max_deg": 1.1415509170922524,
+   "ate_rmse_mm": 7.129730356931674,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 8253,
-   "components": 1,
-   "largest_fraction": 1.0,
+   "triangles": 8277,
+   "components": 2,
+   "largest_fraction": 0.9997583665579316,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8265007755045253,
+   "scale": 0.8241454560183822,
    "tracked": {
-    "precision": 0.3723,
-    "recall": 0.3507845329426732,
-    "fscore": 0.3612221688191223,
-    "chamfer_mm": 6.176110204520175
+    "precision": 0.7935333333333333,
+    "recall": 0.7381934538725471,
+    "fscore": 0.7648637041399385,
+    "chamfer_mm": 3.6506468456486143
    },
    "refined": {
-    "precision": 0.9987,
-    "recall": 0.9312618065461274,
-    "fscore": 0.9638026649470782,
-    "chamfer_mm": 1.5984688812165486
+    "precision": 0.9941,
+    "recall": 0.932379814179421,
+    "fscore": 0.9622512174315868,
+    "chamfer_mm": 1.3998121985796217
    }
   }
  },
@@ -2953,7 +2963,7 @@
   "mode": "turntable+mask",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 3.259708458557725,
+  "seconds": 3.6692663338035345,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-mug--object-bg--da2",
   "pose": {
@@ -2961,31 +2971,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 3.3937240196334333,
-   "rel_rot_err_max_deg": 5.589994784832925,
-   "ate_rmse_mm": 126.51867448229318,
+   "rel_rot_err_median_deg": 1.8110811359770738,
+   "rel_rot_err_max_deg": 4.806862063258276,
+   "ate_rmse_mm": 73.02976561649615,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 13323,
+   "triangles": 8477,
    "components": 1,
    "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9726666666666667,
-   "scale": 0.8865232356134333,
+   "outside_fraction": 0.47053333333333336,
+   "scale": 0.828880473846042,
    "tracked": {
-    "precision": 0.0,
-    "recall": 0.0,
-    "fscore": 0.0,
-    "chamfer_mm": 45.05358671162517
+    "precision": 0.1507177033492823,
+    "recall": 0.06519141061721732,
+    "fscore": 0.09101514526942604,
+    "chamfer_mm": 21.040307294386043
    },
    "refined": {
-    "precision": 0.0,
-    "recall": 0.0,
-    "fscore": 0.0,
-    "chamfer_mm": 45.05358671162517
+    "precision": 0.4881641903802569,
+    "recall": 0.24634719919811865,
+    "fscore": 0.3274500103205314,
+    "chamfer_mm": 10.904870691836617
    }
   },
   "depth_drift": {
@@ -3078,7 +3088,7 @@
   "mode": "turntable+board",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 11.556410999968648,
+  "seconds": 11.495037542656064,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-mug--walk--gt",
   "pose": {
@@ -3115,7 +3125,7 @@
   "mode": "turntable+board",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 17.7006369587034,
+  "seconds": 17.12918491754681,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-mug--walk--da2",
   "pose": {
@@ -3235,7 +3245,7 @@
   "mode": "turntable+board",
   "engine": "object",
   "depth": "gt",
-  "seconds": 2.608186417259276,
+  "seconds": 3.5526967495679855,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-mug--object--gt",
   "pose": {
@@ -3243,31 +3253,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.7706816033030919,
-   "rel_rot_err_max_deg": 2.164254354135359,
-   "ate_rmse_mm": 13.353548657798001,
+   "rel_rot_err_median_deg": 0.6177082973901106,
+   "rel_rot_err_max_deg": 1.4969106741990268,
+   "ate_rmse_mm": 8.747207111104332,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 8351,
+   "triangles": 8458,
    "components": 3,
-   "largest_fraction": 0.9995210154472518,
+   "largest_fraction": 0.999527074958619,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8201630126959893,
+   "scale": 0.8180319435524085,
    "tracked": {
-    "precision": 0.9558666666666666,
-    "recall": 0.8301784957014534,
-    "fscore": 0.8886000960606619,
-    "chamfer_mm": 3.5265060363272336
+    "precision": 0.7538,
+    "recall": 0.7035737692278037,
+    "fscore": 0.7278213982469698,
+    "chamfer_mm": 4.487187587530063
    },
    "refined": {
-    "precision": 0.9981,
-    "recall": 0.9279077836462469,
-    "fscore": 0.9617248348851176,
-    "chamfer_mm": 1.3173577624898776
+    "precision": 0.9914,
+    "recall": 0.9310690466093527,
+    "fscore": 0.9602878698479032,
+    "chamfer_mm": 1.6897980329431146
    }
   }
  },
@@ -3277,7 +3287,7 @@
   "mode": "turntable+board",
   "engine": "object",
   "depth": "da2",
-  "seconds": 2.3685798747465014,
+  "seconds": 2.9256595000624657,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-mug--object--da2",
   "pose": {
@@ -3285,31 +3295,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 1.193689415127183,
-   "rel_rot_err_max_deg": 3.463578626985727,
-   "ate_rmse_mm": 49.89709515552753,
+   "rel_rot_err_median_deg": 0.7908893641276712,
+   "rel_rot_err_max_deg": 1.798445851665816,
+   "ate_rmse_mm": 26.839868397731294,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 8555,
-   "components": 4,
-   "largest_fraction": 0.9992986557568674,
+   "triangles": 7807,
+   "components": 2,
+   "largest_fraction": 0.9997438196490329,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.2978333333333333,
-   "scale": 0.8154989919842914,
+   "outside_fraction": 0.025900000000000034,
+   "scale": 0.8296277593819092,
    "tracked": {
-    "precision": 0.1988131972466176,
-    "recall": 0.1293033655884961,
-    "fscore": 0.1566956285612175,
-    "chamfer_mm": 15.012331841123013
+    "precision": 0.30103001060808265,
+    "recall": 0.2733721423339373,
+    "fscore": 0.286535203551182,
+    "chamfer_mm": 10.034867816690742
    },
    "refined": {
-    "precision": 0.9974839781628293,
-    "recall": 0.6771656578896642,
-    "fscore": 0.8066904022972108,
-    "chamfer_mm": 4.073607393028322
+    "precision": 0.9943537624473874,
+    "recall": 0.8395080766413509,
+    "fscore": 0.9103935714460368,
+    "chamfer_mm": 2.94566469572701
    }
   },
   "depth_drift": {
@@ -3402,7 +3412,7 @@
   "mode": "turntable+board",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 8.858955750241876,
+  "seconds": 12.124583167023957,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-mug--object-bg--gt",
   "pose": {
@@ -3410,27 +3420,32 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.17602352999628887,
-   "rel_rot_err_max_deg": 90.81781013572565,
-   "ate_rmse_mm": 328.6900418350185,
+   "rel_rot_err_median_deg": 0.07213961327347512,
+   "rel_rot_err_max_deg": 0.9057906842047813,
+   "ate_rmse_mm": 1.6895495453688476,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 24652,
-   "components": 7,
-   "largest_fraction": 0.9995132240791822,
+   "triangles": 8909,
+   "components": 3,
+   "largest_fraction": 0.9995510158266921,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 1.0,
-   "scale": 0.16758971928580718,
+   "outside_fraction": 0.0,
+   "scale": 0.8221710178489421,
    "tracked": {
-    "precision": 0.0,
-    "recall": 0.0,
-    "fscore": 0.0,
-    "chamfer_mm": null
+    "precision": 1.0,
+    "recall": 0.95169435984425,
+    "fscore": 0.9752493827160494,
+    "chamfer_mm": 1.0827699440609622
    },
-   "refined": null
+   "refined": {
+    "precision": 1.0,
+    "recall": 0.9493426886155981,
+    "fscore": 0.9740131318724785,
+    "chamfer_mm": 0.9716342670755751
+   }
   }
  },
  {
@@ -3439,7 +3454,7 @@
   "mode": "turntable+board",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 9.189206540584564,
+  "seconds": 11.342369167134166,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-mug--object-bg--da2",
   "pose": {
@@ -3447,31 +3462,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.3861097186778858,
-   "rel_rot_err_max_deg": 173.4646992020695,
-   "ate_rmse_mm": 276.3543981101107,
+   "rel_rot_err_median_deg": 0.43951522838333074,
+   "rel_rot_err_max_deg": 5.229896917925918,
+   "ate_rmse_mm": 23.19491204533955,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 49392,
-   "components": 8,
-   "largest_fraction": 0.9997165532879818,
+   "triangles": 22154,
+   "components": 2,
+   "largest_fraction": 0.9999097228491469,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9812666666666666,
-   "scale": 0.5661887332822683,
+   "outside_fraction": 0.05793333333333328,
+   "scale": 0.6870502255655643,
    "tracked": {
-    "precision": 0.0,
-    "recall": 0.0,
-    "fscore": 0.0,
-    "chamfer_mm": 58.72812776137415
+    "precision": 0.3493029509588847,
+    "recall": 0.4241489648791395,
+    "fscore": 0.3831045784350131,
+    "chamfer_mm": 9.374501832259556
    },
    "refined": {
-    "precision": 0.9199288256227758,
-    "recall": 0.0560545896140946,
-    "fscore": 0.10567030543638001,
-    "chamfer_mm": 29.226117525352063
+    "precision": 0.5893779633430047,
+    "recall": 0.6743128108253981,
+    "fscore": 0.6289910779192063,
+    "chamfer_mm": 5.65629386904124
    }
   },
   "depth_drift": {
@@ -3564,7 +3579,7 @@
   "mode": "orbit",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 7.828676708973944,
+  "seconds": 4.428391749970615,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-blob--walk--gt",
   "pose": {
@@ -3578,25 +3593,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 150000,
-   "components": 24,
-   "largest_fraction": 0.99872,
+   "triangles": 4270,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9829666666666667,
+   "outside_fraction": 0.0004333333333332856,
    "scale": 0.8655891297019046,
    "tracked": {
-    "precision": 0.4598825831702544,
-    "recall": 0.21061033182759908,
-    "fscore": 0.2889099087453617,
-    "chamfer_mm": 6.168868389420785
+    "precision": 0.49064594657684996,
+    "recall": 0.4647284583772034,
+    "fscore": 0.4773356564281187,
+    "chamfer_mm": 5.039462368289788
    },
    "refined": {
-    "precision": 0.9863013698630136,
-    "recall": 0.594946167170465,
-    "fscore": 0.7421940030665235,
-    "chamfer_mm": 3.0576393248749554
+    "precision": 0.9852269316703905,
+    "recall": 0.961586794823897,
+    "fscore": 0.9732633322912758,
+    "chamfer_mm": 1.4055933732289676
    }
   }
  },
@@ -3606,7 +3621,7 @@
   "mode": "orbit",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 10.483912999741733,
+  "seconds": 5.801109875552356,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-blob--walk--da2",
   "pose": {
@@ -3620,25 +3635,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 150000,
-   "components": 14,
-   "largest_fraction": 0.9960733333333334,
+   "triangles": 4613,
+   "components": 3,
+   "largest_fraction": 0.9991328853240841,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9890666666666666,
+   "outside_fraction": 0.0022999999999999687,
    "scale": 0.8477346271556933,
    "tracked": {
-    "precision": 0.47560975609756095,
-    "recall": 0.15467173861359237,
-    "fscore": 0.23343026407878004,
-    "chamfer_mm": 6.969895078762082
+    "precision": 0.43326317196217967,
+    "recall": 0.41996399823387565,
+    "fscore": 0.426509938596818,
+    "chamfer_mm": 5.724629878527178
    },
    "refined": {
-    "precision": 0.899390243902439,
-    "recall": 0.3312162483442584,
-    "fscore": 0.484139591753552,
-    "chamfer_mm": 4.624327178894878
+    "precision": 0.8729745080351475,
+    "recall": 0.8443433074075332,
+    "fscore": 0.8584202373826275,
+    "chamfer_mm": 2.8858897512710793
    }
   },
   "depth_drift": {
@@ -3731,7 +3746,7 @@
   "mode": "orbit",
   "engine": "object",
   "depth": "gt",
-  "seconds": 6.995165375061333,
+  "seconds": 8.71782908309251,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-blob--object--gt",
   "pose": {
@@ -3739,31 +3754,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.06898145253202656,
-   "rel_rot_err_max_deg": 0.2527560590074683,
-   "ate_rmse_mm": 3.0711624967800333,
+   "rel_rot_err_median_deg": 0.05538644946838766,
+   "rel_rot_err_max_deg": 0.13116123450512054,
+   "ate_rmse_mm": 1.9881727984835178,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 8302,
-   "components": 1,
-   "largest_fraction": 1.0,
+   "triangles": 8232,
+   "components": 4,
+   "largest_fraction": 0.999271137026239,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8900220333294018,
+   "scale": 0.8953225607722172,
    "tracked": {
     "precision": 1.0,
-    "recall": 0.884454709098937,
-    "fscore": 0.9386850263138923,
-    "chamfer_mm": 2.15099782800617
+    "recall": 0.8900247936691233,
+    "fscore": 0.9418128234617597,
+    "chamfer_mm": 1.5849621248846084
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.8930136195360527,
-    "fscore": 0.943483565379647,
-    "chamfer_mm": 1.374549342030416
+    "recall": 0.8932853309785008,
+    "fscore": 0.9436351894374283,
+    "chamfer_mm": 1.3573535551800242
    }
   }
  },
@@ -3773,7 +3788,7 @@
   "mode": "orbit",
   "engine": "object",
   "depth": "da2",
-  "seconds": 6.101182833313942,
+  "seconds": 7.426478499546647,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-blob--object--da2",
   "pose": {
@@ -3781,31 +3796,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.3175189021505196,
-   "rel_rot_err_max_deg": 0.7728989230805392,
-   "ate_rmse_mm": 20.99555456053987,
+   "rel_rot_err_median_deg": 0.30880283401531555,
+   "rel_rot_err_max_deg": 0.6591521672292024,
+   "ate_rmse_mm": 17.45376294488692,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 11352,
-   "components": 1,
-   "largest_fraction": 1.0,
+   "triangles": 12559,
+   "components": 2,
+   "largest_fraction": 0.9998407516522017,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.16866666666666663,
-   "scale": 0.9397857995108985,
+   "outside_fraction": 0.13923333333333332,
+   "scale": 0.91390848131415,
    "tracked": {
-    "precision": 0.23620689655172414,
-    "recall": 0.23791733179363517,
-    "fscore": 0.23705902891723196,
-    "chamfer_mm": 14.41505535608697
+    "precision": 0.26007822483832244,
+    "recall": 0.28431206059165165,
+    "fscore": 0.2716557513894645,
+    "chamfer_mm": 14.32001701129564
    },
    "refined": {
-    "precision": 0.39695268644747395,
-    "recall": 0.4044424820840268,
-    "fscore": 0.40066258465452226,
-    "chamfer_mm": 10.571144999871304
+    "precision": 0.3607249351353445,
+    "recall": 0.40355941989607036,
+    "fscore": 0.3809418434563759,
+    "chamfer_mm": 11.685810932210575
    }
   },
   "depth_drift": {
@@ -3898,7 +3913,7 @@
   "mode": "turntable",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 0.76870262529701,
+  "seconds": 0.7634857911616564,
   "error": "walk-around fusion produced an empty mesh: the frames may not track (too little parallax or texture). Try a slower, more textured sweep.",
   "output_dir": "sidecar/.eval/runs/turntable-blob--walk--gt",
   "pose": {
@@ -3920,7 +3935,7 @@
   "mode": "turntable",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 0.7109754998236895,
+  "seconds": 0.6785517502576113,
   "error": "walk-around fusion produced an empty mesh: the frames may not track (too little parallax or texture). Try a slower, more textured sweep.",
   "output_dir": "sidecar/.eval/runs/turntable-blob--walk--da2",
   "pose": {
@@ -4025,7 +4040,7 @@
   "mode": "turntable",
   "engine": "object",
   "depth": "gt",
-  "seconds": 2.6736536249518394,
+  "seconds": 3.2420057505369186,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-blob--object--gt",
   "pose": {
@@ -4033,31 +4048,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.5785964867626904,
-   "rel_rot_err_max_deg": 1.5486196614957617,
-   "ate_rmse_mm": 6.501917411738234,
+   "rel_rot_err_median_deg": 0.4816345592515895,
+   "rel_rot_err_max_deg": 1.4932919462613354,
+   "ate_rmse_mm": 5.576845130045626,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 9728,
-   "components": 2,
-   "largest_fraction": 0.9997944078947368,
+   "triangles": 9871,
+   "components": 3,
+   "largest_fraction": 0.9995947725661027,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8141828377553423,
+   "scale": 0.8081440463566537,
    "tracked": {
-    "precision": 1.0,
-    "recall": 0.875556159358761,
-    "fscore": 0.9336496323928869,
-    "chamfer_mm": 2.368134102606585
+    "precision": 0.9999,
+    "recall": 0.8694766158339843,
+    "fscore": 0.930138593591576,
+    "chamfer_mm": 2.5891993112803084
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.8850660598444452,
-    "fscore": 0.939029224172102,
-    "chamfer_mm": 1.7754877144636845
+    "recall": 0.8916890262541182,
+    "fscore": 0.9427437743505036,
+    "chamfer_mm": 1.4855423002453738
    }
   }
  },
@@ -4067,7 +4082,7 @@
   "mode": "turntable",
   "engine": "object",
   "depth": "da2",
-  "seconds": 2.5648118341341615,
+  "seconds": 2.919855042360723,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-blob--object--da2",
   "pose": {
@@ -4075,31 +4090,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 1.0532662283140612,
-   "rel_rot_err_max_deg": 2.4549226843289715,
-   "ate_rmse_mm": 26.109147354553148,
+   "rel_rot_err_median_deg": 0.6852861216186934,
+   "rel_rot_err_max_deg": 2.8422489917672116,
+   "ate_rmse_mm": 20.598316293199822,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 14838,
-   "components": 2,
-   "largest_fraction": 0.9998652109448712,
+   "triangles": 14331,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.06869999999999998,
-   "scale": 0.7965242986799277,
+   "outside_fraction": 0.06313333333333337,
+   "scale": 0.7843403797363506,
    "tracked": {
-    "precision": 0.2712337592612477,
-    "recall": 0.2809835954216622,
-    "fscore": 0.2760226067893899,
-    "chamfer_mm": 9.500969027835534
+    "precision": 0.26958656514623214,
+    "recall": 0.26573379071426145,
+    "fscore": 0.267646313455768,
+    "chamfer_mm": 9.869290398846378
    },
    "refined": {
-    "precision": 0.5806936540319982,
-    "recall": 0.6188567741058996,
-    "fscore": 0.5991681434116377,
-    "chamfer_mm": 5.2237033962913335
+    "precision": 0.6008325624421832,
+    "recall": 0.6342424345345243,
+    "fscore": 0.6170856151792596,
+    "chamfer_mm": 4.931980268247546
    }
   },
   "depth_drift": {
@@ -4192,7 +4207,7 @@
   "mode": "turntable",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 3.8622901244089007,
+  "seconds": 4.464854042045772,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-blob--object-bg--gt",
   "pose": {
@@ -4200,31 +4215,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.6691896176433367,
-   "rel_rot_err_max_deg": 1.920288824577395,
-   "ate_rmse_mm": 8.724064050124094,
+   "rel_rot_err_median_deg": 0.47121447952176815,
+   "rel_rot_err_max_deg": 1.645907616849185,
+   "ate_rmse_mm": 6.184329547430084,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 10200,
-   "components": 4,
-   "largest_fraction": 0.9994117647058823,
+   "triangles": 10194,
+   "components": 2,
+   "largest_fraction": 0.9998038061604866,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8134425729405147,
+   "scale": 0.812444224047425,
    "tracked": {
-    "precision": 0.9995333333333334,
-    "recall": 0.9060218048432565,
-    "fscore": 0.9504831180421505,
-    "chamfer_mm": 2.5306169607877678
+    "precision": 0.9983333333333333,
+    "recall": 0.8963081207757362,
+    "fscore": 0.9445737313169381,
+    "chamfer_mm": 2.589863214710279
    },
    "refined": {
-    "precision": 0.9999,
-    "recall": 0.9204225112930068,
-    "fscore": 0.9585165654514911,
-    "chamfer_mm": 1.4973276685876458
+    "precision": 1.0,
+    "recall": 0.9180110722412798,
+    "fscore": 0.9572531520045332,
+    "chamfer_mm": 1.333044705127952
    }
   }
  },
@@ -4234,7 +4249,7 @@
   "mode": "turntable",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 3.9534554993733764,
+  "seconds": 4.4500449588522315,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-blob--object-bg--da2",
   "pose": {
@@ -4242,31 +4257,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 1.0111513208368577,
-   "rel_rot_err_max_deg": 6.1360117247101185,
-   "ate_rmse_mm": 23.28930488125346,
+   "rel_rot_err_median_deg": 0.6069709104489206,
+   "rel_rot_err_max_deg": 2.8976376177768084,
+   "ate_rmse_mm": 22.236977504279803,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 16878,
+   "triangles": 16106,
    "components": 2,
-   "largest_fraction": 0.9998815025476953,
+   "largest_fraction": 0.9998758226747796,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.07296666666666662,
-   "scale": 0.7880526433910681,
+   "outside_fraction": 0.07386666666666664,
+   "scale": 0.7918173535541788,
    "tracked": {
-    "precision": 0.41782028693682355,
-    "recall": 0.5010019359440274,
-    "fscore": 0.45564586362683684,
-    "chamfer_mm": 8.345434528331939
+    "precision": 0.24287359631442557,
+    "recall": 0.2501443467038006,
+    "fscore": 0.24645535904736274,
+    "chamfer_mm": 10.27377863157545
    },
    "refined": {
-    "precision": 0.4495343569091367,
-    "recall": 0.5025982406684102,
-    "fscore": 0.47458763091899264,
-    "chamfer_mm": 8.57996946434159
+    "precision": 0.6115030233227757,
+    "recall": 0.6876676969058859,
+    "fscore": 0.6473527599595948,
+    "chamfer_mm": 4.601436851887081
    }
   },
   "depth_drift": {
@@ -4359,7 +4374,7 @@
   "mode": "turntable+mask",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 8.141357416287065,
+  "seconds": 8.238809583708644,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-blob--walk--gt",
   "pose": {
@@ -4396,7 +4411,7 @@
   "mode": "turntable+mask",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 1.7286737076938152,
+  "seconds": 1.66704245749861,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-blob--walk--da2",
   "pose": {
@@ -4428,7 +4443,7 @@
     "precision": 0.7192118226600985,
     "recall": 0.07084875861834732,
     "fscore": 0.12899077874927786,
-    "chamfer_mm": 27.110089763524456
+    "chamfer_mm": 27.11008976352446
    }
   },
   "depth_drift": {
@@ -4521,7 +4536,7 @@
   "mode": "turntable+mask",
   "engine": "object",
   "depth": "gt",
-  "seconds": 2.6086157085373998,
+  "seconds": 2.977253125049174,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-blob--object--gt",
   "pose": {
@@ -4529,31 +4544,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.6631415566918503,
-   "rel_rot_err_max_deg": 1.2370429428249001,
-   "ate_rmse_mm": 7.309079986386681,
+   "rel_rot_err_median_deg": 0.5352153977165651,
+   "rel_rot_err_max_deg": 1.2873915744093287,
+   "ate_rmse_mm": 7.7518151655134675,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 10032,
-   "components": 1,
-   "largest_fraction": 1.0,
+   "triangles": 9742,
+   "components": 3,
+   "largest_fraction": 0.9995894066926709,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8028935658176366,
+   "scale": 0.8145011350188722,
    "tracked": {
-    "precision": 0.9988,
-    "recall": 0.8668274292701151,
-    "fscore": 0.9281459124919822,
-    "chamfer_mm": 2.61160880996449
+    "precision": 0.9739,
+    "recall": 0.841490337261828,
+    "fscore": 0.9028663672358155,
+    "chamfer_mm": 3.467289684263762
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.8911456033692219,
-    "fscore": 0.942439970546506,
-    "chamfer_mm": 1.6753604041648944
+    "recall": 0.8910776755086098,
+    "fscore": 0.9424019827942312,
+    "chamfer_mm": 1.6787277304906856
    }
   }
  },
@@ -4563,7 +4578,7 @@
   "mode": "turntable+mask",
   "engine": "object",
   "depth": "da2",
-  "seconds": 2.479802875779569,
+  "seconds": 2.8332053758203983,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-blob--object--da2",
   "pose": {
@@ -4571,31 +4586,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 1.7157367411096274,
-   "rel_rot_err_max_deg": 13.129623610922012,
-   "ate_rmse_mm": 72.69137681939674,
+   "rel_rot_err_median_deg": 1.1893255739796837,
+   "rel_rot_err_max_deg": 12.521064253539754,
+   "ate_rmse_mm": 67.76402791314361,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 26338,
-   "components": 3,
-   "largest_fraction": 0.9998481281798163,
+   "triangles": 20935,
+   "components": 6,
+   "largest_fraction": 0.9995700979221399,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.546,
-   "scale": 0.7475260887372678,
+   "outside_fraction": 0.5114666666666667,
+   "scale": 0.784941596559175,
    "tracked": {
-    "precision": 0.18370044052863435,
-    "recall": 0.12118330333186156,
-    "fscore": 0.1460322280545344,
-    "chamfer_mm": 23.351273621312593
+    "precision": 0.13141375545851527,
+    "recall": 0.09703494888428489,
+    "fscore": 0.1116375518985151,
+    "chamfer_mm": 23.104046190492785
    },
    "refined": {
-    "precision": 0.23149779735682818,
-    "recall": 0.1427503990761811,
-    "fscore": 0.17660153487932415,
-    "chamfer_mm": 19.871270344599985
+    "precision": 0.1986217248908297,
+    "recall": 0.1264816764595999,
+    "fscore": 0.15454780627416764,
+    "chamfer_mm": 27.307587150166615
    }
   },
   "depth_drift": {
@@ -4688,7 +4703,7 @@
   "mode": "turntable+mask",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 3.7424932504072785,
+  "seconds": 4.0335860420018435,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-blob--object-bg--gt",
   "pose": {
@@ -4696,31 +4711,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.6046109642744596,
-   "rel_rot_err_max_deg": 1.468191697739594,
-   "ate_rmse_mm": 8.933142347495258,
+   "rel_rot_err_median_deg": 0.5236057261735515,
+   "rel_rot_err_max_deg": 1.4819975503296583,
+   "ate_rmse_mm": 5.7822160762936905,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 10134,
-   "components": 2,
-   "largest_fraction": 0.9998026445628577,
+   "triangles": 9923,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8007122278903362,
+   "scale": 0.8075526415614093,
    "tracked": {
-    "precision": 0.9601666666666666,
-    "recall": 0.8175457663960873,
-    "fscore": 0.883135178410789,
-    "chamfer_mm": 3.0750725123190725
+    "precision": 0.9988333333333334,
+    "recall": 0.8634310362395137,
+    "fscore": 0.9262097413466426,
+    "chamfer_mm": 2.8740502702394553
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.8950174914241076,
-    "fscore": 0.9446007706783762,
-    "chamfer_mm": 1.7317749577612835
+    "recall": 0.895900553612064,
+    "fscore": 0.945092348757636,
+    "chamfer_mm": 1.4818654442149923
    }
   }
  },
@@ -4730,7 +4745,7 @@
   "mode": "turntable+mask",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 3.599941834807396,
+  "seconds": 3.8940048329532146,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-blob--object-bg--da2",
   "pose": {
@@ -4738,31 +4753,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 2.527412714669173,
-   "rel_rot_err_max_deg": 13.207414656857534,
-   "ate_rmse_mm": 98.09652186330868,
+   "rel_rot_err_median_deg": 1.0828043584798046,
+   "rel_rot_err_max_deg": 2.9022148785883304,
+   "ate_rmse_mm": 24.39739225706558,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 25960,
-   "components": 2,
-   "largest_fraction": 0.9999614791987673,
+   "triangles": 13808,
+   "components": 3,
+   "largest_fraction": 0.9997103128621089,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.6820666666666666,
-   "scale": 0.7732359885384066,
+   "outside_fraction": 0.0436333333333333,
+   "scale": 0.8246700438527264,
    "tracked": {
-    "precision": 0.1553784860557769,
-    "recall": 0.08351730462249092,
-    "fscore": 0.10863977397725046,
-    "chamfer_mm": 33.6942704648859
+    "precision": 0.3842668432609529,
+    "recall": 0.420847060421832,
+    "fscore": 0.40172594378065957,
+    "chamfer_mm": 7.747363003432117
    },
    "refined": {
-    "precision": 0.24921367162927238,
-    "recall": 0.13048942023570967,
-    "fscore": 0.17129040148706462,
-    "chamfer_mm": 25.48618630724013
+    "precision": 0.49370882855250775,
+    "recall": 0.5605067418401657,
+    "fscore": 0.5249915381284228,
+    "chamfer_mm": 5.645643450021256
    }
   },
   "depth_drift": {
@@ -4855,7 +4870,7 @@
   "mode": "turntable+board",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 21.01179170794785,
+  "seconds": 11.905218792147934,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-blob--walk--gt",
   "pose": {
@@ -4869,21 +4884,26 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 149999,
-   "components": 871,
-   "largest_fraction": 0.9728331522210149,
+   "triangles": 3449,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9985,
+   "outside_fraction": 0.6417333333333333,
    "scale": 0.9337610985714822,
    "tracked": {
-    "precision": 0.3333333333333333,
-    "recall": 0.020548177835139084,
-    "fscore": 0.038710090216904476,
-    "chamfer_mm": 26.069939286454346
+    "precision": 0.2911239300334946,
+    "recall": 0.09105729715042625,
+    "fscore": 0.13872454385051547,
+    "chamfer_mm": 24.534645758659828
    },
-   "refined": null
+   "refined": {
+    "precision": 0.43533680684778564,
+    "recall": 0.14295418265801718,
+    "fscore": 0.2152314960226501,
+    "chamfer_mm": 21.108315817251587
+   }
   }
  },
  {
@@ -4892,7 +4912,7 @@
   "mode": "turntable+board",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 21.652666624635458,
+  "seconds": 11.900195040740073,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-blob--walk--da2",
   "pose": {
@@ -4906,21 +4926,26 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 150000,
-   "components": 183,
-   "largest_fraction": 0.9962733333333333,
+   "triangles": 3489,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9985,
+   "outside_fraction": 0.6092666666666666,
    "scale": 0.9484816730906499,
    "tracked": {
-    "precision": 0.2222222222222222,
-    "recall": 0.011309988791903,
-    "fscore": 0.021524489762939743,
-    "chamfer_mm": 24.954499736453535
+    "precision": 0.28681112438150486,
+    "recall": 0.09655945386000069,
+    "fscore": 0.144478095623732,
+    "chamfer_mm": 22.983804578916814
    },
-   "refined": null
+   "refined": {
+    "precision": 0.43397031223340726,
+    "recall": 0.1558604761743029,
+    "fscore": 0.229349911328995,
+    "chamfer_mm": 19.731806841945488
+   }
   },
   "depth_drift": {
    "frames": 36,
@@ -5012,7 +5037,7 @@
   "mode": "turntable+board",
   "engine": "object",
   "depth": "gt",
-  "seconds": 2.835090707987547,
+  "seconds": 3.3416566252708435,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-blob--object--gt",
   "pose": {
@@ -5020,31 +5045,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.814733356559922,
-   "rel_rot_err_max_deg": 2.2625874910367756,
-   "ate_rmse_mm": 11.14249915777943,
+   "rel_rot_err_median_deg": 0.4397073282040108,
+   "rel_rot_err_max_deg": 1.4272187630248554,
+   "ate_rmse_mm": 5.4202230845588675,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 9892,
-   "components": 2,
-   "largest_fraction": 0.9997978164173069,
+   "triangles": 9936,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8096832138172374,
+   "scale": 0.805038866792295,
    "tracked": {
-    "precision": 0.9851333333333333,
-    "recall": 0.8676425635974595,
-    "fscore": 0.9226627054405937,
-    "chamfer_mm": 2.7717200249294787
+    "precision": 0.9984,
+    "recall": 0.8615969840029888,
+    "fscore": 0.9249675523422266,
+    "chamfer_mm": 3.020142190245996
    },
    "refined": {
-    "precision": 0.9996666666666667,
-    "recall": 0.8840471419352648,
-    "fscore": 0.9383086279019526,
-    "chamfer_mm": 2.0705639825404294
+    "precision": 1.0,
+    "recall": 0.8896511904357572,
+    "fscore": 0.9416036091090462,
+    "chamfer_mm": 1.5139216483393356
    }
   }
  },
@@ -5054,7 +5079,7 @@
   "mode": "turntable+board",
   "engine": "object",
   "depth": "da2",
-  "seconds": 2.698518291115761,
+  "seconds": 3.1729595828801394,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-blob--object--da2",
   "pose": {
@@ -5062,31 +5087,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.9702999723925658,
-   "rel_rot_err_max_deg": 5.529170841505745,
-   "ate_rmse_mm": 30.565024118463608,
+   "rel_rot_err_median_deg": 0.7747503108033142,
+   "rel_rot_err_max_deg": 2.5873537104634567,
+   "ate_rmse_mm": 19.562764143855944,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 17897,
-   "components": 3,
-   "largest_fraction": 0.9998323741409175,
+   "triangles": 16411,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.05183333333333329,
-   "scale": 0.7687236202218917,
+   "outside_fraction": 0.042133333333333356,
+   "scale": 0.7809437476515539,
    "tracked": {
-    "precision": 0.25234663385480754,
-    "recall": 0.30418095982067045,
-    "fscore": 0.2758499027389838,
-    "chamfer_mm": 9.205837041725475
+    "precision": 0.3832126948775056,
+    "recall": 0.45820738375844855,
+    "fscore": 0.41736794925906917,
+    "chamfer_mm": 7.733604460482111
    },
    "refined": {
-    "precision": 0.4718931270873616,
-    "recall": 0.5806133885813266,
-    "fscore": 0.5206380454421403,
-    "chamfer_mm": 6.350865964883967
+    "precision": 0.44028396436525613,
+    "recall": 0.49903202798627855,
+    "fscore": 0.46782084286031095,
+    "chamfer_mm": 7.94239942577317
    }
   },
   "depth_drift": {
@@ -5179,7 +5204,7 @@
   "mode": "turntable+board",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 8.511159959249198,
+  "seconds": 13.628507915884256,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-blob--object-bg--gt",
   "pose": {
@@ -5187,31 +5212,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.1295859477558489,
-   "rel_rot_err_max_deg": 89.14223590351153,
-   "ate_rmse_mm": 186.17616865302466,
+   "rel_rot_err_median_deg": 0.07670711650408271,
+   "rel_rot_err_max_deg": 0.8261192108369094,
+   "ate_rmse_mm": 1.7870815933580835,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 28727,
-   "components": 9,
-   "largest_fraction": 0.9994430326870192,
+   "triangles": 10948,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.7514333333333334,
-   "scale": 0.719751223128641,
+   "outside_fraction": 0.0,
+   "scale": 0.8158640873772566,
    "tracked": {
-    "precision": 0.1019176612578785,
-    "recall": 0.056210304656454844,
-    "fscore": 0.07245805959816538,
-    "chamfer_mm": 29.963072223302106
+    "precision": 1.0,
+    "recall": 0.9808783072377135,
+    "fscore": 0.9903468614440272,
+    "chamfer_mm": 0.9291329710311251
    },
    "refined": {
-    "precision": 0.24755263510795225,
-    "recall": 0.11975681825900893,
-    "fscore": 0.16142310338276963,
-    "chamfer_mm": 22.73696028124124
+    "precision": 1.0,
+    "recall": 0.9806745236558775,
+    "fscore": 0.9902429823207641,
+    "chamfer_mm": 0.7284230914599912
    }
   }
  },
@@ -5221,7 +5246,7 @@
   "mode": "turntable+board",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 8.531854458153248,
+  "seconds": 12.75485016591847,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-blob--object-bg--da2",
   "pose": {
@@ -5229,31 +5254,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.5231624230960016,
-   "rel_rot_err_max_deg": 88.89869448375929,
-   "ate_rmse_mm": 190.0893511258371,
+   "rel_rot_err_median_deg": 0.46444737946758746,
+   "rel_rot_err_max_deg": 2.6095232618938375,
+   "ate_rmse_mm": 24.199535446207857,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 71734,
-   "components": 7,
-   "largest_fraction": 0.9998327153093373,
+   "triangles": 15534,
+   "components": 3,
+   "largest_fraction": 0.9997425003218746,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.7246,
-   "scale": 0.6694406896709166,
+   "outside_fraction": 0.006466666666666621,
+   "scale": 0.7605512803339831,
    "tracked": {
-    "precision": 0.1468167513919148,
-    "recall": 0.13833508813639914,
-    "fscore": 0.14244977887778051,
-    "chamfer_mm": 27.025978302495968
+    "precision": 0.24679594712473998,
+    "recall": 0.27004720986312536,
+    "fscore": 0.257898575323996,
+    "chamfer_mm": 9.124701112081809
    },
    "refined": {
-    "precision": 0.2375938029532801,
-    "recall": 0.20629691267873518,
-    "fscore": 0.22084205095875303,
-    "chamfer_mm": 19.887414177813614
+    "precision": 0.7163993826746292,
+    "recall": 0.7645280711883979,
+    "fscore": 0.739681659365674,
+    "chamfer_mm": 3.7593892001831732
    }
   },
   "depth_drift": {
@@ -5346,7 +5371,7 @@
   "mode": "orbit",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 12.204609000124037,
+  "seconds": 8.188116916455328,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-book--walk--gt",
   "pose": {
@@ -5360,25 +5385,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 150000,
-   "components": 97,
-   "largest_fraction": 0.9866933333333333,
+   "triangles": 3047,
+   "components": 2,
+   "largest_fraction": 0.9993436166721366,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9938,
+   "outside_fraction": 0.03376666666666661,
    "scale": 0.8309109051406427,
    "tracked": {
-    "precision": 0.8817204301075269,
-    "recall": 0.28785631899818753,
-    "fscore": 0.4340181994731333,
-    "chamfer_mm": 4.769013055328555
+    "precision": 0.8991616931728016,
+    "recall": 0.837754709727028,
+    "fscore": 0.8673727094798884,
+    "chamfer_mm": 2.752016732655855
    },
    "refined": {
-    "precision": 0.9408602150537635,
-    "recall": 0.33948481353325644,
-    "fscore": 0.4989401255704998,
-    "chamfer_mm": 4.229710487131088
+    "precision": 0.9456652982371407,
+    "recall": 0.9234360410831,
+    "fscore": 0.934418483174769,
+    "chamfer_mm": 1.9905287536165044
    }
   }
  },
@@ -5388,7 +5413,7 @@
   "mode": "orbit",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 15.156094916164875,
+  "seconds": 9.358520457521081,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-book--walk--da2",
   "pose": {
@@ -5402,25 +5427,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 150000,
-   "components": 73,
-   "largest_fraction": 0.9949733333333334,
+   "triangles": 3601,
+   "components": 2,
+   "largest_fraction": 0.9994445987225771,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9946333333333334,
+   "outside_fraction": 0.13053333333333328,
    "scale": 0.8141413618051934,
    "tracked": {
-    "precision": 0.9503105590062112,
-    "recall": 0.2789586422804416,
-    "fscore": 0.4313088508321331,
-    "chamfer_mm": 4.615480440322867
+    "precision": 0.9572534887287226,
+    "recall": 0.8678530235623662,
+    "fscore": 0.9103636734778655,
+    "chamfer_mm": 2.308673673879101
    },
    "refined": {
-    "precision": 0.937888198757764,
-    "recall": 0.2790684901411545,
-    "fscore": 0.4301468506415779,
-    "chamfer_mm": 4.538471274973108
+    "precision": 0.9651510504523846,
+    "recall": 0.8742241994837151,
+    "fscore": 0.9174402063873752,
+    "chamfer_mm": 2.2088690211250843
    }
   },
   "depth_drift": {
@@ -5513,7 +5538,7 @@
   "mode": "orbit",
   "engine": "object",
   "depth": "gt",
-  "seconds": 7.935085833072662,
+  "seconds": 14.468673792667687,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-book--object--gt",
   "pose": {
@@ -5521,31 +5546,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.15329245157137486,
-   "rel_rot_err_max_deg": 0.4376683866342868,
-   "ate_rmse_mm": 10.723148479948982,
+   "rel_rot_err_median_deg": 0.1328722111650244,
+   "rel_rot_err_max_deg": 0.3360188059651872,
+   "ate_rmse_mm": 7.460182436759854,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 7127,
-   "components": 3,
-   "largest_fraction": 0.9994387540339554,
+   "triangles": 6812,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.002266666666666639,
-   "scale": 0.7950609944071502,
+   "outside_fraction": 0.0,
+   "scale": 0.7895423721191772,
    "tracked": {
-    "precision": 0.8837030602699452,
-    "recall": 0.8819684736639753,
-    "fscore": 0.8828349149424938,
-    "chamfer_mm": 3.4962937601769513
+    "precision": 0.987,
+    "recall": 0.9714395562146427,
+    "fscore": 0.9791579616958757,
+    "chamfer_mm": 2.4027609946727084
    },
    "refined": {
-    "precision": 0.9962915942803688,
-    "recall": 0.9748997638270994,
-    "fscore": 0.9854796044757235,
-    "chamfer_mm": 1.0697929585337662
+    "precision": 1.0,
+    "recall": 0.9858296259680343,
+    "fscore": 0.992864254895453,
+    "chamfer_mm": 0.8517463533573048
    }
   }
  },
@@ -5555,7 +5580,7 @@
   "mode": "orbit",
   "engine": "object",
   "depth": "da2",
-  "seconds": 7.101004624739289,
+  "seconds": 10.375234666280448,
   "error": null,
   "output_dir": "sidecar/.eval/runs/orbit-book--object--da2",
   "pose": {
@@ -5563,31 +5588,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.05863820507636057,
-   "rel_rot_err_max_deg": 0.2766431325702269,
-   "ate_rmse_mm": 1.8545007141249317,
+   "rel_rot_err_median_deg": 0.04664249721758054,
+   "rel_rot_err_max_deg": 0.21911125882781965,
+   "ate_rmse_mm": 1.210160460808336,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 9706,
-   "components": 2,
-   "largest_fraction": 0.9997939418916134,
+   "triangles": 9330,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8136396930398464,
+   "scale": 0.8165376174987933,
    "tracked": {
-    "precision": 0.6935666666666667,
-    "recall": 0.7992530345471522,
-    "fscore": 0.7426687396252258,
-    "chamfer_mm": 3.7294869147437057
+    "precision": 0.6517333333333334,
+    "recall": 0.7703081232492998,
+    "fscore": 0.7060771379555595,
+    "chamfer_mm": 4.075961401840566
    },
    "refined": {
-    "precision": 0.8244666666666667,
-    "recall": 0.8750480584390619,
-    "fscore": 0.8490046543956952,
-    "chamfer_mm": 2.6481601354051523
+    "precision": 0.7943,
+    "recall": 0.8194101169879716,
+    "fscore": 0.806659695656351,
+    "chamfer_mm": 2.8658435104373914
    }
   },
   "depth_drift": {
@@ -5680,7 +5705,7 @@
   "mode": "turntable",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 0.8133874163031578,
+  "seconds": 1.0533027919009328,
   "error": "walk-around fusion produced an empty mesh: the frames may not track (too little parallax or texture). Try a slower, more textured sweep.",
   "output_dir": "sidecar/.eval/runs/turntable-book--walk--gt",
   "pose": {
@@ -5702,7 +5727,7 @@
   "mode": "turntable",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 0.7287838347256184,
+  "seconds": 0.9136537909507751,
   "error": "walk-around fusion produced an empty mesh: the frames may not track (too little parallax or texture). Try a slower, more textured sweep.",
   "output_dir": "sidecar/.eval/runs/turntable-book--walk--da2",
   "pose": {
@@ -5807,7 +5832,7 @@
   "mode": "turntable",
   "engine": "object",
   "depth": "gt",
-  "seconds": 3.171126083470881,
+  "seconds": 4.7087762504816055,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-book--object--gt",
   "pose": {
@@ -5815,31 +5840,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.303753654590497,
-   "rel_rot_err_max_deg": 0.8728109473094239,
-   "ate_rmse_mm": 4.3647670739019695,
+   "rel_rot_err_median_deg": 0.2495248597938575,
+   "rel_rot_err_max_deg": 0.6115776843911177,
+   "ate_rmse_mm": 4.559051536141279,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 6124,
-   "components": 2,
-   "largest_fraction": 0.9996734160679295,
+   "triangles": 5826,
+   "components": 4,
+   "largest_fraction": 0.9989701338825953,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8392842267324333,
+   "scale": 0.8427114630831763,
    "tracked": {
     "precision": 1.0,
-    "recall": 0.9745702202449608,
-    "fscore": 0.987121359628383,
-    "chamfer_mm": 1.663017218598792
+    "recall": 0.9694073707914538,
+    "fscore": 0.9844660735700141,
+    "chamfer_mm": 1.728241970139138
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.9940132915911463,
-    "fscore": 0.9969976587246936,
-    "chamfer_mm": 0.7070690648714055
+    "recall": 0.9922008018893832,
+    "fscore": 0.9960851345390384,
+    "chamfer_mm": 0.7325086242827772
    }
   }
  },
@@ -5849,7 +5874,7 @@
   "mode": "turntable",
   "engine": "object",
   "depth": "da2",
-  "seconds": 3.2422799170017242,
+  "seconds": 5.59738695807755,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-book--object--da2",
   "pose": {
@@ -5857,31 +5882,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.41361767044707587,
-   "rel_rot_err_max_deg": 0.8234000127856287,
-   "ate_rmse_mm": 17.319911086539285,
+   "rel_rot_err_median_deg": 0.31490447371917074,
+   "rel_rot_err_max_deg": 0.7280743094954516,
+   "ate_rmse_mm": 15.008232586379972,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 9773,
+   "triangles": 9455,
    "components": 3,
-   "largest_fraction": 0.9995907090964903,
+   "largest_fraction": 0.9995769434161819,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.04169999999999996,
-   "scale": 0.7514544119839052,
+   "outside_fraction": 0.025800000000000045,
+   "scale": 0.7478508092585681,
    "tracked": {
-    "precision": 0.6784583811610838,
-    "recall": 0.7106607348821882,
-    "fscore": 0.6941863029230622,
-    "chamfer_mm": 4.480146013255253
+    "precision": 0.7047834120303839,
+    "recall": 0.7142307903553579,
+    "fscore": 0.7094756522626682,
+    "chamfer_mm": 4.374378383468321
    },
    "refined": {
-    "precision": 0.928797523392118,
-    "recall": 0.9677047289504037,
-    "fscore": 0.9478520307727489,
-    "chamfer_mm": 1.9687615273029415
+    "precision": 0.9536029562718128,
+    "recall": 0.9762728620860108,
+    "fscore": 0.9648047595159294,
+    "chamfer_mm": 1.6090299988278003
    }
   },
   "depth_drift": {
@@ -5974,7 +5999,7 @@
   "mode": "turntable",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 4.55289258249104,
+  "seconds": 6.855988958850503,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-book--object-bg--gt",
   "pose": {
@@ -5982,31 +6007,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.3185634935888082,
-   "rel_rot_err_max_deg": 0.9364174726824521,
-   "ate_rmse_mm": 5.449636986339379,
+   "rel_rot_err_median_deg": 0.21995260883283768,
+   "rel_rot_err_max_deg": 0.5352853635268485,
+   "ate_rmse_mm": 3.8467754268217043,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 6377,
-   "components": 3,
-   "largest_fraction": 0.9993727458052376,
+   "triangles": 6482,
+   "components": 4,
+   "largest_fraction": 0.9990743597655045,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.011266666666666647,
-   "scale": 0.8459087287555885,
+   "outside_fraction": 0.005533333333333279,
+   "scale": 0.8405421580322144,
    "tracked": {
-    "precision": 0.9997977209898187,
-    "recall": 0.993134508705443,
-    "fscore": 0.9964549758843272,
-    "chamfer_mm": 1.6921633435614312
+    "precision": 1.0,
+    "recall": 0.9937935958697205,
+    "fscore": 0.9968871380953693,
+    "chamfer_mm": 1.5950621477261802
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.9989015213928709,
-    "fscore": 0.9994504588668462,
-    "chamfer_mm": 0.6822255456382061
+    "recall": 0.9990113692535838,
+    "fscore": 0.9995054401582592,
+    "chamfer_mm": 0.681949350004226
    }
   }
  },
@@ -6016,7 +6041,7 @@
   "mode": "turntable",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 4.5220452500507236,
+  "seconds": 6.975718624889851,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-book--object-bg--da2",
   "pose": {
@@ -6024,31 +6049,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.4419927712334548,
-   "rel_rot_err_max_deg": 0.9772144110450791,
-   "ate_rmse_mm": 19.371783253474792,
+   "rel_rot_err_median_deg": 0.2790817810389992,
+   "rel_rot_err_max_deg": 0.8838804048421298,
+   "ate_rmse_mm": 13.654803173943296,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 12417,
-   "components": 1,
-   "largest_fraction": 1.0,
+   "triangles": 11242,
+   "components": 5,
+   "largest_fraction": 0.9992883828500266,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.15000000000000002,
-   "scale": 0.750860078292278,
+   "outside_fraction": 0.12326666666666664,
+   "scale": 0.7595490316354873,
    "tracked": {
-    "precision": 0.6306274509803922,
-    "recall": 0.6762783544790465,
-    "fscore": 0.6526555977588723,
-    "chamfer_mm": 4.387069175550305
+    "precision": 0.7465972169416775,
+    "recall": 0.7762948316581535,
+    "fscore": 0.7611564606631958,
+    "chamfer_mm": 3.735412745758619
    },
    "refined": {
-    "precision": 0.9069411764705883,
-    "recall": 0.9764925578074367,
-    "fscore": 0.9404326715345098,
-    "chamfer_mm": 1.8833981598340948
+    "precision": 0.921032621093453,
+    "recall": 0.9710001647717911,
+    "fscore": 0.9453565852802656,
+    "chamfer_mm": 1.7679505192457972
    }
   },
   "depth_drift": {
@@ -6141,7 +6166,7 @@
   "mode": "turntable+mask",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 16.25452079065144,
+  "seconds": 11.232127250172198,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-book--walk--gt",
   "pose": {
@@ -6155,25 +6180,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 149999,
-   "components": 61,
-   "largest_fraction": 0.9982733218221455,
+   "triangles": 3248,
+   "components": 2,
+   "largest_fraction": 0.999384236453202,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.994,
+   "outside_fraction": 0.015133333333333332,
    "scale": 0.8477264051776452,
    "tracked": {
-    "precision": 0.3,
-    "recall": 0.09078925687922228,
-    "fscore": 0.13939368385546233,
-    "chamfer_mm": 9.35609973296271
+    "precision": 0.34431056657415554,
+    "recall": 0.3297632778601637,
+    "fscore": 0.33687994860760956,
+    "chamfer_mm": 7.49277202113411
    },
    "refined": {
-    "precision": 0.65,
-    "recall": 0.18476410171911903,
-    "fscore": 0.2877379750041945,
-    "chamfer_mm": 7.135821283752697
+    "precision": 0.7710011507479861,
+    "recall": 0.7155489646839128,
+    "fscore": 0.74224080232578,
+    "chamfer_mm": 3.865843147180383
    }
   }
  },
@@ -6183,7 +6208,7 @@
   "mode": "turntable+mask",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 3.132317458279431,
+  "seconds": 3.301335916854441,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-book--walk--da2",
   "pose": {
@@ -6197,25 +6222,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 90604,
+   "triangles": 14794,
    "components": 4,
-   "largest_fraction": 0.9999448147984636,
+   "largest_fraction": 0.5141949438961742,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9554666666666667,
+   "outside_fraction": 0.8100666666666667,
    "scale": 0.845057588553936,
    "tracked": {
-    "precision": 0.344311377245509,
-    "recall": 0.3057065963640358,
-    "fscore": 0.3238626114986937,
-    "chamfer_mm": 8.784794237551061
+    "precision": 0.4145314145314145,
+    "recall": 0.3069698467622343,
+    "fscore": 0.35273297947860616,
+    "chamfer_mm": 8.25602010271375
    },
    "refined": {
-    "precision": 0.49176646706586824,
-    "recall": 0.41088592299664967,
-    "fscore": 0.447702617183933,
-    "chamfer_mm": 7.697994734635977
+    "precision": 0.661986661986662,
+    "recall": 0.47553138902619874,
+    "fscore": 0.5534776992963517,
+    "chamfer_mm": 6.029642374742405
    }
   },
   "depth_drift": {
@@ -6308,7 +6333,7 @@
   "mode": "turntable+mask",
   "engine": "object",
   "depth": "gt",
-  "seconds": 3.080843542702496,
+  "seconds": 4.558014875277877,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-book--object--gt",
   "pose": {
@@ -6316,31 +6341,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.35982577526871,
-   "rel_rot_err_max_deg": 1.0358843268229405,
-   "ate_rmse_mm": 8.161043179640311,
+   "rel_rot_err_median_deg": 0.25108183848561316,
+   "rel_rot_err_max_deg": 0.525446457846918,
+   "ate_rmse_mm": 4.62375893410344,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 5708,
-   "components": 5,
-   "largest_fraction": 0.9985984583041345,
+   "triangles": 5765,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.851076527414154,
+   "scale": 0.8509479357228459,
    "tracked": {
     "precision": 1.0,
-    "recall": 0.9766024056681496,
-    "fscore": 0.988162720906969,
-    "chamfer_mm": 1.3142400954810158
+    "recall": 0.9706706211896523,
+    "fscore": 0.9851170568561872,
+    "chamfer_mm": 1.6302471219754546
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.9829186576591421,
-    "fscore": 0.9913857574162812,
-    "chamfer_mm": 0.8080893656313005
+    "recall": 0.9895095293019168,
+    "fscore": 0.9947271070866576,
+    "chamfer_mm": 0.733507257456284
    }
   }
  },
@@ -6350,7 +6375,7 @@
   "mode": "turntable+mask",
   "engine": "object",
   "depth": "da2",
-  "seconds": 3.492761082947254,
+  "seconds": 4.816116833128035,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-book--object--da2",
   "pose": {
@@ -6358,20 +6383,20 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 4.39809022910863,
-   "rel_rot_err_max_deg": 6.386502474523936,
-   "ate_rmse_mm": 149.50558734257822,
+   "rel_rot_err_median_deg": 3.804303256173127,
+   "rel_rot_err_max_deg": 5.659095189942402,
+   "ate_rmse_mm": 146.77889293548225,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 27191,
+   "triangles": 26249,
    "components": 3,
-   "largest_fraction": 0.526718399470413,
+   "largest_fraction": 0.5847841822545621,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 1.0,
-   "scale": 0.7100245037232982,
+   "scale": 0.5325181365542203,
    "tracked": {
     "precision": 0.0,
     "recall": 0.0,
@@ -6470,7 +6495,7 @@
   "mode": "turntable+mask",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 4.391176958568394,
+  "seconds": 5.754464999772608,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-book--object-bg--gt",
   "pose": {
@@ -6478,31 +6503,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.29967963192701963,
-   "rel_rot_err_max_deg": 0.6321064155608487,
-   "ate_rmse_mm": 8.082808167449569,
+   "rel_rot_err_median_deg": 0.21686714744421826,
+   "rel_rot_err_max_deg": 0.3609242712826583,
+   "ate_rmse_mm": 3.5904844073581965,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 6187,
+   "triangles": 5966,
    "components": 3,
-   "largest_fraction": 0.9993534831097463,
+   "largest_fraction": 0.9993295340261482,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.0016000000000000458,
-   "scale": 0.8420347306955478,
+   "outside_fraction": 0.0,
+   "scale": 0.8400827713495423,
    "tracked": {
     "precision": 1.0,
-    "recall": 0.9917614104465315,
-    "fscore": 0.9958636664460622,
-    "chamfer_mm": 1.5339929505578156
+    "recall": 0.9734168177074751,
+    "fscore": 0.9865293626495965,
+    "chamfer_mm": 1.8531470663566072
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.9929697369143736,
-    "fscore": 0.9964724687207188,
-    "chamfer_mm": 0.8155318290400371
+    "recall": 0.996869335969682,
+    "fscore": 0.9984322138790328,
+    "chamfer_mm": 0.7110960852839412
    }
   }
  },
@@ -6512,7 +6537,7 @@
   "mode": "turntable+mask",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 4.778955208137631,
+  "seconds": 6.729266291484237,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-masked-book--object-bg--da2",
   "pose": {
@@ -6520,20 +6545,20 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 4.366273092926312,
-   "rel_rot_err_max_deg": 6.2472286273132545,
-   "ate_rmse_mm": 147.753782364661,
+   "rel_rot_err_median_deg": 4.034987155006301,
+   "rel_rot_err_max_deg": 5.894036831700682,
+   "ate_rmse_mm": 146.4847406594732,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 26602,
-   "components": 5,
-   "largest_fraction": 0.610743553116307,
+   "triangles": 22393,
+   "components": 2,
+   "largest_fraction": 0.6072879917831465,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 1.0,
-   "scale": 0.69477088845417,
+   "scale": 0.5766308684382643,
    "tracked": {
     "precision": 0.0,
     "recall": 0.0,
@@ -6632,7 +6657,7 @@
   "mode": "turntable+board",
   "engine": "walk",
   "depth": "gt",
-  "seconds": 11.18462891690433,
+  "seconds": 11.719716375693679,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-book--walk--gt",
   "pose": {
@@ -6646,25 +6671,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 63817,
-   "components": 5,
-   "largest_fraction": 0.9999059811648934,
+   "triangles": 976,
+   "components": 1,
+   "largest_fraction": 1.0,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9422333333333334,
+   "outside_fraction": 0.0,
    "scale": 0.7887821968197122,
    "tracked": {
-    "precision": 0.2608193883439123,
-    "recall": 0.1805349590816719,
-    "fscore": 0.21337511628483116,
-    "chamfer_mm": 12.164534273629872
+    "precision": 0.5655333333333333,
+    "recall": 0.14098972922502334,
+    "fscore": 0.2257092394002516,
+    "chamfer_mm": 18.32974828598428
    },
    "refined": {
-    "precision": 0.6278130409694171,
-    "recall": 0.44230241116054264,
-    "fscore": 0.5189780620887298,
-    "chamfer_mm": 7.133889101464681
+    "precision": 0.8296333333333333,
+    "recall": 0.19728675784039107,
+    "fscore": 0.3187700229773004,
+    "chamfer_mm": 16.7968943759925
    }
   }
  },
@@ -6674,7 +6699,7 @@
   "mode": "turntable+board",
   "engine": "walk",
   "depth": "da2",
-  "seconds": 14.194045624695718,
+  "seconds": 15.34856529161334,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-book--walk--da2",
   "pose": {
@@ -6688,25 +6713,25 @@
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 122253,
-   "components": 8,
-   "largest_fraction": 0.9999263821746706,
+   "triangles": 689,
+   "components": 2,
+   "largest_fraction": 0.5892597968069666,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.9757666666666667,
+   "outside_fraction": 0.0,
    "scale": 0.7858428487390495,
    "tracked": {
-    "precision": 0.11004126547455295,
-    "recall": 0.05679134398857582,
-    "fscore": 0.07491810360833191,
-    "chamfer_mm": 14.157944448403516
+    "precision": 0.007633333333333333,
+    "recall": 0.002965892239248641,
+    "fscore": 0.004271943065632156,
+    "chamfer_mm": 16.53478034214732
    },
    "refined": {
-    "precision": 0.7262723521320495,
-    "recall": 0.39017960125226564,
-    "fscore": 0.5076378896493036,
-    "chamfer_mm": 6.311569717801734
+    "precision": 0.9608333333333333,
+    "recall": 0.17103311913000493,
+    "fscore": 0.29037758227824606,
+    "chamfer_mm": 11.150748675478184
    }
   },
   "depth_drift": {
@@ -6799,7 +6824,7 @@
   "mode": "turntable+board",
   "engine": "object",
   "depth": "gt",
-  "seconds": 3.8421531673520803,
+  "seconds": 4.94390116725117,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-book--object--gt",
   "pose": {
@@ -6807,31 +6832,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.3912420163622595,
-   "rel_rot_err_max_deg": 0.5948324944675624,
-   "ate_rmse_mm": 5.286926467557399,
+   "rel_rot_err_median_deg": 0.23515233023694684,
+   "rel_rot_err_max_deg": 0.48107825508678614,
+   "ate_rmse_mm": 3.941102031805901,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 5836,
-   "components": 4,
-   "largest_fraction": 0.9989718985606579,
+   "triangles": 5708,
+   "components": 3,
+   "largest_fraction": 0.9992992291520673,
    "watertight": false
   },
   "surface": {
    "outside_fraction": 0.0,
-   "scale": 0.8466727554360814,
+   "scale": 0.8486437385364797,
    "tracked": {
     "precision": 1.0,
-    "recall": 0.9834678969627066,
-    "fscore": 0.9916650513665439,
-    "chamfer_mm": 1.2166115531353052
+    "recall": 0.9762179381556544,
+    "fscore": 0.9879658708762958,
+    "chamfer_mm": 1.3666494339909252
    },
    "refined": {
     "precision": 1.0,
-    "recall": 0.990498160048333,
-    "fscore": 0.995226401037499,
-    "chamfer_mm": 0.7655494908612002
+    "recall": 0.989893996814412,
+    "fscore": 0.9949213359094673,
+    "chamfer_mm": 0.7378748343050312
    }
   }
  },
@@ -6841,7 +6866,7 @@
   "mode": "turntable+board",
   "engine": "object",
   "depth": "da2",
-  "seconds": 3.8314197501167655,
+  "seconds": 4.844676707871258,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-book--object--da2",
   "pose": {
@@ -6849,31 +6874,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.578974996418146,
-   "rel_rot_err_max_deg": 1.0652655008241958,
-   "ate_rmse_mm": 33.27091156054226,
+   "rel_rot_err_median_deg": 0.4116798312429465,
+   "rel_rot_err_max_deg": 0.9197407605631048,
+   "ate_rmse_mm": 27.032080340768555,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 13352,
-   "components": 4,
-   "largest_fraction": 0.9995506291192331,
+   "triangles": 12255,
+   "components": 2,
+   "largest_fraction": 0.9998368013055896,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.1867333333333333,
-   "scale": 0.6969928442847456,
+   "outside_fraction": 0.1111333333333333,
+   "scale": 0.7076860259099784,
    "tracked": {
-    "precision": 0.3855643905238134,
-    "recall": 0.3857856868237491,
-    "fscore": 0.3856750069294061,
-    "chamfer_mm": 7.924830798336349
+    "precision": 0.6166279156978924,
+    "recall": 0.6108090294941506,
+    "fscore": 0.6137046798562866,
+    "chamfer_mm": 6.20450239213027
    },
    "refined": {
-    "precision": 0.8136322649397492,
-    "recall": 0.75806008677981,
-    "fscore": 0.78486371037216,
-    "chamfer_mm": 3.3014418041621294
+    "precision": 0.8115202880072002,
+    "recall": 0.7722853847421322,
+    "fscore": 0.7914168620974219,
+    "chamfer_mm": 3.09847450068197
    }
   },
   "depth_drift": {
@@ -6966,7 +6991,7 @@
   "mode": "turntable+board",
   "engine": "object-bg",
   "depth": "gt",
-  "seconds": 8.327735625207424,
+  "seconds": 14.86002295743674,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-book--object-bg--gt",
   "pose": {
@@ -6974,31 +6999,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.15589569526343797,
-   "rel_rot_err_max_deg": 0.46824028880911767,
-   "ate_rmse_mm": 2.4101824154287526,
+   "rel_rot_err_median_deg": 0.11107437386342249,
+   "rel_rot_err_max_deg": 0.359865328803287,
+   "ate_rmse_mm": 2.032263911243935,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 18711,
-   "components": 8,
-   "largest_fraction": 0.9992517770295548,
+   "triangles": 6250,
+   "components": 2,
+   "largest_fraction": 0.99968,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.6351333333333333,
-   "scale": 0.8525269072479587,
+   "outside_fraction": 0.0,
+   "scale": 0.8483329003903015,
    "tracked": {
     "precision": 1.0,
-    "recall": 1.0,
-    "fscore": 1.0,
-    "chamfer_mm": 1.3776094016645815
+    "recall": 0.9974185752732465,
+    "fscore": 0.998707619545192,
+    "chamfer_mm": 1.1301954228076923
    },
    "refined": {
     "precision": 1.0,
-    "recall": 1.0,
-    "fscore": 1.0,
-    "chamfer_mm": 0.8141479993603346
+    "recall": 0.9999450760696436,
+    "fscore": 0.9999725372806415,
+    "chamfer_mm": 0.6815325397503675
    }
   }
  },
@@ -7008,7 +7033,7 @@
   "mode": "turntable+board",
   "engine": "object-bg",
   "depth": "da2",
-  "seconds": 7.952832084149122,
+  "seconds": 14.450335291214287,
   "error": null,
   "output_dir": "sidecar/.eval/runs/turntable-charuco-book--object-bg--da2",
   "pose": {
@@ -7016,31 +7041,31 @@
    "total": 36,
    "placed_ratio": 1.0,
    "longest_run": 36,
-   "rel_rot_err_median_deg": 0.2922390277934057,
-   "rel_rot_err_max_deg": 2.2456711933479427,
-   "ate_rmse_mm": 17.722248550335795,
+   "rel_rot_err_median_deg": 0.3348407056026703,
+   "rel_rot_err_max_deg": 1.0286869861228274,
+   "ate_rmse_mm": 14.861226291372368,
    "alignment": "umeyama"
   },
   "health": {
-   "triangles": 43571,
-   "components": 4,
-   "largest_fraction": 0.9998622937274793,
+   "triangles": 8064,
+   "components": 2,
+   "largest_fraction": 0.9997519841269841,
    "watertight": false
   },
   "surface": {
-   "outside_fraction": 0.7861666666666667,
-   "scale": 0.8638659046685258,
+   "outside_fraction": 0.040066666666666695,
+   "scale": 0.849637450364623,
    "tracked": {
-    "precision": 0.27155105222135617,
-    "recall": 0.2972483110891415,
-    "fscore": 0.28381920534329,
-    "chamfer_mm": 9.03820719527389
+    "precision": 0.5485797624835058,
+    "recall": 0.590157631680123,
+    "fscore": 0.5686096462173258,
+    "chamfer_mm": 5.010041582232123
    },
    "refined": {
-    "precision": 0.6773187840997662,
-    "recall": 0.6214642719833031,
-    "fscore": 0.6481905089378605,
-    "chamfer_mm": 4.823549374010371
+    "precision": 0.996388638099868,
+    "recall": 0.9777008842752788,
+    "fscore": 0.9869563072094102,
+    "chamfer_mm": 1.7249468709276634
    }
   },
   "depth_drift": {
