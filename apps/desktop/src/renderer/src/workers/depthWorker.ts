@@ -35,8 +35,15 @@ type InferMessage = { type: 'infer'; bitmap: ImageBitmap }
 type RecycleMessage = { type: 'recycle'; buffer: ArrayBuffer }
 type InboundMessage = InitMessage | InferMessage | RecycleMessage
 
-type ReadyMessage = { type: 'ready' }
-type ResultMessage = { type: 'result'; depth: Float32Array; width: number; height: number }
+type ReadyMessage = { type: 'ready'; backend: 'webgpu' | 'wasm' }
+type ResultMessage = {
+  type: 'result'
+  depth: Float32Array
+  width: number
+  height: number
+  /** Wall time of the model run alone, in milliseconds. */
+  inferMs: number
+}
 type ErrorMessage = {
   type: 'error'
   reason: 'missing-model' | 'init-failed' | 'infer-failed'
@@ -104,7 +111,7 @@ async function init(message: InitMessage): Promise<void> {
   // weights in a sibling data file; a single-file export has none, and the
   // config tells us which so we never fetch an absent sibling (that would reject
   // under app:// and be misreported as a missing model).
-  const hasWebGPU = 'gpu' in navigator
+  const hasWebGPU = await webGpuAdapterAvailable()
   const modelFile = config.modelFile(hasWebGPU)
   const modelUrl = `${config.dir}${modelFile}`
   const externalFile = config.externalDataFile(hasWebGPU)
@@ -163,7 +170,23 @@ async function init(message: InitMessage): Promise<void> {
     // problem through the infer path.
   }
 
-  send({ type: 'ready' })
+  send({ type: 'ready', backend: hasWebGPU ? 'webgpu' : 'wasm' })
+}
+
+/**
+ * True only when a WebGPU adapter can actually be acquired. `navigator.gpu` can
+ * exist with no usable adapter (blocklisted GPU, old OS), and picking the fp16
+ * WebGPU model on that basis would leave the wasm fallback running a model it
+ * handles poorly.
+ */
+async function webGpuAdapterAvailable(): Promise<boolean> {
+  const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu
+  if (!gpu) return false
+  try {
+    return (await gpu.requestAdapter()) !== null
+  } catch {
+    return false
+  }
 }
 
 async function infer(bitmap: ImageBitmap): Promise<void> {
@@ -186,6 +209,7 @@ async function infer(bitmap: ImageBitmap): Promise<void> {
   }
 
   let output: Awaited<ReturnType<ort.InferenceSession['run']>>
+  const started = performance.now()
   try {
     output = await runSession()
   } catch (cause) {
@@ -208,7 +232,8 @@ async function infer(bitmap: ImageBitmap): Promise<void> {
   } else {
     depth.set(source.subarray(0, plane))
   }
-  send({ type: 'result', depth, width, height }, [depth.buffer])
+  const inferMs = performance.now() - started
+  send({ type: 'result', depth, width, height, inferMs }, [depth.buffer])
 }
 
 /**

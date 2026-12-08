@@ -25,6 +25,7 @@
     "test": "vitest run",
     "fetch:models": "node ../../scripts/fetch-models.mjs",
     "screenshots": "node scripts/screenshots.mjs",
+    "bench:live-depth": "node scripts/bench-live-depth.mjs",
     "render:brand": "node scripts/render-brand.mjs",
     "clean": "rimraf out dist release .turbo *.tsbuildinfo"
   },

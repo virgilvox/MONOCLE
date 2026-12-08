@@ -12,6 +12,7 @@
  * reused typed arrays that back the viewer's depth and color textures.
  */
 import { onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { type DepthBackend, RollingMedian } from '@renderer/lib/inferenceStats'
 import { DEFAULT_LIVE_DEPTH_MODEL, type LiveDepthModel } from '@renderer/lib/liveDepthModel'
 
 export type DepthQuality = 'fast' | 'balanced' | 'high'
@@ -34,8 +35,14 @@ const DEPTH_LERP = 0.35
 
 const MISSING_MODEL_MESSAGE = 'Live depth model not installed - run pnpm fetch:models'
 
-type ResultMessage = { type: 'result'; depth: Float32Array; width: number; height: number }
-type ReadyMessage = { type: 'ready' }
+type ResultMessage = {
+  type: 'result'
+  depth: Float32Array
+  width: number
+  height: number
+  inferMs: number
+}
+type ReadyMessage = { type: 'ready'; backend: DepthBackend }
 type ErrorMessage = { type: 'error'; reason: string; message: string }
 type WorkerMessage = ResultMessage | ReadyMessage | ErrorMessage
 
@@ -49,6 +56,10 @@ export interface LiveDepthOptions {
 
 export function useLiveDepth(options: LiveDepthOptions) {
   const status = ref<DepthStatus>('idle')
+  // Which runtime the worker actually got, and its median per-frame model time.
+  const backend = ref<DepthBackend | null>(null)
+  const inferMs = ref<number | null>(null)
+  const inferTimes = new RollingMedian(30)
   const errorMessage = ref<string | null>(null)
   const revision = ref(0)
   const depthSize = ref(INPUT_SIZE[toValue(options.quality)])
@@ -171,6 +182,9 @@ export function useLiveDepth(options: LiveDepthOptions) {
   function onWorkerMessage(message: WorkerMessage): void {
     if (message.type === 'ready') {
       workerReady = true
+      backend.value = message.backend
+      inferTimes.clear()
+      inferMs.value = null
       restartAttempts = 0 // a clean load restores the recovery budget
       if (looping) status.value = 'running'
       return
@@ -189,6 +203,7 @@ export function useLiveDepth(options: LiveDepthOptions) {
       scheduleWorkerRestart()
       return
     }
+    inferMs.value = inferTimes.push(message.inferMs)
     onDepth(message.depth)
   }
 
@@ -360,6 +375,8 @@ export function useLiveDepth(options: LiveDepthOptions) {
 
   return {
     status,
+    backend,
+    inferMs,
     errorMessage,
     revision,
     depthData,

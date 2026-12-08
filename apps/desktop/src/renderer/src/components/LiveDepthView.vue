@@ -17,6 +17,7 @@ import {
   LIVE_DEPTH_MODELS,
   type LiveDepthModel,
 } from '@renderer/lib/liveDepthModel'
+import { inferenceReadout } from '../lib/inferenceStats'
 import { viewport as vp } from '../styles/theme'
 
 const props = defineProps<{
@@ -39,14 +40,22 @@ const contextLost = ref(false)
 // worker session, so it is a deliberate toggle rather than a per-frame setting.
 const depthModel = ref<LiveDepthModel>(DEFAULT_LIVE_DEPTH_MODEL)
 
-const { status, errorMessage, revision, depthData, depthSize, colorData, colorSize } = useLiveDepth(
-  {
-    stream: () => props.stream,
-    active: () => props.active,
-    quality: () => props.quality,
-    model: () => depthModel.value,
-  },
-)
+const {
+  status,
+  backend,
+  inferMs,
+  errorMessage,
+  revision,
+  depthData,
+  depthSize,
+  colorData,
+  colorSize,
+} = useLiveDepth({
+  stream: () => props.stream,
+  active: () => props.active,
+  quality: () => props.quality,
+  model: () => depthModel.value,
+})
 
 const overlay = computed(() => {
   if (status.value === 'missing-model') return errorMessage.value
@@ -54,6 +63,12 @@ const overlay = computed(() => {
   if (status.value === 'loading') return 'Loading depth model…'
   return null
 })
+
+// Which runtime is really doing the work and how long each frame takes, so the
+// user can see whether their GPU is in use.
+const readout = computed(() =>
+  status.value === 'running' ? inferenceReadout(backend.value, inferMs.value) : null,
+)
 
 let renderer: THREE.WebGLRenderer | null = null
 let scene: THREE.Scene | null = null
@@ -315,6 +330,7 @@ function disposeScene(): void {
       </button>
     </div>
     <div v-if="overlay" class="live-depth__overlay">{{ overlay }}</div>
+    <div v-else-if="readout" class="live-depth__stats mono">{{ readout }}</div>
   </div>
 </template>
 
@@ -404,6 +420,15 @@ function disposeScene(): void {
 .model-picker button.active {
   color: var(--ink);
   background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.live-depth__stats {
+  position: absolute;
+  left: var(--space-4);
+  bottom: var(--space-3);
+  color: var(--ink-lo);
+  font-size: var(--text-xs);
+  pointer-events: none;
 }
 
 .live-depth__overlay {
