@@ -1,7 +1,9 @@
 """The Object scan (walk-around) recipe as cached stages.
 
     fuse    LiveWalkFusion over every frame: depth, tracking, scale, TSDF
-    finish  repair, keep the main body, smooth, decimate to the quality tier
+    finish  crop to the camera axis and cut away the support the object stood
+            on (finishing/isolate), then repair, keep the main body, smooth,
+            decimate to the quality tier
     export  every format, in the y-up export frame, into the output folder
 
 ``fuse`` is keyed by the frames' content and intrinsics, ``finish`` by the fuse
@@ -32,7 +34,7 @@ from .cache import StageCache, hash_file, stage_key
 
 # Bump when a stage's output changes for the same inputs.
 FUSE_VERSION = 1
-FINISH_VERSION = 1
+FINISH_VERSION = 2
 
 FUSED_MESH = "fused.ply"
 PLACED_POSES = "placed.json"
@@ -157,12 +159,24 @@ def _fuse(
 
 
 def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
+    import numpy as np
+
+    from ..finishing.isolate import isolate_object
     from ..fusion.tsdf_volume import require_open3d
 
     o3d = require_open3d()
-    mesh = finish_fused_mesh(_read_mesh(fused / FUSED_MESH), quality)
+    mesh = _read_mesh(fused / FUSED_MESH)
+    poses = [np.asarray(pose, dtype=np.float64) for pose in read_placed_poses(fused).values()]
+    isolation = isolate_object(mesh, poses)
+    if len(mesh.triangles) == 0:
+        raise EmptyResult(
+            "nothing was left after cutting away the surface the object stood on "
+            "and what lay far from it: the object itself did not fuse. Fill more "
+            "of the frame with the object and keep it in view for the whole turn."
+        )
+    mesh = finish_fused_mesh(mesh, quality)
     o3d.io.write_triangle_mesh(str(folder / FINISHED_MESH), mesh, write_vertex_colors=True)
-    return {"quality": quality, "triangles": len(mesh.triangles)}
+    return {"quality": quality, "triangles": len(mesh.triangles), "isolation": isolation.summary()}
 
 
 def _read_mesh(path: Path) -> Any:

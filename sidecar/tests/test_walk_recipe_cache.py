@@ -58,7 +58,9 @@ def test_a_new_quality_reruns_only_finish_and_export(frames, tmp_path, monkeypat
     second = _reconstruct(frames, tmp_path / "out2", cache, "fast")
     assert len(list((cache / "fuse").iterdir())) == 1
     assert len(list((cache / "finish").iterdir())) == 2
-    assert second["triangleCount"] < first["triangleCount"]
+    # Cropped to the object, the box is under both tiers' budgets, so the
+    # counts can tie; what matters is that finish reran without fusing again.
+    assert second["triangleCount"] <= first["triangleCount"]
 
 
 def test_live_depth_carries_over_to_the_object_scan(frames, tmp_path, monkeypatch):

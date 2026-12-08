@@ -43,12 +43,18 @@ monocle_sidecar/
   tracking/          the Phase 3 object engine (not yet the app's default)
     frame.py         a frame prepared for tracking: masked ORB, depth grid, edges
     point_map.py     map points tracked across keyframes, the bundle window
-    tracker.py       ObjectTracker: start the map, PnP placement, relocalize, adjust
+    guided.py        match map points to keypoints near where a pose projects them
+    tracker.py       ObjectTracker: start the map, seed and refine PnP, relocalize, adjust
     depth_fit.py     a frame's depth against the map: scale check, per-frame affine
     object_fusion.py ObjectScanFusion: observer + tracker + deferred masked fusion
   models/
     depth/da2_onnx.py  Depth Anything V2: weights, preprocessing, one shared session
     mask/background_diff.py  object masks for a still camera from an empty-scene frame
+  finishing/         stages from fused mesh to printable object (plan section 4.6)
+    support_plane.py the axis the cameras circled; the plane the object stands on
+    crop.py          drop what lies far from that axis (walls, distant table)
+    plate_cut.py     cut the plate, board, or table away from the mesh
+    isolate.py       crop then cut, run by the walk recipe's finish stage
   pipelines/
     cache.py         content-addressed stage outputs and per-frame arrays
     walk.py          the Object scan recipe: fuse, finish, export as cached stages
