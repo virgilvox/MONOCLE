@@ -64,7 +64,16 @@ def resolve_model_path() -> str:
     try:
         return hf_hub_download(HF_REPO, HF_FILE, local_files_only=True)
     except Exception:  # noqa: BLE001 - not cached yet (the exception type varies by version)
+        pass
+    try:
         return hf_hub_download(HF_REPO, HF_FILE)
+    except Exception as error:  # noqa: BLE001 - offline, blocked, or the hub is down
+        # Typed so the app shows its missing-model guidance rather than raw hub
+        # text (which can say "timed out" and be mistaken for a scan timeout).
+        raise MissingModel(
+            f"Could not download the depth model ({type(error).__name__}). Connect to the "
+            f"internet once, or set {ENV_MODEL_PATH} to a local {HF_REPO} ONNX file."
+        ) from error
 
 
 class DepthAnythingV2:

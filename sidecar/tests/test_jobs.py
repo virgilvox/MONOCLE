@@ -8,7 +8,7 @@ import time
 import pytest
 
 from monocle_sidecar.backends.base import Cancelled
-from monocle_sidecar.errors import EmptyResult, NoFrames, error_kind
+from monocle_sidecar.errors import EmptyResult, NoFrames
 from monocle_sidecar.jobs import CANCELLED_CODE, FAILED_CODE, JobRunner, job_key
 
 

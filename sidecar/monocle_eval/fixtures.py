@@ -96,6 +96,13 @@ def _spec_dict(spec: FixtureSpec) -> dict:
     return json.loads(json.dumps(asdict(spec)))
 
 
+def _clear_render(root: Path) -> None:
+    """Delete a previous render's frames, depth, and masks under ``root``."""
+    for pattern in ("frame_*.png", "depth/frame_*.png", "masks/frame_*.png"):
+        for path in root.glob(pattern):
+            path.unlink()
+
+
 def write_fixture(spec: FixtureSpec, parent: Path, overwrite: bool = False) -> Path:
     """Render ``spec`` into ``parent/<name>`` unless an identical one is there."""
     import open3d as o3d
@@ -106,11 +113,14 @@ def write_fixture(spec: FixtureSpec, parent: Path, overwrite: bool = False) -> P
     root = Path(parent) / spec.name
     if not overwrite and _is_current(root, spec):
         return root
-    (root / "depth").mkdir(parents=True, exist_ok=True)
-    (root / "masks").mkdir(parents=True, exist_ok=True)
     meta_path = root / "fixture.json"
     if meta_path.exists():
         meta_path.unlink()
+    # A longer earlier render would leave extra frames that the recipes list
+    # from the folder but the ground truth no longer covers.
+    _clear_render(root)
+    (root / "depth").mkdir(parents=True, exist_ok=True)
+    (root / "masks").mkdir(parents=True, exist_ok=True)
 
     renderer = SceneRenderer(spec.object_name, spec.capture, spec.seed)
     intr = spec.capture.intrinsics()

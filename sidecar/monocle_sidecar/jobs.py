@@ -4,7 +4,8 @@ A job runs on its own thread so the read loop stays free to receive ``cancel``.
 Each job is keyed by the ``jobId`` the app put in the request params (falling
 back to the JSON-RPC request id), so the app can cancel one job, say ending a
 live scan, without stopping an import or a reconstruction running beside it.
-``cancel`` without a ``jobId`` stops every job; the app uses that on shutdown.
+``cancel`` without a ``jobId`` stops every job. The app always names one; the
+broad form is for tools and tests, and shutdown simply ends the process.
 
 Failures reach the app as JSON-RPC errors with ``data.kind`` set from
 ``errors.py``, so the UI can choose its guidance without parsing messages.
@@ -44,18 +45,25 @@ class JobRunner:
         with self._lock:
             self._events[job_id] = event
 
+        def forget() -> None:
+            with self._lock:
+                if self._events.get(job_id) is event:
+                    del self._events[job_id]
+
         def run() -> None:
+            # The job leaves the active list before its answer goes out, so an
+            # app that hears the answer never sees the job still listed.
             try:
                 result = work(event.is_set)
-                self._server.respond(request_id, result)
             except Cancelled:
+                forget()
                 self._server.respond_error(request_id, CANCELLED_CODE, "cancelled", {"kind": "cancelled"})
             except Exception as error:  # noqa: BLE001 - every failure goes back to the app
+                forget()
                 self._server.respond_error(request_id, FAILED_CODE, str(error), {"kind": error_kind(error)})
-            finally:
-                with self._lock:
-                    if self._events.get(job_id) is event:
-                        del self._events[job_id]
+            else:
+                forget()
+                self._server.respond(request_id, result)
 
         threading.Thread(target=run, daemon=True, name=f"job-{job_id}").start()
         return self._server.DEFERRED

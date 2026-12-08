@@ -78,7 +78,7 @@ def run_walk(fixture: Fixture, depth: str, work_dir: Path) -> dict[str, Any]:
     result = None
     try:
         result = backend.reconstruct(params, lambda *_: None, lambda: False)
-    except RuntimeError as failure:
+    except Exception as failure:  # noqa: BLE001 - a failed run is a result to record
         error = str(failure)
     seconds = time.perf_counter() - started
 
@@ -212,7 +212,7 @@ def score_capture(frames_dir: Path, work_dir: Path) -> dict[str, Any]:
     result = None
     try:
         result = backend.reconstruct(params, lambda *_: None, lambda: False)
-    except RuntimeError as failure:
+    except Exception as failure:  # noqa: BLE001 - a failed run is a result to record
         error = str(failure)
     placed = sorted(engines[0].placed_poses) if engines else []
     record: dict[str, Any] = {

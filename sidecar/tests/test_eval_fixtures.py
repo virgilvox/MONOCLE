@@ -125,6 +125,19 @@ def test_fixture_round_trips_through_disk(tmp_path):
     assert (root / "frame_00000.png").stat().st_mtime_ns == stamp
 
 
+def test_a_shorter_rerender_leaves_no_stale_frames(tmp_path):
+    pytest.importorskip("open3d")
+    from monocle_eval.fixtures import load_fixture, write_fixture
+
+    write_fixture(FixtureSpec("shrinking", "box", _SMALL), tmp_path)
+    shorter = replace(_SMALL, frames=2)
+    root = write_fixture(FixtureSpec("shrinking", "box", shorter), tmp_path)
+    assert sorted(p.name for p in root.glob("frame_*.png")) == ["frame_00000.png", "frame_00001.png"]
+    assert len(list((root / "depth").glob("*.png"))) == 2
+    assert len(list((root / "masks").glob("*.png"))) == 2
+    assert len(load_fixture(root).frames) == 2
+
+
 def test_ground_truth_depth_lands_on_the_engine_grid(tmp_path):
     pytest.importorskip("open3d")
     from PIL import Image

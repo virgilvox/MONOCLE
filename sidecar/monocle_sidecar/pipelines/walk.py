@@ -58,7 +58,11 @@ def run_walk_recipe(
     with _cache_root(persistent) as root:
         cache = StageCache(root)
         factory = engine_factory or _default_engine(Path(root) if persistent else None)
-        fuse_key = stage_key("fuse", FUSE_VERSION, _fuse_params(), _input_hashes(frame_paths, frames_dir))
+        # An injected engine brings its own depth (the evaluation's exact depth,
+        # say) and always gets a throwaway cache, so its key need not name the
+        # model, and resolving the model must not demand weights it never uses.
+        params = {"engine": "injected"} if engine_factory is not None else _fuse_params()
+        fuse_key = stage_key("fuse", FUSE_VERSION, params, _input_hashes(frame_paths, frames_dir))
         fused = cache.get_or_build(
             "fuse", fuse_key, lambda folder: _fuse(folder, factory, frame_paths, frames_dir, notify, should_cancel)
         )

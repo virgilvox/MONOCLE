@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from monocle_sidecar.errors import MissingModel
 from monocle_sidecar.models.depth import da2_onnx
 
 
@@ -67,3 +68,15 @@ def test_disparity_matches_the_frame_size():
     assert disparity.shape == (48, 64)
     assert disparity.dtype == np.float32
     assert model.providers[-1] == "CPUExecutionProvider"
+
+
+def test_a_failed_download_is_a_missing_model(monkeypatch):
+    hub = pytest.importorskip("huggingface_hub")
+    monkeypatch.delenv(da2_onnx.ENV_MODEL_PATH, raising=False)
+
+    def offline(repo, filename, local_files_only=False):
+        raise OSError("connection timed out")
+
+    monkeypatch.setattr(hub, "hf_hub_download", offline)
+    with pytest.raises(MissingModel, match="Could not download"):
+        da2_onnx.resolve_model_path()

@@ -15,7 +15,7 @@ can both route their frames through it before handing off.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Sequence
 
 from ..errors import MissingComponent
 
