@@ -87,6 +87,10 @@ const fragmentShader = /* glsl */ `
   varying vec2 vUv;
   void main() {
     gl_FragColor = vec4(texture2D(colorMap, vUv).rgb, 1.0);
+    // The color texture is tagged sRGB, so sampling decodes it to linear. A
+    // ShaderMaterial must convert back to the output color space itself, or the
+    // whole cloud renders too dark.
+    #include <colorspace_fragment>
   }
 `
 

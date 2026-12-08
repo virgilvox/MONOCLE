@@ -231,6 +231,7 @@ async function onCancelReconstruct(): Promise<void> {
             :format="previewFormat"
             :has-result="previewHasResult"
             :output="previewOutput"
+            :keep-view="liveActive"
           />
           <div v-if="liveActive" class="live-badge">
             <StatusIndicator state="busy" label="Live reconstructing" />

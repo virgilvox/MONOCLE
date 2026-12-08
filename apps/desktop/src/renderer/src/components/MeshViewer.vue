@@ -7,6 +7,7 @@ import Icon from './Icon.vue'
 import ViewerToolbar, { type ViewerBackground, type ViewMode } from './ViewerToolbar.vue'
 import type { MeshFormat } from '../lib/meshFormat'
 import { loadMeshArtifact } from '../lib/meshLoading'
+import { meshMaterialColors, shouldReframe } from '../lib/viewerFraming'
 import { outputPreview } from '../lib/outputPreview'
 import { viewport as vp } from '../styles/theme'
 
@@ -18,6 +19,9 @@ const props = defineProps<{
   /** The product this result represents. Non-mesh outputs (Gaussian splat,
    *  COLMAP) are not three.js geometry and get an honest, distinct state. */
   output?: ReconstructOutput
+  /** True while showing a live, still-forming mesh. The camera is framed on the
+   *  first update and then left alone so the user can orbit while scanning. */
+  keepView?: boolean
 }>()
 
 // What this output actually is: whether the viewer can render it, and the
@@ -54,6 +58,10 @@ let root: THREE.Group | null = null
 let meshContent: THREE.Object3D | null = null
 let pointsContent: THREE.Points | null = null
 let frameHandle = 0
+// Live-session framing: whether the current live mesh has been framed yet, and
+// the recentering offset it got, reused so updates do not shift under the user.
+let framedThisSession = false
+let liveOffset: THREE.Vector3 | null = null
 let observer: ResizeObserver | null = null
 // Bumped each load(); the GLTF parse callback is async, so it checks this token
 // to ignore a result that a newer load (or an unmount) has superseded.
@@ -83,6 +91,13 @@ onBeforeUnmount(() => {
 })
 
 watch([() => props.data, () => props.output], () => load())
+watch(
+  () => props.keepView,
+  () => {
+    framedThisSession = false
+    liveOffset = null
+  },
+)
 watch(mode, applyMode)
 watch(pointSize, applyPointSize)
 watch(background, applyBackground)
@@ -227,7 +242,13 @@ function mount(): void {
   root = new THREE.Group()
   if (meshContent) root.add(meshContent)
   if (pointsContent) root.add(pointsContent)
-  frame(root)
+  if (shouldReframe({ keepView: Boolean(props.keepView), framedThisSession })) {
+    frame(root)
+    framedThisSession = true
+    liveOffset = root.position.clone()
+  } else if (liveOffset) {
+    root.position.copy(liveOffset)
+  }
   scene.add(root)
   applyMode()
   applyPointSize()
@@ -353,12 +374,15 @@ function frame(object: THREE.Object3D): void {
 }
 
 function resetView(): void {
-  if (root) frame(root)
+  if (!root) return
+  frame(root)
+  liveOffset = root.position.clone()
 }
 
-function meshMaterial(): THREE.Material {
+function meshMaterial(geometry?: THREE.BufferGeometry): THREE.Material {
+  const hasColor = geometry?.getAttribute('color') !== undefined
   return new THREE.MeshStandardMaterial({
-    color: vp.mesh,
+    ...meshMaterialColors(hasColor, vp.mesh),
     metalness: 0.1,
     roughness: 0.75,
     side: THREE.DoubleSide,

@@ -18,8 +18,9 @@ export interface MeshContent {
 }
 
 export interface MeshLoadHandlers {
-  /** Material for shaded geometry (PLY with faces, STL). */
-  makeMeshMaterial: () => THREE.Material
+  /** Material for shaded geometry (PLY with faces, STL). Receives the geometry
+   * so a mesh that carries per-vertex color is shaded with it. */
+  makeMeshMaterial: (geometry: THREE.BufferGeometry) => THREE.Material
   /** Material for a pure point cloud, sized and colored per the geometry. */
   makePointsMaterial: (geometry: THREE.BufferGeometry) => THREE.Material
   /** Parsed content, ready to mount. GLB delivers this asynchronously. */
@@ -61,7 +62,7 @@ export function loadMeshArtifact(
       if (hasFaces) {
         geometry.computeVertexNormals()
         handlers.onLoad({
-          mesh: new THREE.Mesh(geometry, handlers.makeMeshMaterial()),
+          mesh: new THREE.Mesh(geometry, handlers.makeMeshMaterial(geometry)),
           points: null,
         })
       } else {
@@ -81,7 +82,10 @@ export function loadMeshArtifact(
   try {
     const geometry = new STLLoader().parse(buffer)
     geometry.computeVertexNormals()
-    handlers.onLoad({ mesh: new THREE.Mesh(geometry, handlers.makeMeshMaterial()), points: null })
+    handlers.onLoad({
+      mesh: new THREE.Mesh(geometry, handlers.makeMeshMaterial(geometry)),
+      points: null,
+    })
   } catch {
     handlers.onError()
   }

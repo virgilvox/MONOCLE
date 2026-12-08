@@ -22,6 +22,9 @@ export function useLiveReconstruction() {
   // long after Stop; the token lets late callbacks tell whether the state they
   // would touch still belongs to them.
   let liveSession = 0
+  // Highest frameCount whose mesh read has been started in this session. Reads
+  // are async and can resolve out of order, so only the newest one may land.
+  let newestRequested = 0
   const canLive = computed(() => capture.usesCamera && capture.captureStrategy === 'multi-view')
 
   const previewData = computed(() => (liveActive.value ? liveMeshData.value : capture.meshData))
@@ -42,11 +45,12 @@ export function useLiveReconstruction() {
     liveActive.value = true
     liveMeshData.value = null
     liveFrameCount.value = 0
+    newestRequested = 0
     // The camera stays on screen: the user is mid walk-around and needs to see
     // what they are framing. The 3D Preview tab unlocks (liveActive enables it)
     // so they can switch over and watch the mesh form whenever they choose.
     unsubMesh = window.api.sidecar.onMeshUpdate(
-      (note) => void onMeshUpdate(note.meshPath, note.frameCount),
+      (note) => void onMeshUpdate(session, note.meshPath, note.frameCount),
     )
     // Fire-and-forget: it resolves when the scan cancels it. A rejection (the
     // sidecar dying, a bad session) must not leave the Live badge stuck, so drop
@@ -65,9 +69,19 @@ export function useLiveReconstruction() {
     })
   }
 
-  async function onMeshUpdate(meshPath: string, frameCount: number): Promise<void> {
+  async function onMeshUpdate(
+    session: number,
+    meshPath: string,
+    frameCount: number,
+  ): Promise<void> {
+    // A note from a stopped session, or older than one already requested, would
+    // put a stale mesh on screen.
+    if (session !== liveSession || frameCount <= newestRequested) return
+    newestRequested = frameCount
     try {
-      liveMeshData.value = await window.api.readArtifact({ path: meshPath })
+      const data = await window.api.readArtifact({ path: meshPath })
+      if (session !== liveSession || frameCount !== newestRequested) return
+      liveMeshData.value = data
       liveFrameCount.value = frameCount
     } catch {
       // A versioned mesh file may already be gone; the next update will land.
@@ -75,6 +89,8 @@ export function useLiveReconstruction() {
   }
 
   function stopLive(): void {
+    // Invalidate the session so in-flight mesh reads and late notes are dropped.
+    liveSession += 1
     if (unsubMesh) {
       unsubMesh()
       unsubMesh = null
