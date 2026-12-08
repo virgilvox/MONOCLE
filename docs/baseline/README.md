@@ -1,4 +1,9 @@
-# Phase 1 baseline
+# Baselines
+
+Phase 3's object engine has its own write-up:
+[object-engine.md](object-engine.md). The rest of this page is Phase 1.
+
+## Phase 1
 
 Numbers measured on 2026-12-07 on an M1 MacBook (macOS 12.7.4, onnxruntime
 1.19.2). They answer the Phase 1 questions in
@@ -13,8 +18,11 @@ Files:
   each has per-frame detail.
 - [compute-depth.md](compute-depth.md), [compute-mask.md](compute-mask.md):
   per-frame model timing by execution provider.
+- [object-engine.md](object-engine.md) and
+  [object-engine-runs.md](object-engine-runs.md): Phase 3, three engines on
+  every fixture.
 
-## Fixtures
+### Fixtures
 
 Sixteen synthetic scans rendered with exact depth, camera poses, and object
 masks: four objects (a 10 x 8 x 12 cm box, a mug with a handle, an organic
@@ -28,10 +36,13 @@ over a full turn:
 | turntable+mask  | as turntable, with everything but the object blacked out (a perfect mask) |
 | turntable+board | as turntable, with a ChArUco board printed on the plate                   |
 
+Since generator v2 each fixture also holds `background.png`, the empty scene
+from the first camera (plate in, object out), for empty-scene masks.
+
 Each fixture runs twice: with ground-truth depth, which isolates tracking and
 fusion, and with the shipped Depth Anything V2 small.
 
-## What the numbers say
+### What the numbers say
 
 **1. The tracker was the main defect, and it is fixed.** `LiveWalkFusion` ran
 ORB on the image after striding it down to the depth grid, about 214 x 160 for a
@@ -97,12 +108,13 @@ be cached. Licensing: upstream DIS (ISNet) is Apache-2.0, but the
 `onnx-community/ISNet-ONNX` conversion's model card says AGPL-3.0. Convert the
 upstream weights ourselves before shipping it.
 
-## Not yet measured
+### Not yet measured
 
 - **Real captures.** The three real webcam captures the plan calls for
   (turn-the-object, move-the-camera, turntable with a board) need someone at a
   camera. Start the app with `MONOCLE_KEEP_SESSIONS=1`, scan, quit, and run
   `python -m monocle_eval score-capture <kept folder>/frames`.
 - **Off-object share.** In every orbit run 94 to 99% of the mesh is table and
-  wall, not object, which is why F tracked is far below F shape. Cropping to the
-  object is Phase 3 work (mask, floor plane, crop box).
+  wall, not object, which is why F tracked is far below F shape. Phase 3's
+  masked fusion brings this to 0% with exact depth (see
+  [object-engine.md](object-engine.md)).

@@ -122,6 +122,38 @@ tracked, 0.607 shape), and the walk tier stayed green.
   over the same engine rather than the walk recipe on a growing project. Both
   are mechanical next steps; neither blocks Phase 3.
 
+### Phase 3 status (same branch, 2026-12-08)
+
+The engine is built and measured; the app does not use it yet. Read
+[baseline/object-engine.md](baseline/object-engine.md) for the numbers.
+
+- `sidecar/monocle_sidecar/tracking/`: `ObjectScanFusion` composes a frame
+  observer (masked ORB, depth grid), `ObjectTracker` (PnP against a point map,
+  relocalization, windowed bundle adjustment in `geometry/bundle.py`),
+  `depth_fit.py` (each frame's depth fitted to triangulated points), and
+  deferred fusion of only the object's pixels.
+- It tracks whatever holds still relative to the object: the object on a
+  turntable, the whole scene when the camera moves (`track_on`). The harness
+  picks by fixture mode (`monocle_eval/engines.py`); the app will pick by
+  capture mode.
+- `models/mask/background_diff.py`: masks for a still camera from one
+  empty-scene frame, no model and no license question. Within 0.04 of true
+  masks on plain turntables.
+- Results: turntables went from 0 frames placed to all 36 (mean F tracked 0.87
+  exact depth, 0.47 Depth Anything V2); orbits from 0.31 to 0.95 exact and 0.26
+  to 0.36 with the model, with 0% of the mesh off the object.
+- `add_frame` on the new engine does not return a mesh (extraction costs about
+  0.5 s); call `mesh()` when a preview needs one.
+- Harness: `--engine walk,object,object-bg`, `--reuse-depth`; the runner is
+  split into `engines.py`, `runner.py`, `scoring.py`. Walk tier has a turntable
+  and an orbit test for the engine.
+- Next, in order: wire it into the app behind the capture-mode choice (needs
+  the owner's default-mode decision) with a "clear the table" step for
+  empty-scene masks; a plate cut so a board or lazy Susan top is not fused; an
+  ISNet mask for moving-camera captures; then the board recipe and finishing
+  chain. Depth Anything V2 is now the accuracy limit (exact depth scores about
+  twice as high), which is Phase 5.
+
 ### Audit after Phase 2 (2026-12-08)
 
 A full review of the branch found 11 issues; all are fixed.

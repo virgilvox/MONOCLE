@@ -600,6 +600,13 @@ Exit: on the real turn-the-object capture, one closed body of the object only
 (no table), within tolerance of true size on the board fixture, watertight
 STL that slices cleanly.
 
+Progress (2026-12-08): items 1 (background-difference masks, masked fusion
+with edge culling), 2, and 3 are built as `ObjectScanFusion` and measured in
+[baseline/object-engine.md](baseline/object-engine.md). Two findings change
+the design above: on a moving camera the tracker should follow the whole
+scene and only fusion is masked, and the bootstrap needs no homography (the
+first masked frame becomes the world). Not yet in the app.
+
 ### Phase 4: the new UX
 
 1. Project storage and Library; opaque ids over IPC.
