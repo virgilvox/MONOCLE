@@ -69,6 +69,23 @@ describe('useLiveReconstruction mesh updates', () => {
     expect(live.liveFrameCount.value).toBe(2)
   })
 
+  it('keeps updating when notes arrive faster than reads finish', async () => {
+    const { fake, live } = startedLive()
+    fake.emit({ meshPath: 'mesh_1.ply', frameCount: 1 })
+    fake.emit({ meshPath: 'mesh_2.ply', frameCount: 2 })
+    fake.emit({ meshPath: 'mesh_3.ply', frameCount: 3 })
+    // The oldest read finishes first while newer ones are still in flight; it is
+    // newer than what is on screen, so it shows.
+    fake.resolveRead('mesh_1.ply', 1)
+    await flush()
+    expect(live.liveFrameCount.value).toBe(1)
+    fake.resolveRead('mesh_3.ply', 3)
+    await flush()
+    fake.resolveRead('mesh_2.ply', 2)
+    await flush()
+    expect(live.liveMeshData.value?.[0]).toBe(3)
+  })
+
   it('ignores a read that resolves after the scan stopped', async () => {
     const { fake, live } = startedLive()
     fake.emit({ meshPath: 'mesh_1.ply', frameCount: 1 })

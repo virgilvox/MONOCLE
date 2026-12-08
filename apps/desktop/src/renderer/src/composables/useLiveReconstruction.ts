@@ -22,9 +22,11 @@ export function useLiveReconstruction() {
   // long after Stop; the token lets late callbacks tell whether the state they
   // would touch still belongs to them.
   let liveSession = 0
-  // Highest frameCount whose mesh read has been started in this session. Reads
-  // are async and can resolve out of order, so only the newest one may land.
-  let newestRequested = 0
+  // Highest frameCount whose mesh has been shown in this session. Reads are
+  // async and can resolve out of order; a read lands only if it is newer than
+  // what is on screen. Requiring it to be the newest *requested* instead would
+  // starve the preview whenever notes arrive faster than one read takes.
+  let newestShown = 0
   const canLive = computed(() => capture.usesCamera && capture.captureStrategy === 'multi-view')
 
   const previewData = computed(() => (liveActive.value ? liveMeshData.value : capture.meshData))
@@ -45,7 +47,7 @@ export function useLiveReconstruction() {
     liveActive.value = true
     liveMeshData.value = null
     liveFrameCount.value = 0
-    newestRequested = 0
+    newestShown = 0
     // The camera stays on screen: the user is mid walk-around and needs to see
     // what they are framing. The 3D Preview tab unlocks (liveActive enables it)
     // so they can switch over and watch the mesh form whenever they choose.
@@ -74,13 +76,13 @@ export function useLiveReconstruction() {
     meshPath: string,
     frameCount: number,
   ): Promise<void> {
-    // A note from a stopped session, or older than one already requested, would
-    // put a stale mesh on screen.
-    if (session !== liveSession || frameCount <= newestRequested) return
-    newestRequested = frameCount
+    // A note from a stopped session, or no newer than the mesh on screen, would
+    // put a stale mesh up.
+    if (session !== liveSession || frameCount <= newestShown) return
     try {
       const data = await window.api.readArtifact({ path: meshPath })
-      if (session !== liveSession || frameCount !== newestRequested) return
+      if (session !== liveSession || frameCount <= newestShown) return
+      newestShown = frameCount
       liveMeshData.value = data
       liveFrameCount.value = frameCount
     } catch {
