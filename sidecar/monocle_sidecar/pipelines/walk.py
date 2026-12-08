@@ -140,6 +140,11 @@ def _fuse(
         _check(should_cancel)
         mesh = engine.add_frame(path)
         notify("progress", {"stage": "fuse", "ratio": (index + 1) / len(frame_paths), "message": path.name})
+    # An engine that defers fusion (ObjectScanFusion) fuses its last frames
+    # here; its add_frame returns no mesh.
+    finish = getattr(engine, "finish", None)
+    if finish is not None:
+        mesh = finish()
     if mesh is None or len(mesh.triangles) == 0:
         raise EmptyResult(
             "walk-around fusion produced an empty mesh: the frames may not track "

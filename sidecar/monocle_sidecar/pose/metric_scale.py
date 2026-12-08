@@ -41,7 +41,7 @@ from .scale_align import fit_scale_shift
 # and matches the TSDF voxel/truncation constants tuned for a small tabletop
 # object, rather than the arbitrary magnitude a raw unit-baseline triangulation
 # would produce.
-_TARGET_MEDIAN_DEPTH_M = 0.4
+TARGET_MEDIAN_DEPTH_M = 0.4
 # Depths outside this window are treated as invalid (0) and skipped by fusion.
 _MIN_DEPTH_M = 0.05
 _MAX_DEPTH_M = 2.0
@@ -147,7 +147,7 @@ def sample_nearest(image: np.ndarray, pts: np.ndarray) -> np.ndarray:
 def calibrate_depth_affine(
     disparity_samples: np.ndarray,
     sparse_depths: np.ndarray,
-    target_median: float = _TARGET_MEDIAN_DEPTH_M,
+    target_median: float = TARGET_MEDIAN_DEPTH_M,
     min_inliers: int = 12,
 ) -> DepthAffine | None:
     """Fit and normalize the disparity-to-depth affine from one frame pair.

@@ -22,6 +22,8 @@ monocle_sidecar/
   __main__.py        serve over stdio
   rpc.py             framing + JSON-RPC dispatch
   server.py          method wiring (health, listBackends, reconstruct, cancel)
+  jobs.py            long requests as cancellable jobs, keyed by the app's jobId
+  errors.py          typed failures whose kind reaches the app as error data
   registry.py        loads models.toml, lazy-imports backends
   params.py          RPC param validation with clear, method-naming errors
   core/
@@ -36,8 +38,17 @@ monocle_sidecar/
     export*.py       STL, PLY, GLB, 3MF, OBJ, USDZ writers
   geometry/
     two_view.py      ORB ratio matches, essential-matrix pose, pose chaining
+    pnp.py           PnP RANSAC pose from 3D-2D matches, back-projection
+    bundle.py        windowed bundle adjustment (numpy, Schur complement, Huber)
+  tracking/          the Phase 3 object engine (not yet the app's default)
+    frame.py         a frame prepared for tracking: masked ORB, depth grid, edges
+    point_map.py     map points tracked across keyframes, the bundle window
+    tracker.py       ObjectTracker: start the map, PnP placement, relocalize, adjust
+    depth_fit.py     a frame's depth against the map: scale check, per-frame affine
+    object_fusion.py ObjectScanFusion: observer + tracker + deferred masked fusion
   models/
     depth/da2_onnx.py  Depth Anything V2: weights, preprocessing, one shared session
+    mask/background_diff.py  object masks for a still camera from an empty-scene frame
   pipelines/
     cache.py         content-addressed stage outputs and per-frame arrays
     walk.py          the Object scan recipe: fuse, finish, export as cached stages
