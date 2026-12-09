@@ -29,8 +29,6 @@ export function unwrapIpcError(message: string): string {
 const RECONSTRUCT_GUIDANCE: Record<string, string> = {
   'no-frames': 'No frames to reconstruct yet. Capture a scan or import a video or photos first.',
   'too-few-frames': 'That capture is too short. Capture a longer sweep around the object.',
-  'no-background':
-    'A turned-object scan needs the empty scene first. Start a new scan and capture it before the object goes on.',
   'empty-result':
     'That capture produced no geometry. Try a slower sweep with more overlap and texture.',
   'missing-component':

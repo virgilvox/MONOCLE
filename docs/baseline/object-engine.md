@@ -11,7 +11,9 @@ python -m monocle_eval baseline --engine walk,object,object-bg --reuse-depth
 Every run, scored, is in [object-engine-runs.md](object-engine-runs.md), with
 per-frame detail in the JSON beside it. These tables include the audit fixes
 and the finish stage below; the first Phase 3 numbers are in git history
-(commit 8ab6b18).
+(commit 8ab6b18). The orbit rows and the ISNet column come from the later
+runs in [object-engine-isnet-runs.md](object-engine-isnet-runs.md), after
+finding 5 was fixed.
 
 ## What was built
 
@@ -29,8 +31,9 @@ and the finish stage below; the first Phase 3 numbers are in git history
   the depth model as a weak prior. Points seen by a single keyframe are left
   out of the solve, since they cannot inform a pose.
 - **Deferred, masked fusion.** A keyframe is fused once it leaves the window,
-  at its refined pose, with its own disparity-to-depth fit, and only on the
-  object's pixels.
+  at its refined pose, with its own disparity-to-depth fit. A turned object
+  fuses only its own pixels; a moving camera fuses the object plus a margin,
+  then drops the surface outside the object's masks (finding 5).
 
 And a finish stage, `sidecar/monocle_sidecar/finishing/`, that every Object
 scan now runs, the shipped engine's included:
@@ -43,31 +46,34 @@ scan now runs, the shipped engine's included:
   almost nothing under it within its own footprint, cut a voxel above its
   top. Plate, board, table, or a plate on a table.
 
-The harness compares three engines: `walk` (the shipped `LiveWalkFusion`),
-`object` (the new engine with the fixtures' true masks), and `object-bg` (the
-new engine with masks from `models/mask/background_diff.py`, which compares
-each frame with the empty scene; still-camera fixtures only).
+The harness compares four engines: `walk` (`LiveWalkFusion`, shipped before
+Phase 3), `object` (the new engine with the fixtures' true masks),
+`object-bg` (the new engine with masks from
+`models/mask/background_diff.py`, which compares each frame with the empty
+scene; still-camera fixtures only), and `object-isnet` (masks from the ISNet
+model, `models/mask/salient.py`).
 
 ## Results
 
 Mean F tracked (F-score at 5 mm, aligned only by the estimated camera track,
 failed runs count as 0) and frames placed, per capture mode:
 
-| mode            | depth             | shipped     | object      | object, empty-scene masks |
-| --------------- | ----------------- | ----------- | ----------- | ------------------------- |
-| orbit           | exact             | 0.61 (100%) | 0.99 (100%) | n/a                       |
-| orbit           | Depth Anything V2 | 0.54 (100%) | 0.63 (100%) | n/a                       |
-| turntable       | exact             | 0 (0%)      | 0.83 (100%) | 0.83 (100%)               |
-| turntable       | Depth Anything V2 | 0 (0%)      | 0.55 (100%) | 0.50 (100%)               |
-| turntable+board | exact             | 0.09 (99%)  | 0.91 (100%) | 0.99 (100%)               |
-| turntable+board | Depth Anything V2 | 0.04 (99%)  | 0.47 (100%) | 0.44 (100%)               |
-| turntable+mask  | exact             | 0.14 (58%)  | 0.84 (100%) | 0.92 (100%)               |
-| turntable+mask  | Depth Anything V2 | 0.14 (58%)  | 0.09 (100%) | 0.16 (100%)               |
+| mode            | depth             | shipped     | object      | empty-scene masks | ISNet masks |
+| --------------- | ----------------- | ----------- | ----------- | ----------------- | ----------- |
+| orbit           | exact             | 0.61 (100%) | 0.99 (100%) | n/a               | 0.99 (100%) |
+| orbit           | Depth Anything V2 | 0.54 (100%) | 0.64 (100%) | n/a               | 0.64 (100%) |
+| turntable       | exact             | 0 (0%)      | 0.83 (100%) | 0.83 (100%)       | 0.99 (100%) |
+| turntable       | Depth Anything V2 | 0 (0%)      | 0.55 (100%) | 0.50 (100%)       | 0.59 (100%) |
+| turntable+board | exact             | 0.09 (99%)  | 0.91 (100%) | 0.99 (100%)       | 0.99 (100%) |
+| turntable+board | Depth Anything V2 | 0.04 (99%)  | 0.47 (100%) | 0.44 (100%)       | 0.31 (100%) |
+| turntable+mask  | exact             | 0.14 (58%)  | 0.84 (100%) | 0.92 (100%)       | n/a         |
+| turntable+mask  | Depth Anything V2 | 0.14 (58%)  | 0.09 (100%) | 0.16 (100%)       | n/a         |
 
-Off the object: 0% on every exact-depth run of the object engine, 1 to 6% on
-board runs with empty-scene masks and Depth Anything V2 (56 to 79% before
-the support cut), and 0 to 13% for the shipped engine on orbits (94 to 99%
-in Phase 1).
+Off the object: 0% on every exact-depth turntable run of the object engine,
+0 to 2% on its orbits (8 to 11% on the flat book), 1 to 6% on board runs
+with empty-scene masks and Depth Anything V2 (56 to 79% before the support
+cut), and 0 to 13% for the shipped engine on orbits (94 to 99% in Phase 1).
+ISNet masks keep the plate as part of the object; see finding 8.
 
 ## What the numbers say
 
@@ -137,6 +143,17 @@ the model: 0.63 (box 0.47, mug 0.75, blob 0.31, book 1.00), exact 0.99.
 The blob stays low on tracked F (shape 0.79): its scale and placement, not
 its shape. `tests/test_object_scan.py` holds the mug above 0.5.
 
+The margin also fuses a ring of plate and table, and the support cut could
+not always find it: on the flat book the plate was 8% of the mesh, under the
+cut's 10% minimum, so the cut fell to the table and left the plate (41% of
+the mesh off the object with exact depth, 79% with the model). Since the
+masks already say what the object is, the engine now projects each fused
+vertex into the fused keyframes and keeps it only when it lands inside the
+object's mask (grown by 1 grid pixel) in at least 70% of the views that see
+it (`tracking/silhouette.py`). The object projects inside its mask from
+every view; the table beside it falls outside from most. Orbits: 0 to 2% off
+the object (book 8 to 11%), F unchanged (0.64 with the model, 0.99 exact).
+
 **6. Depth Anything V2 remains the limit elsewhere.** With exact depth the
 engine scores 0.83 to 0.99; with the model 0.38 to 0.55. On turntables the
 shape alone mostly survives (0.85 to 1.00 on box, book, mug), so what is lost
@@ -146,6 +163,20 @@ is scale and placement. That is Phase 5's job.
 near 0), as Phase 1 found. The app masks depth after inference, so it never
 feeds the model such frames; this fixture mode only tests tracking with exact
 depth.
+
+**8. ISNet masks score with the true masks, but keep the plate.** With no
+empty scene (a moving camera, or a turntable whose empty-scene step was
+skipped) the mask comes from ISNet. On orbits it matches the true masks
+(0.64 and 0.99); on plain turntables it scores higher (0.59 against 0.55
+with the model, 0.99 against 0.83 exact), since the plate it keeps turns
+with the object and gives the tracker texture. It does keep the plate in the
+mask, which leaves plate in the mesh when the support cut misses it: 42% on
+the orbit book and 45% on the turntable mug with the model, 87% on the board
+book (where the model also fuses the book into the board, F 0.08). Board
+turntables with the model fall to 0.31 (0.44 to 0.47 with the other masks).
+Phase 1 measured ISNet at 300 ms a frame on Core ML after a 35 s compile on
+first load, which onnxruntime 1.19 cannot cache between runs; through the
+harness an ISNet run takes 20 to 60 s against 8 to 12 s.
 
 Measured along the way:
 
@@ -169,11 +200,11 @@ Measured along the way:
 
 ## Not yet done
 
-- The app runs the object engine when the user says the object turns, after
-  an empty-scene step; a moving camera stays on the shipped engine until
-  finding 5 is solved. Not yet tried on a real webcam turntable.
-- A model mask (ISNet) for moving-camera captures, where there is no empty
-  scene to compare against.
+- The app runs the object engine for both choices: a moving camera with
+  ISNet masks, a turned object with empty-scene masks (ISNet when skipped).
+  Not yet tried on a real webcam capture of either.
+- ISNet keeps the plate under the object (finding 8). A depth gate or a
+  more tolerant support cut would take it out.
 - The board recipe with true scale (the board's detected plane replaces the
   estimated support), closing the base, and the rest of the finishing chain
   (Phase 3 items 4 to 6).

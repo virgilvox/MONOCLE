@@ -7,8 +7,8 @@
             decimate to the quality tier
     export  every format, in the y-up export frame, into the output folder
 
-``fuse`` is keyed by the frames' content and intrinsics, the motion, and for a
-turned object the empty-scene frames; ``finish`` by the fuse key and the
+``fuse`` is keyed by the frames' content and intrinsics, the motion, where
+the masks come from, and the empty-scene frames when they are the source; ``finish`` by the fuse key and the
 quality tier. Asking again at another quality reruns only finish
 and export; reconstructing the same frames twice reruns only export. With a
 cache folder the per-frame depth is cached as well (see ``live.DepthRunner``),
@@ -37,7 +37,8 @@ from .cache import StageCache, hash_file, stage_key
 from .scan_engine import DEFAULT_MOTION, build_engine
 
 # Bump when a stage's output changes for the same inputs.
-FUSE_VERSION = 1
+# 2: a moving camera runs the object engine with ISNet masks (finding 5).
+FUSE_VERSION = 2
 FINISH_VERSION = 2
 
 FUSED_MESH = "fused.ply"
@@ -118,15 +119,18 @@ def _default_engine(depth_cache: Path | None, motion: str) -> EngineFactory:
 
 def _fuse_params(motion: str, frames_dir: Path) -> dict[str, Any]:
     from ..models.depth.da2_onnx import resolve_model_path
+    from .scan_engine import mask_source
 
     model = Path(resolve_model_path())
+    masks = mask_source(motion, frames_dir)
     params: dict[str, Any] = {
-        "engine": "live-walk" if motion == "camera" else "object-scan",
+        "engine": "object-scan",
         "motion": motion,
         "depth_model": model.name,
         "depth_model_bytes": model.stat().st_size if model.exists() else 0,
+        "masks": masks,
     }
-    if motion == "object":
+    if masks == "empty-scene":
         params["background"] = [hash_file(path) for path in list_background(frames_dir)]
     return params
 

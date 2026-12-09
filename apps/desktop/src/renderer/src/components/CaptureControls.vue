@@ -24,6 +24,7 @@ const emit = defineEmits<{
   toggle: []
   capture: []
   captureEmptyScene: []
+  skipEmptyScene: []
   'update:liveEnabled': [value: boolean]
   'update:motion': [value: CaptureMotion]
 }>()
@@ -74,6 +75,14 @@ const emit = defineEmits<{
           <p class="faint hint">
             Take the object away, leaving the turntable and camera exactly where they are. What
             differs from this picture is what gets scanned.
+          </p>
+          <button class="big" :disabled="capturingEmptyScene" @click="emit('skipEmptyScene')">
+            <Icon name="skip" :size="15" />
+            Skip, the object stays put
+          </button>
+          <p class="faint hint">
+            Without the empty scene a model picks out the object, which is slower and may keep your
+            hand or the turntable.
           </p>
         </template>
         <template v-else>

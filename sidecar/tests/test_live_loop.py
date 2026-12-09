@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from monocle_sidecar import live, server
+from monocle_sidecar.tracking import object_fusion
 from monocle_sidecar.outputs import mesh_export
 
 
@@ -34,7 +35,7 @@ def _stage(frames: Path, index: int) -> None:
 
 
 def test_frames_landing_out_of_order_are_all_fused(monkeypatch, tmp_path):
-    monkeypatch.setattr(live, "LiveWalkFusion", _FakeFusion)
+    monkeypatch.setattr(object_fusion, "ObjectScanFusion", _FakeFusion)
     monkeypatch.setattr(live, "DepthRunner", lambda **_kwargs: None)
     monkeypatch.setattr(mesh_export, "write_preview", lambda mesh, path: path.write_text("ply"))
     monkeypatch.setattr(server.time, "sleep", lambda _s: None)
@@ -63,7 +64,7 @@ def test_frames_landing_out_of_order_are_all_fused(monkeypatch, tmp_path):
 
 
 def test_a_partial_staging_file_is_not_a_frame(monkeypatch, tmp_path):
-    monkeypatch.setattr(live, "LiveWalkFusion", _FakeFusion)
+    monkeypatch.setattr(object_fusion, "ObjectScanFusion", _FakeFusion)
     monkeypatch.setattr(live, "DepthRunner", lambda **_kwargs: None)
     monkeypatch.setattr(mesh_export, "write_preview", lambda mesh, path: path.write_text("ply"))
     monkeypatch.setattr(server.time, "sleep", lambda _s: None)
@@ -78,18 +79,3 @@ def test_a_partial_staging_file_is_not_a_frame(monkeypatch, tmp_path):
     # No frame arrived, so no engine was even built.
     assert _FakeFusion.last is None
     assert result == {"cancelled": True, "frameCount": 0}
-
-
-def test_a_turned_object_without_the_empty_scene_fails_the_live_job(monkeypatch, tmp_path):
-    import pytest
-
-    from monocle_sidecar.errors import NoBackground
-
-    monkeypatch.setattr(live, "DepthRunner", lambda **_kwargs: None)
-    monkeypatch.setattr(server.time, "sleep", lambda _s: None)
-    frames = tmp_path / "frames"
-    frames.mkdir()
-    _stage(frames, 0)
-    params = {"framesDir": str(frames), "outputDir": str(tmp_path / "out"), "motion": "object"}
-    with pytest.raises(NoBackground):
-        server._run_live(params, _Notes(), lambda: False)

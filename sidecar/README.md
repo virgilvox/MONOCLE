@@ -40,16 +40,20 @@ monocle_sidecar/
     two_view.py      ORB ratio matches, essential-matrix pose, pose chaining
     pnp.py           PnP RANSAC pose from 3D-2D matches, back-projection
     bundle.py        windowed bundle adjustment (numpy, Schur complement, Huber)
-  tracking/          the object engine, used when the object turns
+  tracking/          the object engine, used by every Object scan
     frame.py         a frame prepared for tracking: masked ORB, depth grid, edges
     point_map.py     map points tracked across keyframes, the bundle window
     guided.py        match map points to keypoints near where a pose projects them
     tracker.py       ObjectTracker: start the map, seed and refine PnP, relocalize, adjust
     depth_fit.py     a frame's depth against the map: scale check, per-frame affine
     object_fusion.py ObjectScanFusion: observer + tracker + deferred masked fusion
+    silhouette.py    drop fused surface outside the object's masks (moving camera)
   models/
+    weights.py       find a model's ONNX weights: override, cache, download
     depth/da2_onnx.py  Depth Anything V2: weights, preprocessing, one shared session
     mask/background_diff.py  object masks for a still camera from an empty-scene frame
+    mask/isnet_onnx.py ISNet salient-object model (AGPL conversion), one shared session
+    mask/salient.py  object masks from ISNet when there is no empty scene
   finishing/         stages from fused mesh to printable object (plan section 4.6)
     support_plane.py the axis the cameras circled; the plane the object stands on
     crop.py          drop what lies far from that axis (walls, distant table)
@@ -60,7 +64,8 @@ monocle_sidecar/
     walk.py          the Object scan recipe: fuse, finish, export as cached stages
     scan_engine.py   the fusion engine for what moved (camera or object), shared
                      by the recipe and the live preview
-  live.py            LiveWalkFusion, the Object scan engine for a moving camera
+  live.py            DepthRunner, and LiveWalkFusion (the engine before Phase 3,
+                     kept as the harness's comparison baseline)
   backends/
     base.py          the Backend interface (+ require_mesh_output guard)
     depth_anything_v2.py

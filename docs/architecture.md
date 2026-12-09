@@ -33,10 +33,14 @@ backends, never editing the engine.
 
 ## Scanning methods (backends)
 
-- **Markerless walk-around (shipping default).** The `LiveWalkFusion` engine:
-  ORB visual-odometry pose plus Depth Anything V2 depth fused into an Open3D
-  TSDF, in the sidecar. Depth Anything 3 multi-view is an optional downloaded
-  pack, selectable in Advanced.
+- **Object scan (default).** The `ObjectScanFusion` engine in
+  `sidecar/monocle_sidecar/tracking/`: ORB tracking against a triangulated map
+  with windowed bundle adjustment, Depth Anything V2 depth fitted per frame,
+  and masked Open3D TSDF fusion. The user says what moves: a moving camera
+  tracks the whole scene and masks with ISNet; a turned object tracks only
+  itself and masks against an empty-scene picture (ISNet if skipped).
+  `pipelines/scan_engine.py` makes that choice. Depth Anything 3 multi-view is
+  an optional downloaded pack, selectable in Advanced.
 - **Object sweep.** Same models, object-centric capture with masking.
 - **Turntable.** Fixed camera, known step angles for pose, object on a motor.
 - **Marker mat (fallback).** ChArUco/AprilTag pose plus silhouette carving or

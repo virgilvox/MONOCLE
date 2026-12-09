@@ -49,6 +49,9 @@ export const useCaptureStore = defineStore('capture', () => {
   const frameCount = ref(0)
   // Empty-scene images staged for a turn-the-object scan.
   const backgroundCount = ref(0)
+  // The user skipped the empty scene (the object was already in place). The
+  // sidecar then masks the object with a model instead of the difference.
+  const emptySceneSkipped = ref(false)
   const scanning = ref(false)
   const sessionId = ref<string | null>(null)
 
@@ -117,8 +120,17 @@ export const useCaptureStore = defineStore('capture', () => {
   const usesCamera = computed(() => captureStrategy.value !== 'synthetic')
   /** True while a turn-the-object scan still needs its empty-scene images. */
   const needsEmptyScene = computed(
-    () => scanning.value && sessionMotion.value === 'object' && backgroundCount.value === 0,
+    () =>
+      scanning.value &&
+      sessionMotion.value === 'object' &&
+      backgroundCount.value === 0 &&
+      !emptySceneSkipped.value,
   )
+
+  /** Go on without the empty scene. Only while it is being asked for. */
+  function skipEmptyScene(): void {
+    if (needsEmptyScene.value) emptySceneSkipped.value = true
+  }
 
   function selectPreset(id: string): void {
     if (scanning.value) return
@@ -178,6 +190,7 @@ export const useCaptureStore = defineStore('capture', () => {
   async function beginScan(): Promise<void> {
     frameCount.value = 0
     backgroundCount.value = 0
+    emptySceneSkipped.value = false
     sessionMotion.value = effectiveMotion.value
     result.value = null
     meshData.value = null
@@ -286,6 +299,7 @@ export const useCaptureStore = defineStore('capture', () => {
     importing.value = true
     frameCount.value = 0
     backgroundCount.value = 0
+    emptySceneSkipped.value = false
     sessionMotion.value = 'camera'
     result.value = null
     meshData.value = null
@@ -344,6 +358,7 @@ export const useCaptureStore = defineStore('capture', () => {
     usesMotion,
     needsEmptyScene,
     backgroundCount,
+    skipEmptyScene,
     setMotion,
     stageBackground,
     backendOverride,

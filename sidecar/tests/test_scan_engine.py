@@ -7,9 +7,9 @@ import pytest
 from PIL import Image
 
 from monocle_sidecar.core.project import background_name, list_background, list_frames
-from monocle_sidecar.errors import InvalidParams, NoBackground
+from monocle_sidecar.errors import InvalidParams
 from monocle_sidecar.pipelines import scan_engine
-from monocle_sidecar.pipelines.scan_engine import PreviewThrottle, background_masks, require_motion
+from monocle_sidecar.pipelines.scan_engine import PreviewThrottle, background_masks, mask_source, require_motion
 
 
 def test_motion_defaults_to_a_moving_camera():
@@ -30,9 +30,14 @@ def test_empty_scene_frames_are_not_capture_frames(tmp_path):
     assert [p.name for p in list_background(tmp_path)] == ["background_00000.png", "background_00001.png"]
 
 
-def test_a_turned_object_needs_the_empty_scene(tmp_path):
-    with pytest.raises(NoBackground, match="background_00000.png"):
-        background_masks(tmp_path)
+def test_masks_come_from_the_empty_scene_only_for_a_turned_object_that_has_one(tmp_path):
+    # A moving camera has no still background; a skipped empty scene leaves
+    # nothing to compare against. Both fall back to ISNet.
+    assert mask_source("camera", tmp_path) == "isnet"
+    assert mask_source("object", tmp_path) == "isnet"
+    (tmp_path / background_name(0)).write_bytes(b"png")
+    assert mask_source("object", tmp_path) == "empty-scene"
+    assert mask_source("camera", tmp_path) == "isnet"
 
 
 def test_masks_come_from_the_median_empty_scene(tmp_path):
@@ -57,31 +62,33 @@ def test_masks_come_from_the_median_empty_scene(tmp_path):
     assert mask[70, 85] and not mask[25, 25]
 
 
-def test_each_motion_builds_its_engine(monkeypatch, tmp_path):
-    built = {}
+def test_each_motion_builds_the_object_engine_with_its_masks(monkeypatch, tmp_path):
+    built = []
 
-    class Fake:
+    class ObjectScanFusion:
         def __init__(self, **kwargs) -> None:
-            built[type(self).__name__] = kwargs
+            built.append(kwargs)
 
-    class LiveWalkFusion(Fake):
-        pass
-
-    class ObjectScanFusion(Fake):
-        pass
-
-    from monocle_sidecar import live
+    from monocle_sidecar.models.mask.salient import SalientMask
     from monocle_sidecar.tracking import object_fusion
 
-    monkeypatch.setattr(live, "LiveWalkFusion", LiveWalkFusion)
     monkeypatch.setattr(object_fusion, "ObjectScanFusion", ObjectScanFusion)
-    monkeypatch.setattr(scan_engine, "background_masks", lambda _dir: "masks")
+    monkeypatch.setattr(scan_engine, "background_masks", lambda _dir: "empty-scene masks")
 
     scan_engine.build_engine("camera", tmp_path, "runner")
+    scan_engine.build_engine("object", tmp_path, "runner")  # empty scene skipped
+    (tmp_path / background_name(0)).write_bytes(b"png")
     scan_engine.build_engine("object", tmp_path, "runner")
-    assert built["LiveWalkFusion"] == {"depth_runner": "runner", "frames_dir": tmp_path}
-    assert built["ObjectScanFusion"]["mask_provider"] == "masks"
-    assert built["ObjectScanFusion"]["track_on"] == "object"
+    camera, skipped, turned = built
+    assert camera["track_on"] == "scene" and isinstance(camera["mask_provider"], SalientMask)
+    assert skipped["track_on"] == "object" and isinstance(skipped["mask_provider"], SalientMask)
+    assert turned["track_on"] == "object" and turned["mask_provider"] == "empty-scene masks"
+    assert all(b["depth_runner"] == "runner" and b["frames_dir"] == tmp_path for b in built)
+
+
+def test_an_unknown_motion_builds_nothing(tmp_path):
+    with pytest.raises(InvalidParams):
+        scan_engine.build_engine("turntable", tmp_path, "runner")
 
 
 class _Clock:
@@ -128,10 +135,13 @@ def test_the_fuse_key_names_the_motion_and_the_empty_scene(monkeypatch, tmp_path
     )
     camera = walk._fuse_params("camera", tmp_path)
     assert camera["motion"] == "camera" and "background" not in camera
+    assert camera["masks"] == "isnet"
+    skipped = walk._fuse_params("object", tmp_path)
+    assert skipped["masks"] == "isnet" and skipped != camera
 
     Image.fromarray(np.zeros((4, 4, 3), np.uint8)).save(tmp_path / background_name(0))
     first = walk._fuse_params("object", tmp_path)
     Image.fromarray(np.full((4, 4, 3), 9, np.uint8)).save(tmp_path / background_name(0))
     second = walk._fuse_params("object", tmp_path)
-    assert first["engine"] == "object-scan"
+    assert first["engine"] == "object-scan" and first["masks"] == "empty-scene"
     assert first["background"] != second["background"]

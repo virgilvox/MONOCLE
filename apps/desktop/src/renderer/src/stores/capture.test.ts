@@ -304,6 +304,29 @@ describe('what moves during the scan', () => {
     }
   })
 
+  it('lets a turned-object scan skip the empty scene, until the next scan', async () => {
+    const { reconstruct, stageFrame } = fakeApi()
+    try {
+      const store = useCaptureStore()
+      store.skipEmptyScene() // nothing to skip before a scan asks for it
+      store.setMotion('object')
+      await store.beginScan()
+      expect(store.needsEmptyScene).toBe(true)
+      store.skipEmptyScene()
+      expect(store.needsEmptyScene).toBe(false)
+      expect(stageFrame).not.toHaveBeenCalled()
+      await store.endScan()
+      await store.runReconstruction()
+      // Still a turned object: the sidecar masks it with a model instead.
+      expect(reconstruct).toHaveBeenCalledWith(expect.objectContaining({ motion: 'object' }))
+
+      await store.beginScan()
+      expect(store.needsEmptyScene).toBe(true)
+    } finally {
+      dropApi()
+    }
+  })
+
   it('reconstructs imported media as a moving camera, which needs no empty scene', async () => {
     const { reconstruct } = fakeApi()
     try {

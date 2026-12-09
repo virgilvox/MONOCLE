@@ -607,10 +607,16 @@ the design above: on a moving camera the tracker should follow the whole
 scene and only fusion is masked, and the bootstrap needs no homography (the
 first masked frame becomes the world). In the app since 2026-12-08 for
 turned objects: the user picks what moves per scan, and turning the object
-starts with an empty-scene step. A moving camera stays on the shipped engine
-until finding 5 in the write-up is solved. The finishing chain's crop and
-floor removal (section 4.6 steps 1 and 2) are built from the camera path
-alone and run in every Object scan.
+starts with an empty-scene step. The finishing chain's crop and floor
+removal (section 4.6 steps 1 and 2) are built from the camera path alone and
+run in every Object scan.
+
+Progress (2026-12-09): finding 5 is solved (a moving camera fuses the object
+plus a margin, then drops surface outside its masks; orbits with the model
+0.38 to 0.64 against 0.54 shipped), so both capture choices now run the
+object engine. ISNet masks moving-camera scans and turntables whose empty
+scene was skipped (item 1's model mask; no depth cut yet). It keeps the
+plate under the object, which the support cut does not always remove.
 
 ### Phase 4: the new UX
 

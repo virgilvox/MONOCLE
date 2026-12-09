@@ -47,7 +47,6 @@ export type ErrorKind =
   | 'invalid-params'
   | 'no-frames'
   | 'too-few-frames'
-  | 'no-background'
   | 'empty-result'
   | 'missing-component'
   | 'missing-model'

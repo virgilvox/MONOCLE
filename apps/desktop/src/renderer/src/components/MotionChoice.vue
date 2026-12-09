@@ -5,7 +5,7 @@ import type { IconName } from './icons/registry'
 
 /**
  * Asks what will move during an Object scan. The user decides per scan; the
- * app runs a different engine for each (see sidecar pipelines/scan_engine.py).
+ * sidecar tracks and masks differently for each (pipelines/scan_engine.py).
  */
 defineProps<{
   motion: CaptureMotion

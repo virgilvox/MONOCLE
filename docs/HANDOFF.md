@@ -41,7 +41,7 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
-### What's left (as of 2026-12-08, commit 2411c8c)
+### What's left (as of 2026-12-09)
 
 The branch `overhaul/phase-0` holds Phases 0 to 3 so far, committed and not
 pushed. Remaining work, in the order it should happen:
@@ -51,23 +51,21 @@ pushed. Remaining work, in the order it should happen:
    with `MONOCLE_KEEP_SESSIONS=1`, then `score-capture`. The empty-scene mask
    and the turn gate (`MIN_TURN_CHANGE` 0.45 in `lib/frameChange.ts`) are
    tuned on renders only.
-2. **Finding 5.** The object engine's fusion loses to the shipped engine on
-   orbits with Depth Anything V2 depth (0.38 against 0.54). Fix it before
-   "Move the camera" switches engines. See
-   [baseline/object-engine.md](baseline/object-engine.md).
-3. **ISNet mask model.** AGPL is fine now, so the Hugging Face ISNet ONNX can
-   ship; no weight conversion needed. Use it for moving-camera scans and for
-   turntables where the user skips the empty scene. Benchmark it on Core ML
-   against the Phase 1 numbers.
-4. **Rest of Phase 3.** ChArUco board recipe and in-app board PDF (waits on
+2. ~~Finding 5~~ and ~~ISNet~~: done 2026-12-09, see "Finding 5 and ISNet"
+   below. What they left: ISNet keeps the plate under the object, which stays
+   in the mesh when the support cut misses it (finding 8 in
+   [baseline/object-engine.md](baseline/object-engine.md)); and ISNet's 35 s
+   Core ML compile lands on the first masked frame of each app session (warm
+   it at startup, or cache the compiled model once onnxruntime can).
+3. **Rest of Phase 3.** ChArUco board recipe and in-app board PDF (waits on
    open decision 5), snapshot relief with a solid back, the finishing chain
    after crop and floor removal (close, flat base, scale, orient, validate;
    plan section 4.6), and the flip pass merge.
-5. **Phase 2 leftovers.** Snapshot and DA3 recipes onto the stage cache; live
+4. **Phase 2 leftovers.** Snapshot and DA3 recipes onto the stage cache; live
    as the walk recipe on a growing project instead of `_run_live`.
-6. **Phase 4 UX**, **Phase 5 acceleration and models**, **Phase 6 depth
+5. **Phase 4 UX**, **Phase 5 acceleration and models**, **Phase 6 depth
    cameras**, as written in the plan.
-7. **Known issues** below: the broken dev fp32 wasm fallback model download,
+6. **Known issues** below: the broken dev fp32 wasm fallback model download,
    live-depth range robustness, ASAR integrity in the fuses.
 
 Open decisions for the owner (plan section 11): macOS floor (12 or 14), release
@@ -168,13 +166,17 @@ The engine is built, measured, and in the app for turned objects. Read
   `reconstruct` and `liveReconstruct`. Turning the object starts with an
   empty-scene step: five frames staged as `background_NNNNN.png` (session
   `stageFrame` with `kind: 'background'`), whose median is both the keyframe
-  gate's reference and the sidecar's mask source. The gate then measures the
+  gate's reference and the sidecar's mask source. The step can be skipped
+  ("Skip, the object stays put"); the sidecar then masks with ISNet and the
+  keyframe gate measures whole-frame change, so frames come less often. The gate then measures the
   changed share of the object's region (`lib/frameChange.ts`, a frame every
   6 to 8 degrees of turn) instead of whole-frame change, which kept a mug
-  frame only every 25 to 30 degrees. `pipelines/scan_engine.py` picks the
-  engine: `camera` stays on LiveWalkFusion (finding 5), `object` runs
-  ObjectScanFusion with background-difference masks, `no-background` if the
-  empty scene is missing. Imported media always runs as `camera`.
+  frame only every 25 to 30 degrees. `pipelines/scan_engine.py` runs
+  ObjectScanFusion for both: `camera` tracks the scene with ISNet masks,
+  `object` tracks the object with background-difference masks, or ISNet
+  masks when the empty scene was skipped (the `no-background` error kind is
+  gone). Imported media always runs as `camera`. LiveWalkFusion stays only
+  as the harness's baseline.
   `tests/test_turntable_scan.py` (walk tier) runs a turntable capture with
   the real model through the backend: the object engine returns the box, the
   shipped engine fails. Not yet tried on a real webcam turntable.
@@ -213,6 +215,30 @@ The engine is built, measured, and in the app for turned objects. Read
   and the rest of the finishing chain (flat base, scale, orientation,
   validation). Depth Anything V2 is the accuracy limit elsewhere, which is
   Phase 5.
+
+### Finding 5 and ISNet (2026-12-09)
+
+- **Finding 5 solved.** The object engine lost to the shipped engine on Depth
+  Anything V2 orbits because it fused only the object's pixels: the
+  background near the silhouette is what carves the model's depth errors out
+  of the volume. A moving camera now fuses the object plus an 8 grid pixel
+  margin (`FUSE_MARGIN_PX`, `tracking/frame.py`), then drops fused surface
+  outside the object's masks in most views (`tracking/silhouette.py`).
+  Orbits with the model 0.38 to 0.64 (shipped 0.54), exact 0.97 to 0.99,
+  0 to 2% off the object. The diagnosis (per-frame depth equal in both
+  engines, the finish stage not involved, one setting at a time) is in
+  finding 5.
+- **ISNet** (`models/mask/isnet_onnx.py`, `models/mask/salient.py`) masks
+  moving-camera scans and turntables without an empty scene. It scores with
+  the true masks (orbits 0.64, turntables 0.59 with the model) but keeps the
+  plate as part of the object (finding 8). Weight lookup for every model is
+  in `models/weights.py`; `MONOCLE_ISNET_ONNX` overrides the ISNet file.
+- The harness has an `object-isnet` engine; the runs are in
+  [baseline/object-engine-isnet-runs.md](baseline/object-engine-isnet-runs.md).
+  The full `walk,object,object-bg` table in object-engine-runs.md predates
+  this and was not rerun (turntable code paths did not change).
+- Every default-recipe walk test now runs ISNet, so CI's `sidecar-walk` job
+  downloads it from Hugging Face next to Depth Anything V2.
 
 ### Audit after Phase 3 (2026-12-08)
 

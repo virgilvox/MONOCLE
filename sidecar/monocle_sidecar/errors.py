@@ -33,12 +33,6 @@ class TooFewFrames(ScanError):
     kind = "too-few-frames"
 
 
-class NoBackground(ScanError):
-    """A turn-the-object scan has no empty-scene frames to compute masks from."""
-
-    kind = "no-background"
-
-
 class EmptyResult(ScanError):
     """The method ran but produced no geometry: frames did not track or overlap."""
 
@@ -68,7 +62,6 @@ KINDS = (
     "invalid-params",
     "no-frames",
     "too-few-frames",
-    "no-background",
     "empty-result",
     "missing-component",
     "missing-model",

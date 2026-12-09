@@ -9,7 +9,7 @@
 import type { CaptureMotion } from '@monoclejs/protocol'
 
 /** The only backend that can scan an object turning in front of a still camera
- * (its sidecar engine masks the object against the empty scene). */
+ * (its sidecar engine masks the object against the empty scene, or with ISNet). */
 export const TURNED_OBJECT_BACKEND = 'depth-anything-v2-walk'
 
 /**

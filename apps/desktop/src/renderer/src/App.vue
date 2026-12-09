@@ -152,6 +152,12 @@ async function onCaptureEmptyScene(): Promise<void> {
   if (await captureEmptyScene()) startCapturing()
 }
 
+function onSkipEmptyScene(): void {
+  if (!capture.needsEmptyScene) return
+  capture.skipEmptyScene()
+  startCapturing()
+}
+
 async function stopScan(): Promise<void> {
   stopLoop()
   stopLive()
@@ -344,6 +350,7 @@ async function onCancelReconstruct(): Promise<void> {
             @toggle="toggleScan"
             @capture="onManualCapture"
             @capture-empty-scene="onCaptureEmptyScene"
+            @skip-empty-scene="onSkipEmptyScene"
             @update:live-enabled="liveEnabled = $event"
             @update:motion="capture.setMotion"
           />
