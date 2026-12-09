@@ -52,6 +52,8 @@ class Frame:
     ``intr``, and ``grid_mask`` are on the depth grid, ``step`` pixels apart.
     ``grid_mask`` is the region to fuse: the eroded object mask, or the object
     plus a margin (see ``FUSE_MARGIN_PX``); None without a mask provider.
+    ``object_grid`` is the object mask itself on the grid, for the silhouette
+    check after fusion (:mod:`.silhouette`).
     """
 
     index: int
@@ -63,6 +65,7 @@ class Frame:
     rgb: np.ndarray
     intr: dict
     grid_mask: np.ndarray | None
+    object_grid: np.ndarray | None = None
 
 
 class FrameObserver:
@@ -114,6 +117,7 @@ class FrameObserver:
         keypoints, descriptors = self._orb.detectAndCompute(gray, detect_mask)
 
         grid_mask = None
+        grid = None
         if mask is not None:
             grid = mask[::step, ::step][: disparity.shape[0], : disparity.shape[1]]
             if self._fuse_region == "around-object":
@@ -133,6 +137,7 @@ class FrameObserver:
             rgb=rgb_grid,
             intr=intr,
             grid_mask=grid_mask,
+            object_grid=grid,
         )
 
 

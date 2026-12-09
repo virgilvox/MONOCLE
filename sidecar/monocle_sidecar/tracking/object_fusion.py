@@ -20,7 +20,9 @@ matches), objects with few features of their own, and exports that are 94 to
   carve free space in front of the table and wall, and that is what removes
   the depth model's errors at the object. Fusing the object alone on Depth
   Anything V2 orbits scored F 0.38 against 0.63 with the margin (finding 5).
-  ``"scene"`` fuses every pixel. :meth:`finish` fuses the rest.
+  The margin's table and plate are then taken out of the mesh by projecting
+  it into the fused keyframes' masks (:mod:`.silhouette`). ``"scene"`` fuses
+  every pixel and keeps it. :meth:`finish` fuses the rest.
 
 Interface: ``add_frame``, ``placed_poses``, and ``frame_count`` as on
 LiveWalkFusion, plus ``mesh`` and ``finish``. Unlike LiveWalkFusion,
@@ -41,6 +43,7 @@ from ..fusion.frames import PosedDepthFrame
 from .depth_fit import frame_affine, relative_scale
 from .frame import FrameObserver, MaskProvider, drop_depth_edges
 from .point_map import Keyframe
+from .silhouette import SilhouetteView, grow, keep_inside_silhouettes
 from .tracker import ObjectTracker
 
 
@@ -82,6 +85,10 @@ class ObjectScanFusion:
             depth_runner = DepthRunner(frames_dir=frames_dir)
         track_masked = track_on == "object" and mask_provider is not None
         self._fuse_masked = fuse_on != "scene" and mask_provider is not None
+        # Fused keyframes' masks, kept only when the margin fuses surroundings
+        # that the silhouette check has to take out again.
+        self._carve_margin = fuse_on == "around-object" and mask_provider is not None
+        self._views: list[SilhouetteView] = []
         fuse_region = "around-object" if fuse_on == "around-object" else "object"
         self._observer = FrameObserver(cv2, depth_runner, mask_provider, n_features, track_masked, fuse_region)
         self._tracker = ObjectTracker(cv2, start_on_object=track_masked, **tracking)
@@ -108,14 +115,14 @@ class ObjectScanFusion:
 
     def mesh(self) -> Any:
         """The surface fused so far, or None before the first keyframe settles."""
-        return self._volume.extract()
+        return keep_inside_silhouettes(self._volume.extract(), self._views)
 
     def finish(self) -> Any:
         """Fuse every keyframe still in the window and return the final mesh."""
         for keyframe in self._tracker.map.keyframes:
             if not keyframe.fused:
                 self._fuse(keyframe)
-        return self._volume.extract()
+        return keep_inside_silhouettes(self._volume.extract(), self._views)
 
     def _fuse(self, keyframe: Keyframe) -> None:
         frame = keyframe.frame
@@ -143,4 +150,8 @@ class ObjectScanFusion:
         self._volume.integrate(
             PosedDepthFrame(depth=depth, intrinsics=frame.intr, pose=keyframe.cfw, color=frame.rgb)
         )
+        if self._carve_margin and frame.object_grid is not None:
+            k_grid = frame.k.copy()
+            k_grid[:2] /= frame.step
+            self._views.append(SilhouetteView(np.array(keyframe.cfw), k_grid, grow(frame.object_grid)))
         self.depth_scales[keyframe.index] = relative_scale(affine, shared, frame.disparity)
