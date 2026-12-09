@@ -41,6 +41,39 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
+### What's left (as of 2026-12-08, commit 2411c8c)
+
+The branch `overhaul/phase-0` holds Phases 0 to 3 so far, committed and not
+pushed. Remaining work, in the order it should happen:
+
+1. **Real captures (needs the owner at the camera).** One webcam turntable
+   scan with "Turn the object", plus the three Phase 1 captures. Run the app
+   with `MONOCLE_KEEP_SESSIONS=1`, then `score-capture`. The empty-scene mask
+   and the turn gate (`MIN_TURN_CHANGE` 0.45 in `lib/frameChange.ts`) are
+   tuned on renders only.
+2. **Finding 5.** The object engine's fusion loses to the shipped engine on
+   orbits with Depth Anything V2 depth (0.38 against 0.54). Fix it before
+   "Move the camera" switches engines. See
+   [baseline/object-engine.md](baseline/object-engine.md).
+3. **ISNet mask model.** AGPL is fine now, so the Hugging Face ISNet ONNX can
+   ship; no weight conversion needed. Use it for moving-camera scans and for
+   turntables where the user skips the empty scene. Benchmark it on Core ML
+   against the Phase 1 numbers.
+4. **Rest of Phase 3.** ChArUco board recipe and in-app board PDF (waits on
+   open decision 5), snapshot relief with a solid back, the finishing chain
+   after crop and floor removal (close, flat base, scale, orient, validate;
+   plan section 4.6), and the flip pass merge.
+5. **Phase 2 leftovers.** Snapshot and DA3 recipes onto the stage cache; live
+   as the walk recipe on a growing project instead of `_run_live`.
+6. **Phase 4 UX**, **Phase 5 acceleration and models**, **Phase 6 depth
+   cameras**, as written in the plan.
+7. **Known issues** below: the broken dev fp32 wasm fallback model download,
+   live-depth range robustness, ASAR integrity in the fuses.
+
+Open decisions for the owner (plan section 11): macOS floor (12 or 14), release
+grouping (suggested 1.1.2, 1.2, 2.0), and whether a printable ChArUco sheet is
+part of the product. Nothing has been pushed or released from this branch.
+
 ### Phase 0 status (branch `overhaul/phase-0`)
 
 Done, each with tests:
@@ -83,8 +116,8 @@ Done. Read [baseline/README.md](baseline/README.md) for the numbers.
 - Decisions the data made: the Core ML provider (onnxruntime 1.19) slows depth
   down, so "CPU only" stays true and Phase 5 should look at WebGPU or native
   Core ML for depth; ISNet on Core ML is the mask model (BiRefNet-lite is out,
-  and the ISNet ONNX on Hugging Face is labeled AGPL, so convert upstream
-  Apache weights); turning the object needs mask plus PnP (Phase 3), a mask
+  and the ISNet ONNX on Hugging Face is labeled AGPL, which the owner has
+  since accepted); turning the object needs mask plus PnP (Phase 3), a mask
   alone is not enough; apply masks to depth after inference, not to the image.
 - Still open: three real webcam captures (needs a person at the camera; run
   the app with `MONOCLE_KEEP_SESSIONS=1`).
