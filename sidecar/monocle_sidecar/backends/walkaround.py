@@ -47,6 +47,7 @@ from ..core.project import read_intrinsics, require_frames
 from ..errors import EmptyResult, TooFewFrames
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..params import require_params
+from ..pipelines.scan_engine import DEFAULT_MOTION, require_motion
 from .base import Backend, BackendConfig, Cancelled, Notify, ShouldCancel, require_mesh_output
 
 
@@ -106,20 +107,35 @@ class WalkaroundBackend(Backend):
         if self._estimator is None:
             cache_dir = Path(params["cacheDir"]) if params.get("cacheDir") else None
             return self._reconstruct_live(
-                frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel, cache_dir
+                frame_paths,
+                frames_dir,
+                out_dir,
+                quality,
+                want_color,
+                notify,
+                should_cancel,
+                cache_dir,
+                require_motion(params),
             )
         return self._reconstruct_two_pass(
             frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel
         )
 
     def _reconstruct_live(
-        self, frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel, cache_dir=None
+        self,
+        frame_paths,
+        frames_dir,
+        out_dir,
+        quality,
+        want_color,
+        notify,
+        should_cancel,
+        cache_dir=None,
+        motion=DEFAULT_MOTION,
     ) -> dict[str, Any]:
-        """The working reference (commit 90f5cd9): fuse the whole walk-around with
-        LiveWalkFusion, run as cached stages (``pipelines/walk.py``). It calibrates
-        one depth affine on the first pair it actually places, tracks each frame
-        against the last placed frame, and integrates nothing on a tracking
-        failure, so the volume converges to a single body instead of a smear."""
+        """Run the cached stages (``pipelines/walk.py``) with the engine for
+        ``motion``: LiveWalkFusion for a moving camera (the working reference
+        from commit 90f5cd9), ObjectScanFusion for a turned object."""
         from ..pipelines.walk import run_walk_recipe
 
         return run_walk_recipe(
@@ -132,6 +148,7 @@ class WalkaroundBackend(Backend):
             should_cancel,
             cache_dir=cache_dir,
             engine_factory=self._fusion_factory,
+            motion=motion,
         )
 
     def _reconstruct_two_pass(

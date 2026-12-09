@@ -1,0 +1,137 @@
+"""Choosing the fusion engine by what moved during capture."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from monocle_sidecar.core.project import background_name, list_background, list_frames
+from monocle_sidecar.errors import InvalidParams, NoBackground
+from monocle_sidecar.pipelines import scan_engine
+from monocle_sidecar.pipelines.scan_engine import PreviewThrottle, background_masks, require_motion
+
+
+def test_motion_defaults_to_a_moving_camera():
+    assert require_motion({}) == "camera"
+    assert require_motion({"motion": None}) == "camera"
+    assert require_motion({"motion": "object"}) == "object"
+
+
+def test_an_unknown_motion_is_refused():
+    with pytest.raises(InvalidParams, match="motion must be one of camera, object"):
+        require_motion({"motion": "turntable"})
+
+
+def test_empty_scene_frames_are_not_capture_frames(tmp_path):
+    for name in ("frame_00000.png", background_name(1), background_name(0)):
+        (tmp_path / name).write_bytes(b"png")
+    assert [p.name for p in list_frames(tmp_path)] == ["frame_00000.png"]
+    assert [p.name for p in list_background(tmp_path)] == ["background_00000.png", "background_00001.png"]
+
+
+def test_a_turned_object_needs_the_empty_scene(tmp_path):
+    with pytest.raises(NoBackground, match="background_00000.png"):
+        background_masks(tmp_path)
+
+
+def test_masks_come_from_the_median_empty_scene(tmp_path):
+    pytest.importorskip("cv2")
+    rng = np.random.default_rng(3)
+    scene = rng.integers(60, 200, (120, 160, 3), dtype=np.uint8)
+    for index in range(3):
+        noisy = np.clip(scene.astype(int) + rng.integers(-3, 4, scene.shape), 0, 255).astype(np.uint8)
+        Image.fromarray(noisy).save(tmp_path / background_name(index))
+    # Someone's hand passed through one empty-scene frame; the median drops it.
+    with Image.open(tmp_path / background_name(1)) as handle:
+        hand = np.asarray(handle).copy()
+    hand[10:40, 10:40] = 250
+    Image.fromarray(hand).save(tmp_path / background_name(1))
+
+    masks = background_masks(tmp_path)
+    assert masks(None, scene) is None  # nothing in view
+    frame = scene.copy()
+    frame[50:90, 60:110] = (20, 200, 40)
+    mask = masks(None, frame)
+    assert mask is not None
+    assert mask[70, 85] and not mask[25, 25]
+
+
+def test_each_motion_builds_its_engine(monkeypatch, tmp_path):
+    built = {}
+
+    class Fake:
+        def __init__(self, **kwargs) -> None:
+            built[type(self).__name__] = kwargs
+
+    class LiveWalkFusion(Fake):
+        pass
+
+    class ObjectScanFusion(Fake):
+        pass
+
+    from monocle_sidecar import live
+    from monocle_sidecar.tracking import object_fusion
+
+    monkeypatch.setattr(live, "LiveWalkFusion", LiveWalkFusion)
+    monkeypatch.setattr(object_fusion, "ObjectScanFusion", ObjectScanFusion)
+    monkeypatch.setattr(scan_engine, "background_masks", lambda _dir: "masks")
+
+    scan_engine.build_engine("camera", tmp_path, "runner")
+    scan_engine.build_engine("object", tmp_path, "runner")
+    assert built["LiveWalkFusion"] == {"depth_runner": "runner", "frames_dir": tmp_path}
+    assert built["ObjectScanFusion"]["mask_provider"] == "masks"
+    assert built["ObjectScanFusion"]["track_on"] == "object"
+
+
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class _Deferred:
+    """An engine whose add_frame returns nothing, like ObjectScanFusion."""
+
+    def __init__(self) -> None:
+        self.extractions = 0
+
+    def mesh(self) -> str:
+        self.extractions += 1
+        return f"mesh {self.extractions}"
+
+
+def test_a_returned_mesh_passes_straight_through():
+    throttle = PreviewThrottle(object(), clock=_Clock())
+    assert throttle.after_frame("mesh") == "mesh"
+    assert throttle.after_frame(None) is None  # no mesh() to ask
+
+
+def test_a_deferred_engine_is_asked_for_a_mesh_at_most_every_interval():
+    clock, engine = _Clock(), _Deferred()
+    throttle = PreviewThrottle(engine, interval=2.0, clock=clock)
+    assert throttle.after_frame(None) == "mesh 1"
+    clock.now = 1.5
+    assert throttle.after_frame(None) is None
+    clock.now = 2.1
+    assert throttle.after_frame(None) == "mesh 2"
+    assert engine.extractions == 2
+
+
+def test_the_fuse_key_names_the_motion_and_the_empty_scene(monkeypatch, tmp_path):
+    from monocle_sidecar.pipelines import walk
+
+    monkeypatch.setattr(
+        "monocle_sidecar.models.depth.da2_onnx.resolve_model_path", lambda: tmp_path / "da2.onnx"
+    )
+    camera = walk._fuse_params("camera", tmp_path)
+    assert camera["motion"] == "camera" and "background" not in camera
+
+    Image.fromarray(np.zeros((4, 4, 3), np.uint8)).save(tmp_path / background_name(0))
+    first = walk._fuse_params("object", tmp_path)
+    Image.fromarray(np.full((4, 4, 3), 9, np.uint8)).save(tmp_path / background_name(0))
+    second = walk._fuse_params("object", tmp_path)
+    assert first["engine"] == "object-scan"
+    assert first["background"] != second["background"]

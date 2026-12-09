@@ -94,8 +94,9 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
 
     Returns a summary when the app cancels (which ends a live scan).
     """
-    from .live import DepthRunner, LiveWalkFusion
+    from .live import DepthRunner
     from .outputs.mesh_export import write_preview
+    from .pipelines.scan_engine import PreviewThrottle, build_engine, require_motion
 
     frames_dir = Path(params["framesDir"])
     out_dir = Path(params["outputDir"])
@@ -104,9 +105,11 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
     # Depth goes into the session cache so the Object scan after this live
     # scan reuses it instead of running the model on every frame again.
     cache_dir = Path(params["cacheDir"]) if params.get("cacheDir") else None
-    fusion = LiveWalkFusion(
-        depth_runner=DepthRunner(frames_dir=frames_dir, cache_dir=cache_dir), frames_dir=frames_dir
-    )
+    motion = require_motion(params)
+    # Built at the first frame: a turned object's empty-scene frames are
+    # captured after the live job starts and before the first object frame.
+    fusion = None
+    preview = None
     # Frames are tracked by name: staging writes can finish out of order, and a
     # count would skip a frame that lands behind one already processed.
     seen: set[str] = set()
@@ -116,11 +119,14 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
         if not fresh:
             time.sleep(0.25)
             continue
+        if fusion is None:
+            fusion = build_engine(motion, frames_dir, DepthRunner(frames_dir=frames_dir, cache_dir=cache_dir))
+            preview = PreviewThrottle(fusion)
         for path in fresh:
             if should_cancel():
                 break
             try:
-                mesh = fusion.add_frame(path)
+                mesh = preview.after_frame(fusion.add_frame(path))
             except Cancelled:
                 raise  # maps to CANCELLED_CODE in the handler, not a skipped frame
             except Exception as error:  # noqa: BLE001 - a bad frame must not kill the job
@@ -146,7 +152,7 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
                 },
             )
 
-    return {"cancelled": True, "frameCount": fusion.frame_count}
+    return {"cancelled": True, "frameCount": fusion.frame_count if fusion is not None else 0}
 
 
 def detect_device() -> str:

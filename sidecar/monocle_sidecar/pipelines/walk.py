@@ -1,13 +1,15 @@
 """The Object scan (walk-around) recipe as cached stages.
 
-    fuse    LiveWalkFusion over every frame: depth, tracking, scale, TSDF
+    fuse    the engine for how the capture moved (``scan_engine``) over every
+            frame: depth, tracking, scale, TSDF
     finish  crop to the camera axis and cut away the support the object stood
             on (finishing/isolate), then repair, keep the main body, smooth,
             decimate to the quality tier
     export  every format, in the y-up export frame, into the output folder
 
-``fuse`` is keyed by the frames' content and intrinsics, ``finish`` by the fuse
-key and the quality tier. Asking again at another quality reruns only finish
+``fuse`` is keyed by the frames' content and intrinsics, the motion, and for a
+turned object the empty-scene frames; ``finish`` by the fuse key and the
+quality tier. Asking again at another quality reruns only finish
 and export; reconstructing the same frames twice reruns only export. With a
 cache folder the per-frame depth is cached as well (see ``live.DepthRunner``),
 so a live scan's depth carries over to the Object scan run after it.
@@ -29,8 +31,10 @@ from typing import Any
 from ..backends.base import Cancelled, Notify, ShouldCancel
 from ..core.project import INTRINSICS_FILE
 from ..errors import EmptyResult
+from ..core.project import list_background
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from .cache import StageCache, hash_file, stage_key
+from .scan_engine import DEFAULT_MOTION, build_engine
 
 # Bump when a stage's output changes for the same inputs.
 FUSE_VERSION = 1
@@ -54,16 +58,21 @@ def run_walk_recipe(
     *,
     cache_dir: Path | None = None,
     engine_factory: EngineFactory | None = None,
+    motion: str = DEFAULT_MOTION,
 ) -> dict[str, Any]:
-    """Reconstruct ``frame_paths`` and write every export format to ``out_dir``."""
+    """Reconstruct ``frame_paths`` and write every export format to ``out_dir``.
+
+    ``motion`` is what moved during capture (see ``scan_engine``); an injected
+    ``engine_factory`` replaces that choice.
+    """
     persistent = cache_dir if engine_factory is None else None
     with _cache_root(persistent) as root:
         cache = StageCache(root)
-        factory = engine_factory or _default_engine(Path(root) if persistent else None)
+        factory = engine_factory or _default_engine(Path(root) if persistent else None, motion)
         # An injected engine brings its own depth (the evaluation's exact depth,
         # say) and always gets a throwaway cache, so its key need not name the
         # model, and resolving the model must not demand weights it never uses.
-        params = {"engine": "injected"} if engine_factory is not None else _fuse_params()
+        params = {"engine": "injected"} if engine_factory is not None else _fuse_params(motion, frames_dir)
         fuse_key = stage_key("fuse", FUSE_VERSION, params, _input_hashes(frame_paths, frames_dir))
         fused = cache.get_or_build(
             "fuse", fuse_key, lambda folder: _fuse(folder, factory, frame_paths, frames_dir, notify, should_cancel)
@@ -97,25 +106,29 @@ def _cache_root(cache_dir: Path | None):
         yield Path(scratch)
 
 
-def _default_engine(depth_cache: Path | None) -> EngineFactory:
+def _default_engine(depth_cache: Path | None, motion: str) -> EngineFactory:
     def build(frames_dir: Path) -> Any:
-        from ..live import DepthRunner, LiveWalkFusion
+        from ..live import DepthRunner
 
         runner = DepthRunner(frames_dir=frames_dir, cache_dir=depth_cache)
-        return LiveWalkFusion(depth_runner=runner, frames_dir=frames_dir)
+        return build_engine(motion, frames_dir, runner)
 
     return build
 
 
-def _fuse_params() -> dict[str, Any]:
+def _fuse_params(motion: str, frames_dir: Path) -> dict[str, Any]:
     from ..models.depth.da2_onnx import resolve_model_path
 
     model = Path(resolve_model_path())
-    return {
-        "engine": "live-walk",
+    params: dict[str, Any] = {
+        "engine": "live-walk" if motion == "camera" else "object-scan",
+        "motion": motion,
         "depth_model": model.name,
         "depth_model_bytes": model.stat().st_size if model.exists() else 0,
     }
+    if motion == "object":
+        params["background"] = [hash_file(path) for path in list_background(frames_dir)]
+    return params
 
 
 def _input_hashes(frame_paths: list[Path], frames_dir: Path) -> list[str]:

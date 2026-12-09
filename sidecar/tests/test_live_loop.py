@@ -70,8 +70,26 @@ def test_a_partial_staging_file_is_not_a_frame(monkeypatch, tmp_path):
     frames = tmp_path / "frames"
     frames.mkdir()
     (frames / ".frame_00000.png.part").write_bytes(b"half")
+    _FakeFusion.last = None
     polls = iter(range(10))
-    server._run_live(
+    result = server._run_live(
         {"framesDir": str(frames), "outputDir": str(tmp_path / "out")}, _Notes(), lambda: next(polls) >= 3
     )
-    assert _FakeFusion.last.seen == []
+    # No frame arrived, so no engine was even built.
+    assert _FakeFusion.last is None
+    assert result == {"cancelled": True, "frameCount": 0}
+
+
+def test_a_turned_object_without_the_empty_scene_fails_the_live_job(monkeypatch, tmp_path):
+    import pytest
+
+    from monocle_sidecar.errors import NoBackground
+
+    monkeypatch.setattr(live, "DepthRunner", lambda **_kwargs: None)
+    monkeypatch.setattr(server.time, "sleep", lambda _s: None)
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    _stage(frames, 0)
+    params = {"framesDir": str(frames), "outputDir": str(tmp_path / "out"), "motion": "object"}
+    with pytest.raises(NoBackground):
+        server._run_live(params, _Notes(), lambda: False)

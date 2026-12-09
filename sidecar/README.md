@@ -40,7 +40,7 @@ monocle_sidecar/
     two_view.py      ORB ratio matches, essential-matrix pose, pose chaining
     pnp.py           PnP RANSAC pose from 3D-2D matches, back-projection
     bundle.py        windowed bundle adjustment (numpy, Schur complement, Huber)
-  tracking/          the Phase 3 object engine (not yet the app's default)
+  tracking/          the object engine, used when the object turns
     frame.py         a frame prepared for tracking: masked ORB, depth grid, edges
     point_map.py     map points tracked across keyframes, the bundle window
     guided.py        match map points to keypoints near where a pose projects them
@@ -58,7 +58,9 @@ monocle_sidecar/
   pipelines/
     cache.py         content-addressed stage outputs and per-frame arrays
     walk.py          the Object scan recipe: fuse, finish, export as cached stages
-  live.py            LiveWalkFusion, the default Object scan engine
+    scan_engine.py   the fusion engine for what moved (camera or object), shared
+                     by the recipe and the live preview
+  live.py            LiveWalkFusion, the Object scan engine for a moving camera
   backends/
     base.py          the Backend interface (+ require_mesh_output guard)
     depth_anything_v2.py

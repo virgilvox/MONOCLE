@@ -2,7 +2,9 @@
 
 A capture folder holds ``frame_00000.png``, ``frame_00001.png``, ... and
 optionally ``intrinsics.json`` with ``fx, fy, cx, cy`` in pixels and the
-``width, height`` they were measured at. This module is the only place that
+``width, height`` they were measured at. A turn-the-object capture also holds
+``background_00000.png``, ... : the empty scene from the same still camera,
+taken before the object went in, from which its masks are computed. This module is the only place that
 knows that layout; every backend, stage, and tool lists frames and reads the
 camera through it.
 
@@ -21,6 +23,7 @@ from pathlib import Path
 from ..errors import NoFrames
 
 FRAME_GLOB = "frame_*.png"
+BACKGROUND_GLOB = "background_*.png"
 INTRINSICS_FILE = "intrinsics.json"
 FALLBACK_HFOV_DEG = 60.0
 _REQUIRED = ("fx", "fy", "cx", "cy")
@@ -34,6 +37,16 @@ def frame_name(index: int) -> str:
 def list_frames(frames_dir: Path | str) -> list[Path]:
     """The capture's frames in capture order. Empty if there are none."""
     return sorted(Path(frames_dir).glob(FRAME_GLOB))
+
+
+def background_name(index: int) -> str:
+    """The file name of empty-scene frame ``index``: ``background_00000.png``."""
+    return f"background_{index:05d}.png"
+
+
+def list_background(frames_dir: Path | str) -> list[Path]:
+    """The capture's empty-scene frames in capture order. Empty if there are none."""
+    return sorted(Path(frames_dir).glob(BACKGROUND_GLOB))
 
 
 def read_intrinsics(frames_dir: Path | str) -> dict[str, float] | None:
