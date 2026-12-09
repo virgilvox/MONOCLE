@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> None:
     baseline.add_argument(
         "--engine",
         default="walk",
-        help="comma list of walk (shipped), object (Phase 3, true masks), object-bg (Phase 3, empty-scene masks)",
+        help="comma list of walk (shipped), object (Phase 3, true masks), object-bg (empty-scene masks), object-isnet (ISNet masks)",
     )
     baseline.add_argument("--json", type=Path, help="default: <root>/baseline.json")
     baseline.add_argument("--markdown", type=Path, help="default: <root>/baseline.md")

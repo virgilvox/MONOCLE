@@ -5,6 +5,8 @@
                fusion alone, with perfect segmentation
     object-bg  ObjectScanFusion with masks from the empty-scene frame
                (still-camera fixtures only)
+    object-isnet  ObjectScanFusion with ISNet masks (salient object), what
+               the app runs when there is no empty scene
 
 The object engines track whatever holds still relative to the object: the
 object itself when it turns in front of a still camera, the whole scene when
@@ -24,7 +26,7 @@ import numpy as np
 
 from .fixtures import Fixture
 
-ENGINES = ("walk", "object", "object-bg")
+ENGINES = ("walk", "object", "object-bg", "object-isnet")
 
 
 def needs_still_camera(engine: str) -> bool:
@@ -43,6 +45,7 @@ def engine_factory(fixture: Fixture, engine: str, depth_runner: Any) -> tuple[Ca
     builds is appended to, so the harness can read the poses back."""
     from monocle_sidecar.live import LiveWalkFusion
     from monocle_sidecar.models.mask.background_diff import BackgroundDifference
+    from monocle_sidecar.models.mask.salient import SalientMask
     from monocle_sidecar.tracking.object_fusion import ObjectScanFusion
 
     if engine not in ENGINES:
@@ -55,7 +58,13 @@ def engine_factory(fixture: Fixture, engine: str, depth_runner: Any) -> tuple[Ca
         if engine == "walk":
             made = LiveWalkFusion(depth_runner=depth_runner, frames_dir=frames_dir)
         else:
-            masks = true_masks(fixture) if engine == "object" else BackgroundDifference(fixture.background())
+            masks: Any
+            if engine == "object":
+                masks = true_masks(fixture)
+            elif engine == "object-bg":
+                masks = BackgroundDifference(fixture.background())
+            else:
+                masks = SalientMask()
             made = ObjectScanFusion(
                 depth_runner=depth_runner,
                 frames_dir=frames_dir,

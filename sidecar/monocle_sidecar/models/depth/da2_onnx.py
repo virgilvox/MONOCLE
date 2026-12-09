@@ -10,13 +10,12 @@ input frame. It has no metric scale; callers decide how to map it to depth.
 
 from __future__ import annotations
 
-import os
 import threading
-from pathlib import Path
 from typing import Any
 
 from ...core.compute import create_session
-from ...errors import MissingComponent, MissingModel
+from ...errors import MissingComponent
+from ..weights import Weights, resolve_weights
 
 INPUT_SIZE = 518
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
@@ -24,6 +23,7 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 HF_REPO = "onnx-community/depth-anything-v2-small"
 HF_FILE = "onnx/model.onnx"
 ENV_MODEL_PATH = "MONOCLE_DA2_ONNX"
+WEIGHTS = Weights(HF_REPO, HF_FILE, ENV_MODEL_PATH, "depth model")
 
 EXTRA_HINT = (
     "Depth path unavailable: install the 'depth' extra "
@@ -46,34 +46,8 @@ def require_runtime() -> tuple[Any, Any]:
 
 def resolve_model_path() -> str:
     """The ONNX weights: ``MONOCLE_DA2_ONNX``, else the Hugging Face cache,
-    else a download. The cache is tried offline first so a cached model never
-    waits on the network."""
-    env_path = os.environ.get(ENV_MODEL_PATH)
-    if env_path:
-        if not Path(env_path).exists():
-            raise MissingModel(f"{ENV_MODEL_PATH} points to a missing file: {env_path}")
-        return env_path
-    try:
-        from huggingface_hub import hf_hub_download
-    except ImportError as error:
-        raise MissingComponent(
-            f"Depth model weights unavailable: set {ENV_MODEL_PATH} to a local "
-            f"{HF_REPO} ONNX file, or install huggingface_hub (part of the "
-            "'depth' extra) to download it automatically."
-        ) from error
-    try:
-        return hf_hub_download(HF_REPO, HF_FILE, local_files_only=True)
-    except Exception:  # noqa: BLE001 - not cached yet (the exception type varies by version)
-        pass
-    try:
-        return hf_hub_download(HF_REPO, HF_FILE)
-    except Exception as error:  # noqa: BLE001 - offline, blocked, or the hub is down
-        # Typed so the app shows its missing-model guidance rather than raw hub
-        # text (which can say "timed out" and be mistaken for a scan timeout).
-        raise MissingModel(
-            f"Could not download the depth model ({type(error).__name__}). Connect to the "
-            f"internet once, or set {ENV_MODEL_PATH} to a local {HF_REPO} ONNX file."
-        ) from error
+    else a download (:func:`~monocle_sidecar.models.weights.resolve_weights`)."""
+    return resolve_weights(WEIGHTS)
 
 
 class DepthAnythingV2:

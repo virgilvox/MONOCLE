@@ -106,8 +106,12 @@ Core ML provider.
 
 ISNet on Core ML costs a 35 s compile on first load, so the compiled model must
 be cached. Licensing: upstream DIS (ISNet) is Apache-2.0, but the
-`onnx-community/ISNet-ONNX` conversion's model card says AGPL-3.0. Convert the
-upstream weights ourselves before shipping it.
+`onnx-community/ISNet-ONNX` conversion's model card says AGPL-3.0. The owner
+accepted AGPL (plan section 11), so that conversion ships as is
+(`models/mask/isnet_onnx.py`); its masks score with the true masks on the
+fixtures ([object-engine.md](object-engine.md)). onnxruntime 1.19 cannot keep
+the compiled Core ML model between runs, so the first masked frame of each
+app session pays the compile.
 
 ### Not yet measured
 

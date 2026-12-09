@@ -69,3 +69,19 @@ def test_true_masks_look_frames_up_by_name(tmp_path):
     provide = true_masks(fixture)
     provide(Path("/elsewhere/frame_00001.png"), np.zeros((2, 2, 3), np.uint8))
     assert seen == [1]
+
+
+def test_isnet_masks_work_on_either_capture(tmp_path):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    from monocle_sidecar.models.mask.salient import SalientMask
+
+    for mode in ("orbit", "turntable"):
+        factory, _ = engine_factory(_fixture(mode), "object-isnet", depth_runner=object())
+        engine = factory(tmp_path)
+        assert isinstance(engine._observer._masks, SalientMask)
+    # A moving camera fuses a margin around the object; a turned one only the object.
+    orbit, _ = engine_factory(_fixture("orbit"), "object-isnet", depth_runner=object())
+    assert orbit(tmp_path)._observer._fuse_region == "around-object"
+    turned, _ = engine_factory(_fixture("turntable"), "object-isnet", depth_runner=object())
+    assert turned(tmp_path)._observer._fuse_region == "object"
