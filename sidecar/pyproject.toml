@@ -61,7 +61,9 @@ walk = [
 color-print = [
   "lib3mf>=2.5",
 ]
-# Multi-view (Depth Anything 3) runtime deps. Depth Anything 3 itself is NOT
+# Multi-view (Depth Anything 3) runtime deps. On macOS 12 and 13 the app's
+# pack adds torch==2.4.1 and torchvision==0.19.1, the last torch with GPU (MPS)
+# support there. Depth Anything 3 itself is NOT
 # listed here: it must be installed with --no-deps because its pins on xformers
 # and opencv-python do not build on every platform (macOS 12) and are not
 # required at runtime (xformers is an optional speedup; cv2 is provided by
@@ -83,9 +85,11 @@ multiview = [
   "plyfile>=1.0",
   "imageio>=2.30",
   "pycolmap>=3.11",
-  "moviepy>=1.0",
+  # depth_anything_3 imports moviepy.editor, which moviepy 2 removed.
+  "moviepy>=1.0,<2",
   "evo>=1.28",
   "e3nn>=0.5",
+  "addict>=2.4",
 ]
 dev = [
   "pytest>=8.0",

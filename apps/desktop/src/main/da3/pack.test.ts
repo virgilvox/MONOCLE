@@ -101,9 +101,9 @@ describe('Da3Pack.status', () => {
   })
 
   it('reports the reason and not-supported on an incapable machine', () => {
-    const s = pack(fsFor({}), { platform: 'darwin', arch: 'arm64', release: '21.6.0' }).status()
+    const s = pack(fsFor({}), { platform: 'darwin', arch: 'arm64', release: '21.3.0' }).status()
     expect(s.supported).toBe(false)
-    expect(s.reason).toMatch(/macOS 14/)
+    expect(s.reason).toMatch(/macOS 12.3/)
   })
 })
 

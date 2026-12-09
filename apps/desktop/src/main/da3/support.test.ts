@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { da3Support } from './support'
+import { da3Support, torchPins } from './support'
 
 describe('da3Support', () => {
   it('supports Apple Silicon on macOS 14 or newer (Darwin >= 23)', () => {
@@ -12,10 +12,26 @@ describe('da3Support', () => {
     )
   })
 
-  it('rejects Apple Silicon on macOS 12/13 (torch has no wheel there)', () => {
-    const r = da3Support({ platform: 'darwin', arch: 'arm64', release: '21.6.0' })
+  it('supports Apple Silicon from macOS 12.3 (Darwin 21.4), the MPS floor', () => {
+    expect(da3Support({ platform: 'darwin', arch: 'arm64', release: '21.6.0' }).supported).toBe(
+      true,
+    )
+    expect(da3Support({ platform: 'darwin', arch: 'arm64', release: '21.4.0' }).supported).toBe(
+      true,
+    )
+    const r = da3Support({ platform: 'darwin', arch: 'arm64', release: '21.3.0' })
     expect(r.supported).toBe(false)
-    expect(r.reason).toMatch(/macOS 14/)
+    expect(r.reason).toMatch(/macOS 12.3/)
+  })
+
+  it('pins torch 2.4.1 on macOS 12 and 13, where newer torch has no GPU', () => {
+    expect(torchPins({ platform: 'darwin', arch: 'arm64', release: '21.6.0' })).toEqual([
+      'torch==2.4.1',
+      'torchvision==0.19.1',
+    ])
+    expect(torchPins({ platform: 'darwin', arch: 'arm64', release: '22.1.0' })).toHaveLength(2)
+    expect(torchPins({ platform: 'darwin', arch: 'arm64', release: '23.0.0' })).toEqual([])
+    expect(torchPins({ platform: 'win32', arch: 'x64', release: '10.0' })).toEqual([])
   })
 
   it('rejects Intel Mac (no x86_64 torch wheel)', () => {

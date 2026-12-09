@@ -6,7 +6,7 @@ import { get as httpsGet } from 'node:https'
 import { delimiter, join } from 'node:path'
 import { Emitter } from '../emitter'
 import type { Da3Progress, Da3Status } from '../../shared/ipc'
-import { da3Support, type Da3Platform } from './support'
+import { da3Support, torchPins, type Da3Platform } from './support'
 import {
   buildMarker,
   integrityError,
@@ -209,6 +209,7 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
           '--target',
           this.pkgsDir,
           `${this.sidecarDir}[multiview]`,
+          ...torchPins(this.platform),
         ],
         signal,
       )
