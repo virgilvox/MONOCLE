@@ -29,6 +29,15 @@ DETECT_ERODE_PX = 9
 # silhouette instead of jumping, so the edge test misses those skirts: at 1 the
 # turntable box mesh was 20% off the object, at 2 it was 4% (3 cost shape).
 FUSE_ERODE_PX = 2
+# Grid pixels of background kept around the object when the camera moves
+# (``fuse_region="around-object"``). Fused, they carve free space in front of
+# the background, which removes the depth model's errors at the object: on the
+# Depth Anything V2 orbits, fusing only the object scored F 0.38, the object
+# plus 8 px 0.63, plus 20 px or the whole frame 0.64 (finding 5 in
+# docs/baseline/object-engine.md). On a turned object the background does not
+# move with it, so there the mask stays tight.
+FUSE_MARGIN_PX = 8
+FUSE_REGIONS = ("object", "around-object")
 # A grid pixel whose depth differs from a neighbour by more than this fraction
 # sits on a depth edge (flying pixels between surfaces) and gets no depth.
 EDGE_JUMP = 0.06
@@ -41,7 +50,8 @@ class Frame:
     ``pixels`` and ``descriptors`` are the ORB keypoints at full resolution;
     ``k`` is the full-resolution camera matrix. ``disparity``, ``rgb``,
     ``intr``, and ``grid_mask`` are on the depth grid, ``step`` pixels apart.
-    ``grid_mask`` is the eroded object mask, or None without a mask provider.
+    ``grid_mask`` is the region to fuse: the eroded object mask, or the object
+    plus a margin (see ``FUSE_MARGIN_PX``); None without a mask provider.
     """
 
     index: int
@@ -64,6 +74,8 @@ class FrameObserver:
         mask_provider: ``(path, rgb) -> bool mask`` of the object, or None.
         n_features: ORB keypoints per frame.
         keypoints_on_object: detect keypoints only inside the (eroded) mask.
+        fuse_region: ``"object"`` fuses the eroded mask, ``"around-object"``
+            the mask plus ``FUSE_MARGIN_PX`` of what surrounds it.
     """
 
     def __init__(
@@ -73,12 +85,16 @@ class FrameObserver:
         mask_provider: MaskProvider | None,
         n_features: int,
         keypoints_on_object: bool,
+        fuse_region: str = "object",
     ) -> None:
+        if fuse_region not in FUSE_REGIONS:
+            raise ValueError(f"fuse_region must be one of {FUSE_REGIONS}, got {fuse_region!r}")
         self._cv2 = cv2
         self._depth = depth_runner
         self._masks = mask_provider
         self._orb = cv2.ORB_create(n_features)
         self._on_object = keypoints_on_object and mask_provider is not None
+        self._fuse_region = fuse_region
 
     def observe(self, path: Path, index: int) -> Frame:
         from PIL import Image
@@ -100,7 +116,10 @@ class FrameObserver:
         grid_mask = None
         if mask is not None:
             grid = mask[::step, ::step][: disparity.shape[0], : disparity.shape[1]]
-            grid_mask = _erode(cv2, grid, FUSE_ERODE_PX)
+            if self._fuse_region == "around-object":
+                grid_mask = _dilate(cv2, grid, FUSE_MARGIN_PX)
+            else:
+                grid_mask = _erode(cv2, grid, FUSE_ERODE_PX)
 
         k = camera_matrix(intr)
         k[:2] *= step  # the grid intrinsics are the full ones divided by step
@@ -152,3 +171,8 @@ def _erode(cv2: Any, mask: np.ndarray, radius: int) -> np.ndarray:
         return mask.astype(bool)
     kernel = np.ones((2 * radius + 1, 2 * radius + 1), np.uint8)
     return cv2.erode(mask.astype(np.uint8), kernel).astype(bool)
+
+
+def _dilate(cv2: Any, mask: np.ndarray, radius: int) -> np.ndarray:
+    kernel = np.ones((2 * radius + 1, 2 * radius + 1), np.uint8)
+    return cv2.dilate(mask.astype(np.uint8), kernel).astype(bool)

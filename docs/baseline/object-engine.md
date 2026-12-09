@@ -55,8 +55,8 @@ failed runs count as 0) and frames placed, per capture mode:
 
 | mode            | depth             | shipped     | object      | object, empty-scene masks |
 | --------------- | ----------------- | ----------- | ----------- | ------------------------- |
-| orbit           | exact             | 0.61 (100%) | 0.97 (100%) | n/a                       |
-| orbit           | Depth Anything V2 | 0.54 (100%) | 0.38 (100%) | n/a                       |
+| orbit           | exact             | 0.61 (100%) | 0.99 (100%) | n/a                       |
+| orbit           | Depth Anything V2 | 0.54 (100%) | 0.63 (100%) | n/a                       |
 | turntable       | exact             | 0 (0%)      | 0.83 (100%) | 0.83 (100%)               |
 | turntable       | Depth Anything V2 | 0 (0%)      | 0.55 (100%) | 0.50 (100%)               |
 | turntable+board | exact             | 0.09 (99%)  | 0.91 (100%) | 0.99 (100%)               |
@@ -102,14 +102,40 @@ orbit-box). With Depth Anything V2 a fused board is not flat (a layer 12 mm
 thick whose rim bends 15 to 21 cm out), so "nothing under it" is tested only
 within the layer's own footprint.
 
-**5. Open: on orbits with Depth Anything V2 the shipped engine now scores
-higher** (0.54 against 0.38, shape 0.86 to 0.95 against 0.38 to 0.81) even
-though its rotation error is 5 to 10 times larger. Tracking is not the
-problem; the object engine's fusion is. Fusing at the shared affine instead
-of each frame's own fit did not settle it (orbit-box 0.44 to 0.52, orbit-book
-0.71 to 0.56, turntables worse). The likely suspects are the 2 px silhouette
-trim and fitting each frame's depth on object points alone; this needs its
-own investigation before the app defaults to the new engine for orbits.
+**5. Solved: a moving camera has to fuse some background.** On orbits with
+Depth Anything V2 the shipped engine scored higher (0.54 against 0.38)
+despite 5 to 10 times the rotation error. Measured per fused frame against
+true depth on the object, both engines' depth was equally good (median
+depth ratio 0.95 and 0.96 after the track's scale, frame-to-frame spread 2%
+and 3%), and bypassing the finish stage changed nothing. Changing one
+fusion setting at a time on the four orbits:
+
+| change                              | mean F tracked | orbit-mug |
+| ----------------------------------- | -------------- | --------- |
+| none (object pixels only)           | 0.38           | 0.11      |
+| truncation 3 cm (as the shipped)    | 0.28           | 0.11      |
+| voxels 6 mm (as the shipped)        | 0.27*          | 0.10      |
+| no silhouette trim                  | 0.31*          | 0.15      |
+| no depth-edge test                  | 0.28*          | 0.11      |
+| shared affine, not each frame's own | 0.54*          | 0.55      |
+| object plus 8 px of surroundings    | 0.63           | 0.75      |
+| object plus 20 px                   | 0.64           | 0.74      |
+| every pixel                         | 0.64           | 0.75      |
+
+Rows marked * ran on box and mug only, where the unchanged engine's mean is
+0.27.
+
+Fusing only the object's pixels throws away the observations that carve
+free space: a background pixel near the silhouette says "nothing here, up
+to the table", which removes the model's depth errors from the volume
+around the object. Exact depth has no such errors, so it scored 0.97 to
+0.99 either way. The engine now fuses the object plus an 8 grid pixel margin
+when it tracks the scene (`fuse_on="around-object"`, `FUSE_MARGIN_PX` in
+`tracking/frame.py`), which keeps the far room out; a turned object still
+fuses only itself, since its background does not turn with it. Orbits with
+the model: 0.63 (box 0.47, mug 0.75, blob 0.31, book 1.00), exact 0.99.
+The blob stays low on tracked F (shape 0.79): its scale and placement, not
+its shape. `tests/test_object_scan.py` holds the mug above 0.5.
 
 **6. Depth Anything V2 remains the limit elsewhere.** With exact depth the
 engine scores 0.83 to 0.99; with the model 0.38 to 0.55. On turntables the
@@ -146,7 +172,6 @@ Measured along the way:
 - The app runs the object engine when the user says the object turns, after
   an empty-scene step; a moving camera stays on the shipped engine until
   finding 5 is solved. Not yet tried on a real webcam turntable.
-- Finding 5: the object engine's fusion on orbits with model depth.
 - A model mask (ISNet) for moving-camera captures, where there is no empty
   scene to compare against.
 - The board recipe with true scale (the board's detected plane replaces the

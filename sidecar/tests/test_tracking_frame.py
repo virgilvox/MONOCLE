@@ -72,3 +72,42 @@ def test_a_mask_at_the_wrong_size_is_refused(tmp_path):
     half = np.ones((240, 320), dtype=bool)
     with pytest.raises(ValueError, match="240, 320"):
         FrameObserver(cv2, _Depth(), lambda p, rgb: half, 1000, True).observe(path, 0)
+
+
+def _region(cv2, path, region):
+    mask = np.zeros((480, 640), dtype=bool)
+    mask[120:360, 180:420] = True
+    frame = FrameObserver(cv2, _Depth(), lambda p, rgb: mask, 500, False, region).observe(path, 0)
+    object_on_grid = mask[::3, ::3][: frame.disparity.shape[0], : frame.disparity.shape[1]]
+    return frame.grid_mask, object_on_grid
+
+
+def test_a_turned_object_fuses_inside_its_silhouette(tmp_path):
+    cv2 = pytest.importorskip("cv2")
+    path = tmp_path / "frame_00000.png"
+    _textured(path)
+    fused, on_object = _region(cv2, path, "object")
+    assert fused.sum() < on_object.sum()
+    assert not (fused & ~on_object).any()
+
+
+def test_a_moving_camera_fuses_a_margin_around_the_object(tmp_path):
+    # The margin's background carves free space in front of the table and wall,
+    # which is what removes the depth model's errors at the object (finding 5).
+    from monocle_sidecar.tracking.frame import FUSE_MARGIN_PX
+
+    cv2 = pytest.importorskip("cv2")
+    path = tmp_path / "frame_00000.png"
+    _textured(path)
+    fused, on_object = _region(cv2, path, "around-object")
+    assert (fused & on_object).sum() == on_object.sum()
+    rows = np.flatnonzero(fused.any(axis=1))
+    object_rows = np.flatnonzero(on_object.any(axis=1))
+    assert rows[0] == object_rows[0] - FUSE_MARGIN_PX
+    assert not fused[0].any()  # the far room is still left out
+
+
+def test_an_unknown_fuse_region_is_refused():
+    cv2 = pytest.importorskip("cv2")
+    with pytest.raises(ValueError, match="fuse_region"):
+        FrameObserver(cv2, _Depth(), None, 500, False, "scene")

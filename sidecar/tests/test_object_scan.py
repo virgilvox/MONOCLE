@@ -107,3 +107,31 @@ def test_without_a_mask_the_object_engine_tracks_the_scene(turntable_box):
         engine.add_frame(path)
     assert engine.tracking == "starting"
     assert engine.placed_poses == {}
+
+
+@pytest.fixture(scope="module")
+def orbit_mug(tmp_path_factory):
+    pytest.importorskip("onnxruntime")
+    from monocle_sidecar.models.depth.da2_onnx import resolve_model_path
+
+    try:
+        resolve_model_path()
+    except Exception as error:  # noqa: BLE001 - no weights, no network
+        pytest.skip(f"Depth Anything V2 weights unavailable: {error}")
+    return _render(tmp_path_factory, "orbit-mug")
+
+
+# Finding 5: fusing only the mug's pixels on a Depth Anything V2 orbit scored
+# tracked F 0.11 (shape 0.40); the mug plus a margin of its surroundings 0.74
+# (shape 0.86). The shipped engine scores 0.47.
+ORBIT_DA2_MIN_TRACKED_FSCORE = 0.5
+
+
+def test_moving_camera_with_model_depth_fuses_a_margin_around_the_object(orbit_mug, tmp_path):
+    from monocle_eval.runner import run_fixture
+
+    record = run_fixture(orbit_mug, "da2", tmp_path, engine="object")
+    assert record["error"] is None
+    surface = record["surface"]
+    assert surface["tracked"]["fscore"] >= ORBIT_DA2_MIN_TRACKED_FSCORE, surface
+    assert surface["outside_fraction"] <= GT_MAX_OFF_OBJECT, surface

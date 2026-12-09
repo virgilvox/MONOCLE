@@ -13,9 +13,14 @@ matches), objects with few features of their own, and exports that are 94 to
 * :class:`~.tracker.ObjectTracker` places frames against a triangulated map.
 * Deferred, masked fusion (here). A keyframe is fused once it leaves the
   tracker's adjustment window, at its refined pose, with its own
-  disparity-to-depth fit (:mod:`.depth_fit`), and only on the object's pixels
-  (``fuse_on="object"``), so the room never enters the volume.
-  :meth:`finish` fuses the rest.
+  disparity-to-depth fit (:mod:`.depth_fit`). What is fused follows what was
+  tracked. A turned object fuses only its own pixels (``fuse_on="object"``):
+  the room does not turn with it. A moving camera fuses the object plus a
+  margin of its surroundings (``"around-object"``): the background pixels
+  carve free space in front of the table and wall, and that is what removes
+  the depth model's errors at the object. Fusing the object alone on Depth
+  Anything V2 orbits scored F 0.38 against 0.63 with the margin (finding 5).
+  ``"scene"`` fuses every pixel. :meth:`finish` fuses the rest.
 
 Interface: ``add_frame``, ``placed_poses``, and ``frame_count`` as on
 LiveWalkFusion, plus ``mesh`` and ``finish``. Unlike LiveWalkFusion,
@@ -42,8 +47,10 @@ from .tracker import ObjectTracker
 class ObjectScanFusion:
     """Incremental object scan. See the module docstring for the method.
 
-    Tracking settings (``ratio``, ``min_inliers``, ``window``, ...) pass through
-    to :class:`~.tracker.ObjectTracker`.
+    ``fuse_on`` defaults to ``"object"`` when tracking the object and
+    ``"around-object"`` when tracking the scene. Tracking settings (``ratio``,
+    ``min_inliers``, ``window``, ...) pass through to
+    :class:`~.tracker.ObjectTracker`.
     """
 
     def __init__(
@@ -52,15 +59,17 @@ class ObjectScanFusion:
         frames_dir: Path | None = None,
         mask_provider: MaskProvider | None = None,
         track_on: str = "object",
-        fuse_on: str = "object",
+        fuse_on: str | None = None,
         voxel_size: float = 0.004,
         sdf_trunc: float = 0.016,
         depth_trunc: float = 3.0,
         n_features: int = 2000,
         **tracking: Any,
     ) -> None:
-        if track_on not in ("object", "scene") or fuse_on not in ("object", "scene"):
-            raise ValueError("track_on and fuse_on must be 'object' or 'scene'")
+        if fuse_on is None:
+            fuse_on = "object" if track_on == "object" else "around-object"
+        if track_on not in ("object", "scene") or fuse_on not in ("object", "around-object", "scene"):
+            raise ValueError("track_on must be 'object' or 'scene'; fuse_on 'object', 'around-object', or 'scene'")
         from ..fusion.tsdf_volume import TsdfVolume
 
         # Constructing the volume imports Open3D, which pins its OpenMP before cv2.
@@ -72,8 +81,9 @@ class ObjectScanFusion:
 
             depth_runner = DepthRunner(frames_dir=frames_dir)
         track_masked = track_on == "object" and mask_provider is not None
-        self._fuse_masked = fuse_on == "object" and mask_provider is not None
-        self._observer = FrameObserver(cv2, depth_runner, mask_provider, n_features, track_masked)
+        self._fuse_masked = fuse_on != "scene" and mask_provider is not None
+        fuse_region = "around-object" if fuse_on == "around-object" else "object"
+        self._observer = FrameObserver(cv2, depth_runner, mask_provider, n_features, track_masked, fuse_region)
         self._tracker = ObjectTracker(cv2, start_on_object=track_masked, **tracking)
         self.frame_count = 0
         self.tracking = "starting"
