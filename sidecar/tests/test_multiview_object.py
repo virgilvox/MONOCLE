@@ -1,0 +1,107 @@
+"""MultiViewObjectFusion: one joint prediction of depth and poses, fused."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from monocle_sidecar.tracking import multiview_object as mvo
+
+
+def test_picks_views_evenly_and_keeps_both_ends():
+    assert mvo.pick_views(5, 16) == [0, 1, 2, 3, 4]
+    picked = mvo.pick_views(36, 16)
+    assert len(picked) == 16 and picked[0] == 0 and picked[-1] == 35
+
+
+def test_scales_the_object_to_its_nominal_depth():
+    far = np.full((4, 4), 2.0, np.float32)
+    mask = np.zeros((4, 4), bool)
+    mask[1:3, 1:3] = True
+    near = far.copy()
+    near[mask] = 0.8
+    # The first view with the object decides; a view without it is skipped.
+    assert mvo.object_scale([far, near], [np.zeros((4, 4), bool), mask]) == pytest.approx(0.5)
+    assert mvo.object_scale([far], [None]) == pytest.approx(0.2)
+    with pytest.raises(ValueError):
+        mvo.object_scale([far], [np.zeros((4, 4), bool)])
+
+
+def test_scaling_a_pose_moves_only_its_translation():
+    cfw = np.eye(4)
+    cfw[:3, 3] = (1.0, 2.0, 3.0)
+    scaled = mvo.scaled_pose(cfw, 0.5)
+    assert np.allclose(scaled[:3, 3], (0.5, 1.0, 1.5))
+    assert np.allclose(scaled[:3, :3], np.eye(3))
+    assert cfw[0, 3] == 1.0  # the input is untouched
+
+
+def _plane_views(tmp_path, count=3):
+    """Frames of a flat wall 1 m away, seen from cameras slid sideways."""
+    paths, predicted = [], []
+    h, w = 48, 64
+    k = np.array([[60.0, 0, w / 2], [0, 60.0, h / 2], [0, 0, 1]])
+    for i in range(count):
+        path = tmp_path / f"frame_{i:05d}.png"
+        Image.fromarray(np.full((h, w, 3), 120, np.uint8)).save(path)
+        paths.append(path)
+        cfw = np.eye(4)
+        cfw[0, 3] = -0.02 * i
+        predicted.append((np.full((h, w), 1.0, np.float32), k, cfw))
+    return paths, predicted
+
+
+def test_fuses_the_predicted_views(tmp_path):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    paths, predicted = _plane_views(tmp_path)
+    calls = []
+
+    def predictor(images):
+        calls.append(len(images))
+        return predicted
+
+    engine = mvo.MultiViewObjectFusion(predictor, fuse_on="scene")
+    for path in paths:
+        engine.add_frame(path)
+    assert engine.mesh() is None  # nothing fuses before finish
+    mesh = engine.finish()
+    assert calls == [3]
+    assert len(mesh.triangles) > 0
+    assert sorted(engine.placed_poses) == [0, 1, 2]
+    # Scaled so the wall (the whole view, without masks) sits at 0.4 m.
+    assert engine.placed_poses[2][0, 3] == pytest.approx(-0.04 * 0.4)
+
+
+def test_a_short_prediction_is_an_error(tmp_path):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    paths, predicted = _plane_views(tmp_path)
+    engine = mvo.MultiViewObjectFusion(lambda images: predicted[:1], fuse_on="scene")
+    for path in paths:
+        engine.add_frame(path)
+    with pytest.raises(RuntimeError, match="1 views for 3 images"):
+        engine.finish()
+
+
+def test_a_turned_object_is_posed_from_blanked_images(tmp_path):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    paths, predicted = _plane_views(tmp_path, 2)
+    seen = []
+
+    def predictor(images):
+        seen.append([int(image[0, 0, 0]) for image in images])
+        return predicted
+
+    def masks(_path, rgb):
+        mask = np.zeros(rgb.shape[:2], bool)
+        mask[10:30, 20:40] = True
+        return mask
+
+    engine = mvo.MultiViewObjectFusion(predictor, masks, fuse_on="object", blank_background=True)
+    for path in paths:
+        engine.add_frame(path)
+    engine.finish()
+    assert seen == [[mvo.BLANK_GRAY, mvo.BLANK_GRAY]]

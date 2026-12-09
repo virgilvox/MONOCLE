@@ -7,6 +7,9 @@
                (still-camera fixtures only)
     object-isnet  ObjectScanFusion with ISNet masks (salient object), what
                the app runs when there is no empty scene
+    da3        MultiViewObjectFusion: Depth Anything 3 depth and poses from
+               one pass over the frames, fused with the true masks
+    da3-isnet  the same with ISNet masks
 
 The object engines track whatever holds still relative to the object: the
 object itself when it turns in front of a still camera, the whole scene when
@@ -18,6 +21,7 @@ object placed 23.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -26,7 +30,7 @@ import numpy as np
 
 from .fixtures import Fixture
 
-ENGINES = ("walk", "object", "object-bg", "object-isnet")
+ENGINES = ("walk", "object", "object-bg", "object-isnet", "da3", "da3-isnet")
 
 
 def needs_still_camera(engine: str) -> bool:
@@ -57,6 +61,17 @@ def engine_factory(fixture: Fixture, engine: str, depth_runner: Any) -> tuple[Ca
     def factory(frames_dir: Path) -> Any:
         if engine == "walk":
             made = LiveWalkFusion(depth_runner=depth_runner, frames_dir=frames_dir)
+        elif engine.startswith("da3"):
+            from monocle_sidecar.models.depth.da3_multiview import Da3Predictor
+            from monocle_sidecar.tracking.multiview_object import MultiViewObjectFusion
+
+            made = MultiViewObjectFusion(
+                Da3Predictor(),
+                mask_provider=SalientMask() if engine == "da3-isnet" else true_masks(fixture),
+                fuse_on="around-object" if fixture.mode == "orbit" else "object",
+                blank_background=fixture.mode != "orbit",
+                depth_from=os.environ.get("MONOCLE_EVAL_DA3_DEPTH", "blanked"),
+            )
         else:
             masks: Any
             if engine == "object":

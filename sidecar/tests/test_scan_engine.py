@@ -145,3 +145,30 @@ def test_the_fuse_key_names_the_motion_and_the_empty_scene(monkeypatch, tmp_path
     second = walk._fuse_params("object", tmp_path)
     assert first["engine"] == "object-scan" and first["masks"] == "empty-scene"
     assert first["background"] != second["background"]
+
+
+def test_the_final_scan_of_a_moving_camera_runs_da3_on_a_gpu(monkeypatch):
+    monkeypatch.delenv(scan_engine.ENGINE_ENV, raising=False)
+    assert scan_engine.final_engine_kind("camera", gpu_check=lambda: True) == "da3"
+    assert scan_engine.final_engine_kind("camera", gpu_check=lambda: False) == "object-scan"
+    # A turned object stays on the object engine: the still room tells DA3
+    # the camera never moved.
+    assert scan_engine.final_engine_kind("object", gpu_check=lambda: True) == "object-scan"
+
+
+def test_the_final_engine_can_be_forced(monkeypatch):
+    monkeypatch.setenv(scan_engine.ENGINE_ENV, "da3")
+    assert scan_engine.final_engine_kind("object", gpu_check=lambda: False) == "da3"
+    monkeypatch.setenv(scan_engine.ENGINE_ENV, "nerf")
+    with pytest.raises(InvalidParams, match="MONOCLE_FINAL_ENGINE"):
+        scan_engine.final_engine_kind("camera")
+
+
+def test_the_fuse_cache_names_the_final_engine(monkeypatch, tmp_path):
+    from monocle_sidecar.pipelines import walk
+
+    monkeypatch.setattr("monocle_sidecar.models.depth.da2_onnx.resolve_model_path", lambda: tmp_path / "m.onnx")
+    monkeypatch.setenv(scan_engine.ENGINE_ENV, "da3")
+    assert walk._fuse_params("camera", tmp_path)["engine"] == "da3"
+    monkeypatch.setenv(scan_engine.ENGINE_ENV, "object-scan")
+    assert walk._fuse_params("camera", tmp_path)["engine"] == "object-scan"

@@ -642,6 +642,13 @@ Settings, in one pass, on the default mode.
   alignment, on macOS 14+ MPS, Windows and Linux.
 - Fix the DA3 pack restart-kills-jobs issue and hash-pin its pip install.
 
+Progress (2026-12-09): DA3 runs on MPS on macOS 12 with torch 2.4.1 and the
+patches in `models/mps_compat.py`, so the "Detailed" pack is no longer
+limited to macOS 14. DA3-BASE over 16 views is the final engine for a moving
+camera when a GPU is present (orbits F 0.90 to 0.99 against 0.64; HANDOFF
+"DA3 on the GPU"). Still to do here: windows past 16 views, turntables, and
+a live preview from DA3-SMALL with the tracker's poses.
+
 ### Phase 6: depth cameras
 
 Record-then-import first, live second, each SDK in its own process, all behind

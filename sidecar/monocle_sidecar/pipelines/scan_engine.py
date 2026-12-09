@@ -14,8 +14,12 @@ run ObjectScanFusion; what differs is what it tracks and fuses:
             when the user skipped that step. LiveWalkFusion places none of
             these frames: the still room dominates its matches.
 
-The Object scan stages and the live preview both build their engine here, so
-the preview shows what the final scan will run.
+The live preview always runs ObjectScanFusion. The final scan of a moving
+camera runs MultiViewObjectFusion instead when Depth Anything 3 can run on a
+GPU (:func:`final_engine_kind`): one DA3 pass gives every view depth and a
+pose at one scale, which scored F 0.90 to 0.99 on the orbit fixtures against
+0.63 for ObjectScanFusion. Turned objects stay on ObjectScanFusion: with the
+room standing still, DA3 decides the camera never moved.
 """
 
 from __future__ import annotations
@@ -36,6 +40,9 @@ MASK_SOURCES = ("empty-scene", "isnet")
 # half a second), so the live preview extracts one at most this often.
 PREVIEW_INTERVAL_S = 2.0
 _TRACK_ON = {"camera": "scene", "object": "object"}
+# Final-scan engines; the env var forces one (for testing on a CPU-only box).
+ENGINE_KINDS = ("object-scan", "da3")
+ENGINE_ENV = "MONOCLE_FINAL_ENGINE"
 
 
 def require_motion(params: dict[str, Any]) -> str:
@@ -54,24 +61,71 @@ def mask_source(motion: str, frames_dir: Path) -> str:
     return "isnet"
 
 
+def da3_on_gpu() -> bool:
+    """Whether Depth Anything 3 is installed and torch has a GPU for it. On a
+    CPU it is ten times slower; the object engine is the better trade there."""
+    import importlib.util
+
+    if importlib.util.find_spec("torch") is None or importlib.util.find_spec("depth_anything_3") is None:
+        return False
+    import os
+
+    os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+    import torch
+
+    mps = getattr(torch.backends, "mps", None)
+    return bool(torch.cuda.is_available() or (mps is not None and mps.is_available()))
+
+
+def final_engine_kind(motion: str, gpu_check: Any = da3_on_gpu) -> str:
+    """``"da3"`` for a moving camera when DA3 runs on a GPU, else
+    ``"object-scan"``. :data:`ENGINE_ENV` overrides the choice."""
+    import os
+
+    forced = os.environ.get(ENGINE_ENV)
+    if forced:
+        if forced not in ENGINE_KINDS:
+            raise InvalidParams(f"{ENGINE_ENV} must be one of {', '.join(ENGINE_KINDS)}, got {forced!r}")
+        return forced
+    if motion == "camera" and gpu_check():
+        return "da3"
+    return "object-scan"
+
+
+def build_final_engine(motion: str, frames_dir: Path, depth_runner: Any) -> Any:
+    """The engine the final scan runs (see :func:`final_engine_kind`)."""
+    if final_engine_kind(motion) != "da3":
+        return build_engine(motion, frames_dir, depth_runner)
+    from ..models.depth.da3_multiview import Da3Predictor
+    from ..tracking.multiview_object import MultiViewObjectFusion
+
+    return MultiViewObjectFusion(
+        Da3Predictor(),
+        mask_provider=_mask_provider(motion, frames_dir),
+        fuse_on="around-object" if motion == "camera" else "object",
+    )
+
+
 def build_engine(motion: str, frames_dir: Path, depth_runner: Any) -> Any:
     """The fusion engine for ``motion`` over the capture in ``frames_dir``."""
     if motion not in MOTIONS:
         raise InvalidParams(f"motion must be one of {', '.join(MOTIONS)}, got {motion!r}")
     from ..tracking.object_fusion import ObjectScanFusion
 
-    if mask_source(motion, frames_dir) == "empty-scene":
-        masks = background_masks(frames_dir)
-    else:
-        from ..models.mask.salient import SalientMask
-
-        masks = SalientMask()
     return ObjectScanFusion(
         depth_runner=depth_runner,
         frames_dir=frames_dir,
-        mask_provider=masks,
+        mask_provider=_mask_provider(motion, frames_dir),
         track_on=_TRACK_ON[motion],
     )
+
+
+def _mask_provider(motion: str, frames_dir: Path) -> Any:
+    if mask_source(motion, frames_dir) == "empty-scene":
+        return background_masks(frames_dir)
+    from ..models.mask.salient import SalientMask
+
+    return SalientMask()
 
 
 def background_masks(frames_dir: Path) -> Any:

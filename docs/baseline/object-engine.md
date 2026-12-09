@@ -198,6 +198,21 @@ Measured along the way:
   fused), a mask at the wrong size is refused, and a frame whose depth
   cannot be measured keeps the previous frame's depth scale.
 
+## Depth Anything 3 (2026-12-09)
+
+`MultiViewObjectFusion` (harness engines `da3` and `da3-isnet`) predicts
+depth and poses for up to 16 views in one Depth Anything 3 pass and fuses them
+like the object engine. With true masks and DA3-BASE on MPS (about 23 s per
+fixture), F at 5 mm tracked / after ICP: orbit-box 0.99 / 1.00, orbit-blob
+0.93 / 0.95, orbit-mug 0.90 / 0.92, orbit-book 0.54 / 0.99 (alignment offset;
+the shape is right). Every orbit view placed, median rotation error 0.6 to
+0.7 degrees. One scale fits every view's depth to 1 to 1.5%, which Depth
+Anything V2 per frame cannot do; that is the gap.
+
+Turntables do not work yet: with the room still, DA3 puts every camera in one
+place (rotation error 20 degrees, the step). With the background blanked the
+poses come right (1.7 degrees) but F is 0.23 to 0.26.
+
 ## Not yet done
 
 - The app runs the object engine for both choices: a moving camera with

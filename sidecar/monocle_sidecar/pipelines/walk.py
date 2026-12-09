@@ -34,7 +34,7 @@ from ..errors import EmptyResult
 from ..core.project import list_background
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from .cache import StageCache, hash_file, stage_key
-from .scan_engine import DEFAULT_MOTION, build_engine
+from .scan_engine import DEFAULT_MOTION, build_final_engine
 
 # Bump when a stage's output changes for the same inputs.
 # 2: a moving camera runs the object engine with ISNet masks (finding 5).
@@ -112,24 +112,28 @@ def _default_engine(depth_cache: Path | None, motion: str) -> EngineFactory:
         from ..live import DepthRunner
 
         runner = DepthRunner(frames_dir=frames_dir, cache_dir=depth_cache)
-        return build_engine(motion, frames_dir, runner)
+        return build_final_engine(motion, frames_dir, runner)
 
     return build
 
 
 def _fuse_params(motion: str, frames_dir: Path) -> dict[str, Any]:
     from ..models.depth.da2_onnx import resolve_model_path
-    from .scan_engine import mask_source
+    from .scan_engine import final_engine_kind, mask_source
 
     model = Path(resolve_model_path())
     masks = mask_source(motion, frames_dir)
     params: dict[str, Any] = {
-        "engine": "object-scan",
+        "engine": final_engine_kind(motion),
         "motion": motion,
         "depth_model": model.name,
         "depth_model_bytes": model.stat().st_size if model.exists() else 0,
         "masks": masks,
     }
+    if params["engine"] == "da3":
+        import os
+
+        params["da3_checkpoint"] = os.environ.get("MONOCLE_DA3_CKPT", "base")
     if masks == "empty-scene":
         params["background"] = [hash_file(path) for path in list_background(frames_dir)]
     return params

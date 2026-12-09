@@ -63,14 +63,66 @@ pushed. Remaining work, in the order it should happen:
    plan section 4.6), and the flip pass merge.
 4. **Phase 2 leftovers.** Snapshot and DA3 recipes onto the stage cache; live
    as the walk recipe on a growing project instead of `_run_live`.
-5. **Phase 4 UX**, **Phase 5 acceleration and models**, **Phase 6 depth
-   cameras**, as written in the plan.
-6. **Known issues** below: the broken dev fp32 wasm fallback model download,
+5. **DA3 follow-ups** (see "DA3 on the GPU"): windows for captures past 16
+   views; turntables (pose DA3 from the object tracker's poses); a live
+   preview that keeps up (DA3-SMALL in small batches with tracker poses).
+6. **Phase 4 UX**, **Phase 5 acceleration and models**, **Phase 6 depth
+   cameras**, as written in the plan. Research for 5 and 6 (sensors, data
+   sets, speed) is summarized in "DA3 on the GPU".
+7. **Known issues** below: the broken dev fp32 wasm fallback model download,
    live-depth range robustness, ASAR integrity in the fuses.
 
 Open decisions for the owner (plan section 11): macOS floor (12 or 14), release
 grouping (suggested 1.1.2, 1.2, 2.0), and whether a printable ChArUco sheet is
 part of the product. Nothing has been pushed or released from this branch.
+
+### DA3 on the GPU (2026-12-09)
+
+Depth Anything 3 runs on MPS on macOS 12 with torch 2.4.1 and four patches
+(`models/mps_compat.py`): `torch.cuda.is_bf16_supported` answers False,
+`torch.autocast` is a no-op on MPS, an int base to `**` becomes a float (no
+int64 pow before macOS 13.2), and attention runs in query slices so its score
+matrix stays bounded. The depth head decodes 2 views at a time on MPS
+(`MPS_HEAD_CHUNK`). On 12 views at 504 px: DA3-SMALL 5 s, DA3-BASE 18 s on the
+GPU, against 110 s or more on the CPU, with identical output.
+
+`tracking/multiview_object.py::MultiViewObjectFusion` runs DA3 once over up to
+16 evenly spread frames and fuses the result like the object engine (ISNet
+masks, margin, silhouette check, object scaled to 0.4 m). It is the final
+engine for a moving camera when DA3 has a GPU
+(`pipelines/scan_engine.final_engine_kind`; `MONOCLE_FINAL_ENGINE` forces
+either). Live preview stays on ObjectScanFusion. True-mask results on the
+fixtures, F at 5 mm (tracked / after ICP), DA3-BASE, about 23 s each:
+
+| fixture    | DA3         | ObjectScanFusion, DA2 |
+| ---------- | ----------- | --------------------- |
+| orbit-box  | 0.99 / 1.00 | see object-engine.md  |
+| orbit-blob | 0.93 / 0.95 |                       |
+| orbit-mug  | 0.90 / 0.92 | 0.64                  |
+| orbit-book | 0.54 / 0.99 |                       |
+
+The book's shape is right; its tracked score is an alignment offset. Limits:
+
+- 16 views is the most one pass fits under the memory cap at 504 px (24 runs
+  out; 36 crashes in Metal). Longer captures need overlapping windows joined
+  on shared views (Sim(3)), then a loop closure.
+- Turned objects: with the room still, DA3 places every camera together.
+  Blanking the background fixes the poses (1.7 degrees) but the surface stays
+  poor (F 0.26). Next to try: give DA3 the object tracker's poses
+  (`extrinsics` input) so it only predicts depth.
+- DA3 scale is arbitrary (about 2x on BASE); like the tracker, the object's
+  median depth is set to 0.4 m. True size still needs a reference.
+
+Research for what comes next is in the session notes summarized here. Speed:
+DA3 in keyframe windows for the final mesh; DA3-SMALL given the tracker's
+poses for live; fp16 weights; confidence-weighted TSDF; Poisson for a
+watertight print. Depth cameras on macOS 12: start with iPhone LiDAR captures
+imported from Stray Scanner (no driver, depth PNGs with ARKit poses), then
+Orbbec Gemini 335 (`pyorbbecsdk2` has macosx_11_0 wheels; check whether it
+needs root) or OAK-D (`depthai`). RealSense needs sudo on macOS 12. Small real
+test data with ground truth: ETH3D SLAM `plant_1` (8 MB) and `mannequin_head`
+(94 MB), TUM RGB-D `fr1/desk` (344 MB, CC BY 4.0), BOP HOPE val (154 MB plus
+88 MB of meshes, CC BY-SA 4.0).
 
 ### Phase 0 status (branch `overhaul/phase-0`)
 
@@ -379,10 +431,10 @@ Runtime-validated on this machine:
   a 0.867 m single connected body (measured in-memory; see the mm/STL gotcha in
   Environment notes). Still monocular, so absolute scale is arbitrary and a long
   orbit drifts (no loop closure).
-- Depth Anything 3 multi-view runs on CPU in a dev venv (slow, a few tens of
-  seconds to minutes) but is NOT usable on this macOS 12 box in a shipped build:
-  it needs torch, whose arm64-macOS wheels are macOS 14+, so it is the on-demand
-  pack and is unavailable here. It stays a selectable model in Advanced.
+- Depth Anything 3 multi-view runs on the M1 GPU on macOS 12 (2026-12-09):
+  torch 2.4.1 is the last line with MPS there, and
+  `sidecar/monocle_sidecar/models/mps_compat.py` patches the four places DA3
+  breaks on it. See "DA3 on the GPU" below.
 - Live depth preview (onnxruntime-web WebGPU in a Web Worker), in dev and in a
   packaged-style build via the `app://` scheme. A picker switches between Depth
   Anything V2 (default, the better single-frame model) and Depth Anything 3.
@@ -483,8 +535,9 @@ Advanced "Depth model" picker:
 The on-demand **DA3 pack** (`apps/desktop/src/main/da3/`) downloads the multi-view
 torch stack + DA3-BASE weights into user app-data (`<userData>/da3`) with the
 bundled interpreter's own pip, so wheels match the platform. `support.ts` gates it
-to platforms where torch has a wheel (Apple Silicon macOS 14+, x64 Windows, x64
-Linux); elsewhere the UI shows a plain reason. `pack.ts` installs, downloads
+to platforms where torch has a GPU path (Apple Silicon macOS 12.3+, x64 Windows,
+x64 Linux) and pins torch 2.4.1 on macOS 12 and 13 (`torchPins`); elsewhere the
+UI shows a plain reason. `pack.ts` installs, downloads
 weights with progress, and exposes `env()` (PYTHONPATH + MONOCLE_DA3_CKPT); the
 supervisor takes a per-launch env function and restarts to pick up the pack. UI is
 the `Da3PackPanel` in Advanced. Because DA3 does not run on this macOS 12 box, the
@@ -497,8 +550,13 @@ multi-view scan streams a mesh that forms as you capture, via the
 ## Environment notes (important)
 
 - The sidecar venv is Python 3.12, not 3.13: onnxruntime has no macOS 12 wheel
-  for 3.13, and this box is macOS 12.7.4 (Darwin 21), so MPS is unavailable
-  (needs macOS 14+); DA3 and torch run on CPU here.
+  for 3.13. This box is macOS 12.7.4 (Darwin 21); the venv holds torch 2.4.1
+  so DA3 runs on MPS. Newer torch installs but refuses MPS here.
+- MPS memory: torch's default cap is 1.7 times the recommended working set,
+  more than this 16 GB machine has. An uncapped run (several model jobs at
+  once) crashed the machine on 2026-12-08. `mps_compat.limit_mps_memory` caps
+  it at 0.5 so an oversized pass fails with an out-of-memory error. Run one
+  heavy model job at a time.
 - Depth Anything 3 installs with `--no-deps`: its pinned xformers and
   opencv-python do not build here and are not required (xformers falls back to
   pure PyTorch; cv2 comes from opencv-contrib-python). The `multiview` extra
