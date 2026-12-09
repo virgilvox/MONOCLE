@@ -38,6 +38,7 @@ from ..core.project import require_frames
 from ..errors import EmptyResult, InvalidParams, MissingComponent
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..params import require_params
+from ..models import mps_compat
 from . import da3_outputs
 from .base import Backend, Cancelled, Notify, ShouldCancel
 
@@ -173,6 +174,9 @@ def _export_native(
 def _require_torch() -> Any:
     """Import torch, or explain how to get it. torch is the floor dependency for
     every model backend, so its absence is the clearest signal the extra is off."""
+    # torch reads this once, at import: ops MPS lacks (bicubic upsampling on
+    # torch 2.4) then run on the CPU instead of failing.
+    os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
     try:
         import torch
     except ImportError as error:
@@ -269,10 +273,35 @@ def _load_da3_model(torch: Any, device: str, dtype: str, checkpoint: str | None 
 
     # `source` was resolved above from the request, MONOCLE_DA3_CKPT, or the
     # Apache-2.0 BASE default (LARGE and GIANT are CC-BY-NC-4.0, opt-in).
+    # torch 2.4 is the newest with MPS on macOS 12; DA3 needs patches there.
+    mps_compat.apply(torch)
+    target = _resolve_device(torch, device)
+    if target == "mps":
+        mps_compat.limit_mps_memory()
     model = DepthAnything3.from_pretrained(source)
-    model = model.to(_resolve_device(torch, device))
+    model = model.to(target)
     model.eval()
+    if target == "mps":
+        _limit_head_chunk(model)
     return model
+
+
+# Views the depth head decodes at once on MPS. Its upsampled features run to
+# hundreds of megabytes per view at 504 px; DA3's default of 8 put 16 views
+# over the memory cap. The head decodes each view on its own, so this only
+# trades a little speed for a lower peak.
+MPS_HEAD_CHUNK = 2
+
+
+def _limit_head_chunk(model: Any) -> None:
+    import functools
+    import inspect
+
+    head = getattr(getattr(model, "model", None), "head", None)
+    if head is None or "chunk_size" not in inspect.signature(head.forward).parameters:
+        _log.warning("DA3 depth head has no chunk_size; leaving its batching alone")
+        return
+    head.forward = functools.partial(head.forward, chunk_size=MPS_HEAD_CHUNK)
 
 
 def _select_device(params: dict[str, Any], config_device: str) -> str:
@@ -357,8 +386,13 @@ def _infer_da3(
     place to fix.
     """
     model = _load_da3_model(torch, device, dtype, checkpoint)
-    with torch.no_grad():
-        return model.inference(images, infer_gs=infer_gs)
+    try:
+        with torch.no_grad():
+            return model.inference(images, infer_gs=infer_gs)
+    finally:
+        # Hand the GPU memory back: the fusion that follows runs on the CPU.
+        if _mps_available(torch):
+            torch.mps.empty_cache()
 
 
 def _prediction_to_views(
