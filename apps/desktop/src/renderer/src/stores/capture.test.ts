@@ -304,6 +304,43 @@ describe('what moves during the scan', () => {
     }
   })
 
+  it('waits for the object to be put back after the empty scene', async () => {
+    const { stageFrame } = fakeApi()
+    try {
+      const store = useCaptureStore()
+      store.setMotion('object')
+      await store.beginScan()
+      store.confirmPlacement() // nothing to confirm before the empty scene
+      expect(store.needsPlacement).toBe(false)
+      await store.stageBackground(new Uint8Array([1]))
+      expect(stageFrame).toHaveBeenCalledWith(expect.objectContaining({ kind: 'background' }))
+      expect(store.needsEmptyScene).toBe(false)
+      expect(store.needsPlacement).toBe(true)
+      store.confirmPlacement()
+      expect(store.needsPlacement).toBe(false)
+
+      await store.endScan()
+      await store.beginScan()
+      expect(store.needsEmptyScene).toBe(true)
+      expect(store.needsPlacement).toBe(false)
+    } finally {
+      dropApi()
+    }
+  })
+
+  it('never asks a moving camera to place anything', async () => {
+    fakeApi()
+    try {
+      const store = useCaptureStore()
+      store.setMotion('camera')
+      await store.beginScan()
+      expect(store.needsEmptyScene).toBe(false)
+      expect(store.needsPlacement).toBe(false)
+    } finally {
+      dropApi()
+    }
+  })
+
   it('lets a turned-object scan skip the empty scene, until the next scan', async () => {
     const { reconstruct, stageFrame } = fakeApi()
     try {
@@ -314,6 +351,7 @@ describe('what moves during the scan', () => {
       expect(store.needsEmptyScene).toBe(true)
       store.skipEmptyScene()
       expect(store.needsEmptyScene).toBe(false)
+      expect(store.needsPlacement).toBe(false) // the object never left
       expect(stageFrame).not.toHaveBeenCalled()
       await store.endScan()
       await store.runReconstruction()

@@ -1,49 +1,51 @@
 /**
- * Derives the linear workflow for the stepper. Camera and capture steps only
- * appear for presets that actually use the camera; synthetic goes straight from
- * preset to reconstruct.
+ * The sidebar's current step. It follows the work (lib/workflow.ts) but the
+ * user can open another step from the stepper; that choice holds until the
+ * work moves to a new step, so starting a reconstruction always shows it.
  */
 
-import { computed, type Ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Step } from '../components/WorkflowStepper.vue'
 import type { IconName } from '../components/icons/registry'
+import { currentStep, stepStates, stepsFor, type StepKey } from '../lib/workflow'
 import { useCaptureStore } from '../stores/capture'
 
-export function useWorkflowSteps(cameraActive: Ref<boolean>) {
-  const capture = useCaptureStore()
+const STEP_META: Record<StepKey, { label: string; icon: IconName }> = {
+  setup: { label: 'Setup', icon: 'iris' },
+  capture: { label: 'Capture', icon: 'focus-box' },
+  result: { label: 'Result', icon: 'wireframe' },
+}
 
-  const activeStepKey = computed(() => {
-    if (capture.reconstructing || capture.result) return 'reconstruct'
-    if (capture.usesCamera) {
-      if (capture.scanning || capture.frameCount > 0) return 'capture'
-      if (cameraActive.value) return 'camera'
-      return 'preset'
-    }
-    return 'reconstruct'
+export function useWorkflowSteps() {
+  const capture = useCaptureStore()
+  const chosen = ref<StepKey | null>(null)
+
+  const current = computed(() =>
+    currentStep({
+      usesCamera: capture.usesCamera,
+      scanning: capture.scanning,
+      frameCount: capture.frameCount,
+      reconstructing: capture.reconstructing,
+      hasResult: capture.result !== null,
+    }),
+  )
+  const steps = computed(() => stepsFor(capture.usesCamera))
+  // A step the user opened stays open until the work moves on.
+  watch(current, () => (chosen.value = null))
+  watch(steps, (keys) => {
+    if (chosen.value && !keys.includes(chosen.value)) chosen.value = null
   })
+
+  const shownStep = computed<StepKey>(() => chosen.value ?? current.value)
 
   const workflowSteps = computed<Step[]>(() => {
-    const ordered: { key: string; label: string; icon: IconName }[] = [
-      { key: 'preset', label: 'Preset', icon: 'iris' },
-    ]
-    if (capture.usesCamera) {
-      ordered.push({ key: 'camera', label: 'Camera', icon: 'camera' })
-      ordered.push({ key: 'capture', label: 'Capture', icon: 'focus-box' })
-    }
-    ordered.push({ key: 'reconstruct', label: 'Reconstruct', icon: 'wireframe' })
-
-    const activeIndex = ordered.findIndex((s) => s.key === activeStepKey.value)
-    return ordered.map((step, index) => ({
-      ...step,
-      state: capture.result
-        ? 'done'
-        : index < activeIndex
-          ? 'done'
-          : index === activeIndex
-            ? 'active'
-            : 'upcoming',
-    }))
+    const states = stepStates(steps.value, current.value)
+    return steps.value.map((key) => ({ key, ...STEP_META[key], state: states[key] }))
   })
 
-  return { workflowSteps }
+  function showStep(key: string): void {
+    if (steps.value.includes(key as StepKey)) chosen.value = key as StepKey
+  }
+
+  return { workflowSteps, shownStep, showStep }
 }

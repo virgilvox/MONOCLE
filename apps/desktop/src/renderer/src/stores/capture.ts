@@ -52,6 +52,9 @@ export const useCaptureStore = defineStore('capture', () => {
   // The user skipped the empty scene (the object was already in place). The
   // sidecar then masks the object with a model instead of the difference.
   const emptySceneSkipped = ref(false)
+  // The user has put the object back after the empty scene and said so.
+  // Frames are kept only from then on, so placing the object is never scanned.
+  const objectPlaced = ref(false)
   const scanning = ref(false)
   const sessionId = ref<string | null>(null)
 
@@ -127,9 +130,26 @@ export const useCaptureStore = defineStore('capture', () => {
       !emptySceneSkipped.value,
   )
 
-  /** Go on without the empty scene. Only while it is being asked for. */
+  /** True after the empty scene, while the user puts the object in place. */
+  const needsPlacement = computed(
+    () =>
+      scanning.value &&
+      sessionMotion.value === 'object' &&
+      backgroundCount.value > 0 &&
+      !objectPlaced.value,
+  )
+
+  /** Go on without the empty scene. Only while it is being asked for. The
+   * object is already in place, so capture can start right away. */
   function skipEmptyScene(): void {
-    if (needsEmptyScene.value) emptySceneSkipped.value = true
+    if (!needsEmptyScene.value) return
+    emptySceneSkipped.value = true
+    objectPlaced.value = true
+  }
+
+  /** The object is back in place after the empty scene: start keeping frames. */
+  function confirmPlacement(): void {
+    if (needsPlacement.value) objectPlaced.value = true
   }
 
   function selectPreset(id: string): void {
@@ -191,6 +211,7 @@ export const useCaptureStore = defineStore('capture', () => {
     frameCount.value = 0
     backgroundCount.value = 0
     emptySceneSkipped.value = false
+    objectPlaced.value = false
     sessionMotion.value = effectiveMotion.value
     result.value = null
     meshData.value = null
@@ -300,6 +321,7 @@ export const useCaptureStore = defineStore('capture', () => {
     frameCount.value = 0
     backgroundCount.value = 0
     emptySceneSkipped.value = false
+    objectPlaced.value = false
     sessionMotion.value = 'camera'
     result.value = null
     meshData.value = null
@@ -357,8 +379,10 @@ export const useCaptureStore = defineStore('capture', () => {
     effectiveMotion,
     usesMotion,
     needsEmptyScene,
+    needsPlacement,
     backgroundCount,
     skipEmptyScene,
+    confirmPlacement,
     setMotion,
     stageBackground,
     backendOverride,

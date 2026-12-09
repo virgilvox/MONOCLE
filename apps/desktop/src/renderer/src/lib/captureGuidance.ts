@@ -21,6 +21,12 @@ export const EMPTY_SCENE_GUIDANCE: Guidance = {
   tone: 'wait',
 }
 
+/** Between the empty scene and the first kept frame. */
+export const PLACEMENT_GUIDANCE: Guidance = {
+  text: 'Put the object back, then press start',
+  tone: 'wait',
+}
+
 /** The badge line for the gate's latest verdict. */
 export function gateGuidance(reason: GateReason, motion: CaptureMotion): Guidance {
   const turning = motion === 'object'

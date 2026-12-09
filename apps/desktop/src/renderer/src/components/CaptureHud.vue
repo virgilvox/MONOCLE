@@ -3,7 +3,12 @@ import type { CaptureMotion } from '@monoclejs/protocol'
 import { computed } from 'vue'
 import StatusIndicator, { type Status } from './StatusIndicator.vue'
 import type { GateReason } from '../composables/useKeyframeGate'
-import { coverageHint as hintFor, EMPTY_SCENE_GUIDANCE, gateGuidance } from '../lib/captureGuidance'
+import {
+  coverageHint as hintFor,
+  EMPTY_SCENE_GUIDANCE,
+  gateGuidance,
+  PLACEMENT_GUIDANCE,
+} from '../lib/captureGuidance'
 import type { CaptureStrategy } from '../lib/presets'
 
 const props = defineProps<{
@@ -16,6 +21,8 @@ const props = defineProps<{
   motion: CaptureMotion
   /** A turn-the-object scan is waiting for its empty-scene images. */
   needsEmptyScene: boolean
+  /** The empty scene is in; the user is putting the object back. */
+  needsPlacement: boolean
 }>()
 
 const coverage = computed(() => {
@@ -23,12 +30,14 @@ const coverage = computed(() => {
   return Math.min(props.staged / props.target, 1)
 })
 
-const guidance = computed(() =>
-  props.needsEmptyScene ? EMPTY_SCENE_GUIDANCE : gateGuidance(props.reason, props.motion),
-)
+const guidance = computed(() => {
+  if (props.needsEmptyScene) return EMPTY_SCENE_GUIDANCE
+  if (props.needsPlacement) return PLACEMENT_GUIDANCE
+  return gateGuidance(props.reason, props.motion)
+})
 
 const coverageHint = computed(() =>
-  props.needsEmptyScene
+  props.needsEmptyScene || props.needsPlacement
     ? 'Leave the turntable and camera where they are'
     : hintFor(props.strategy, props.motion, props.staged, props.target),
 )

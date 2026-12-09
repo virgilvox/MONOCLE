@@ -17,6 +17,8 @@ defineProps<{
   motion: CaptureMotion
   /** A turn-the-object scan is waiting for its empty-scene images. */
   needsEmptyScene: boolean
+  /** The empty scene is in; waiting for the user to put the object back. */
+  needsPlacement: boolean
   capturingEmptyScene: boolean
 }>()
 
@@ -25,6 +27,7 @@ const emit = defineEmits<{
   capture: []
   captureEmptyScene: []
   skipEmptyScene: []
+  objectPlaced: []
   'update:liveEnabled': [value: boolean]
   'update:motion': [value: CaptureMotion]
 }>()
@@ -41,24 +44,27 @@ const emit = defineEmits<{
           :locked="scanning"
           @update:motion="emit('update:motion', $event)"
         />
-        <div class="counter">
-          <span class="count">{{ frameCount }}</span>
-          <span class="faint">
-            good frames<template v-if="targetFrames > 0"> of {{ targetFrames }}</template>
-          </span>
+        <div class="counter-row">
+          <div class="counter">
+            <span class="count">{{ frameCount }}</span>
+            <span class="faint">
+              good frames<template v-if="targetFrames > 0"> of {{ targetFrames }}</template>
+            </span>
+          </div>
+          <label
+            v-if="canLive"
+            class="live-toggle"
+            title="Builds the mesh while you scan, with the same engine as Reconstruct"
+          >
+            <input
+              type="checkbox"
+              :checked="liveEnabled"
+              :disabled="scanning"
+              @change="emit('update:liveEnabled', ($event.target as HTMLInputElement).checked)"
+            />
+            <span>Live preview</span>
+          </label>
         </div>
-        <label v-if="canLive" class="live-toggle">
-          <input
-            type="checkbox"
-            :checked="liveEnabled"
-            :disabled="scanning"
-            @change="emit('update:liveEnabled', ($event.target as HTMLInputElement).checked)"
-          />
-          <span>Live reconstruct <span class="faint">(experimental)</span></span>
-        </label>
-        <p v-if="canLive" class="faint hint live-hint">
-          Live reconstruct runs the engine for what moves, whatever depth model is selected.
-        </p>
         <button class="primary big" :disabled="!cameraActive" @click="emit('toggle')">
           <Icon :name="scanning ? 'stop' : 'play'" :size="15" />
           {{ scanning ? 'Stop scan' : 'Start scan' }}
@@ -73,16 +79,21 @@ const emit = defineEmits<{
             {{ capturingEmptyScene ? 'Capturing empty scene' : 'Capture empty scene' }}
           </button>
           <p class="faint hint">
-            Take the object away, leaving the turntable and camera exactly where they are. What
-            differs from this picture is what gets scanned.
+            Take the object away, keep the camera still. What differs from this picture is scanned.
           </p>
           <button class="big" :disabled="capturingEmptyScene" @click="emit('skipEmptyScene')">
             <Icon name="skip" :size="15" />
             Skip, the object stays put
           </button>
+        </template>
+        <template v-else-if="needsPlacement">
+          <button class="primary big" @click="emit('objectPlaced')">
+            <Icon name="play" :size="15" />
+            Object in place, start
+          </button>
           <p class="faint hint">
-            Without the empty scene a model picks out the object, which is slower and may keep your
-            hand or the turntable.
+            Put the object back on the turntable without moving the camera. Nothing is captured
+            until you press start.
           </p>
         </template>
         <template v-else>
@@ -107,6 +118,12 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
+.counter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
 .counter {
   display: flex;
   align-items: baseline;
@@ -137,9 +154,5 @@ const emit = defineEmits<{
 }
 .hint {
   font-size: var(--text-xs);
-}
-.live-hint {
-  margin-top: calc(-1 * var(--space-2));
-  font-size: var(--text-2xs);
 }
 </style>

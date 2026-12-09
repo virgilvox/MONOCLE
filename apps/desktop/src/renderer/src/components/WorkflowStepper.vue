@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * A light vertical stepper that makes the linear scan flow legible at a glance:
- * preset, camera, capture, reconstruct. The active step is lit in the accent
- * and completed steps carry a check, so the app reads as an instrument with a
- * current setting rather than six interchangeable cards.
+ * The scan workflow as a row of steps that is also the sidebar's navigation:
+ * the shown step's controls are the only ones on screen. Completed steps carry
+ * a check and the step where the work is wears the accent, so the row reads
+ * as progress as well as tabs.
  */
 import Icon from './Icon.vue'
 import type { IconName } from './icons/registry'
@@ -17,51 +17,71 @@ export interface Step {
   state: StepState
 }
 
-defineProps<{ steps: Step[] }>()
+defineProps<{ steps: Step[]; shown: string }>()
+const emit = defineEmits<{ show: [key: string] }>()
 </script>
 
 <template>
-  <ol class="stepper" aria-label="Scan workflow">
-    <li v-for="step in steps" :key="step.key" class="step" :class="`is-${step.state}`">
+  <div class="stepper" role="tablist" aria-label="Scan workflow">
+    <button
+      v-for="(step, index) in steps"
+      :key="step.key"
+      type="button"
+      role="tab"
+      class="step"
+      :class="[`is-${step.state}`, { 'is-shown': step.key === shown }]"
+      :aria-selected="step.key === shown"
+      @click="emit('show', step.key)"
+    >
       <span class="node" aria-hidden="true">
         <Icon v-if="step.state === 'done'" name="check" :size="12" :stroke-width="2.4" />
         <Icon v-else :name="step.icon" :size="13" />
       </span>
-      <span class="label">{{ step.label }}</span>
-      <span v-if="step.state === 'active'" class="tag">now</span>
-    </li>
-  </ol>
+      <span class="label"
+        ><span class="index numeric">{{ index + 1 }}</span
+        >{{ step.label }}</span
+      >
+    </button>
+  </div>
 </template>
 
 <style scoped>
 .stepper {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: var(--space-1);
-  padding: var(--space-3);
+  padding: var(--space-1);
   border: var(--stroke-1) solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface-0);
 }
 .step {
-  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-1) 0;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2);
+  border: var(--stroke-1) solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
   color: var(--ink-lo);
+  font: inherit;
   font-size: var(--text-sm);
+  cursor: pointer;
 }
-/* The connecting rail between nodes. */
-.step:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  left: 11px;
-  top: 26px;
-  bottom: -6px;
-  width: var(--stroke-2);
-  background: var(--line);
+.step:hover {
+  color: var(--ink);
+  background: var(--surface-1);
+}
+.step:focus-visible {
+  outline: var(--stroke-2) solid var(--accent);
+  outline-offset: 1px;
+}
+.step.is-shown {
+  color: var(--ink-hi);
+  background: var(--surface-2);
+  border-color: var(--line-strong);
 }
 .node {
   flex: none;
@@ -74,15 +94,9 @@ defineProps<{ steps: Step[] }>()
   background: var(--surface-1);
   color: var(--ink-lo);
 }
-.is-done {
-  color: var(--ink);
-}
 .is-done .node {
   border-color: var(--ok-line);
   color: var(--ok);
-}
-.is-active {
-  color: var(--ink-hi);
 }
 .is-active .node {
   border-color: var(--accent);
@@ -91,13 +105,10 @@ defineProps<{ steps: Step[] }>()
 }
 .label {
   font-weight: var(--weight-medium);
+  white-space: nowrap;
 }
-.tag {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--accent);
+.index {
+  margin-right: var(--space-1);
+  color: var(--ink-lo);
 }
 </style>

@@ -20,10 +20,7 @@ const emit = defineEmits<{
   <section class="panel">
     <h2>Import</h2>
     <div class="stack">
-      <p class="faint hint">
-        Reconstruct from a video or a folder of photos instead of the live camera. Sharp,
-        well-spread keyframes are chosen for you.
-      </p>
+      <p class="faint hint">Or use a video or a folder of photos instead of the camera.</p>
       <button
         v-if="!importing"
         class="big"

@@ -78,7 +78,7 @@ const {
   restart: onRestartEngine,
 } = useEngineHealth()
 
-const { workflowSteps } = useWorkflowSteps(camera.active)
+const { workflowSteps, shownStep, showStep } = useWorkflowSteps()
 const { capabilities, detect, machineProfile } = useMachineProfile()
 
 const canReconstruct = computed(
@@ -148,8 +148,16 @@ function startCapturing(): void {
   startLoop()
 }
 
+/** The empty scene is captured; capture waits for onObjectPlaced, so the
+ * user's hands putting the object back are never kept as frames. */
 async function onCaptureEmptyScene(): Promise<void> {
-  if (await captureEmptyScene()) startCapturing()
+  await captureEmptyScene()
+}
+
+function onObjectPlaced(): void {
+  if (!capture.needsPlacement) return
+  capture.confirmPlacement()
+  startCapturing()
 }
 
 function onSkipEmptyScene(): void {
@@ -257,6 +265,7 @@ async function onCancelReconstruct(): Promise<void> {
               :sharpness="gateSharpness"
               :motion="capture.sessionMotion"
               :needs-empty-scene="capture.needsEmptyScene"
+              :needs-placement="capture.needsPlacement"
             />
           </div>
           <LiveDepthView
@@ -285,7 +294,7 @@ async function onCancelReconstruct(): Promise<void> {
       </div>
 
       <aside class="sidebar">
-        <section class="group stack" aria-label="Workflow">
+        <div class="sidebar-head stack">
           <UpdateBanner />
           <EngineAlert
             :status="engine.status"
@@ -293,7 +302,10 @@ async function onCancelReconstruct(): Promise<void> {
             :restarting="restartingEngine"
             @restart="onRestartEngine"
           />
-          <WorkflowStepper :steps="workflowSteps" />
+          <WorkflowStepper :steps="workflowSteps" :shown="shownStep" @show="showStep" />
+        </div>
+
+        <section v-if="shownStep === 'setup'" class="step-panel stack" aria-label="Setup">
           <ScanPresetPicker
             :selected="capture.presetId"
             :color="capture.color"
@@ -326,6 +338,18 @@ async function onCancelReconstruct(): Promise<void> {
             @reset-overrides="capture.resetOverrides"
             @run-synthetic="onRunSynthetic"
           />
+          <Disclosure title="Diagnostics" icon="diagnostics">
+            <CapabilityList :capabilities="capabilities" />
+            <EngineStatus
+              :status="engine.status"
+              :logs="engine.logs"
+              @start="engine.start"
+              @stop="engine.stop"
+            />
+          </Disclosure>
+        </section>
+
+        <section v-else-if="shownStep === 'capture'" class="step-panel stack" aria-label="Capture">
           <DeviceSelect
             :devices="camera.devices.value"
             :active-device-id="camera.activeDeviceId.value"
@@ -346,11 +370,13 @@ async function onCancelReconstruct(): Promise<void> {
             :uses-motion="capture.usesMotion"
             :motion="capture.effectiveMotion"
             :needs-empty-scene="capture.needsEmptyScene"
+            :needs-placement="capture.needsPlacement"
             :capturing-empty-scene="capturingEmptyScene"
             @toggle="toggleScan"
             @capture="onManualCapture"
             @capture-empty-scene="onCaptureEmptyScene"
             @skip-empty-scene="onSkipEmptyScene"
+            @object-placed="onObjectPlaced"
             @update:live-enabled="liveEnabled = $event"
             @update:motion="capture.setMotion"
           />
@@ -361,7 +387,9 @@ async function onCancelReconstruct(): Promise<void> {
             @import="onImport"
             @cancel="onCancelReconstruct"
           />
-          <MachineAdvisor :profile="machineProfile" :effective-backend="capture.effectiveBackend" />
+        </section>
+
+        <section v-else class="step-panel stack" aria-label="Result">
           <ReconstructPanel
             :status="engine.status"
             :progress="engine.progress"
@@ -376,17 +404,8 @@ async function onCancelReconstruct(): Promise<void> {
             @save="(r) => capture.saveArtifact(r.sourcePath, r.defaultName)"
             @reveal="capture.reveal"
           />
+          <MachineAdvisor :profile="machineProfile" :effective-backend="capture.effectiveBackend" />
         </section>
-
-        <Disclosure title="Diagnostics" icon="diagnostics">
-          <CapabilityList :capabilities="capabilities" />
-          <EngineStatus
-            :status="engine.status"
-            :logs="engine.logs"
-            @start="engine.start"
-            @stop="engine.stop"
-          />
-        </Disclosure>
       </aside>
     </main>
 
@@ -519,14 +538,24 @@ async function onCancelReconstruct(): Promise<void> {
 }
 
 .sidebar {
-  overflow-y: auto;
-  padding-right: var(--space-1);
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
+  min-height: 0;
 }
 
-.group {
+.sidebar-head {
+  gap: var(--space-3);
+  flex: none;
+}
+
+/* One step's controls at a time. They are sized to fit the window; the panel
+   scrolls only on a window too short for them. */
+.step-panel {
   gap: var(--space-4);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--space-1);
 }
 </style>

@@ -24,25 +24,25 @@ function onChange(event: Event): void {
   <section class="panel">
     <h2>Camera</h2>
     <div class="stack">
-      <select
-        :value="activeDeviceId ?? ''"
-        :disabled="devices.length === 0"
-        aria-label="Camera device"
-        @change="onChange"
-      >
-        <option v-if="devices.length === 0" value="">No cameras detected</option>
-        <option v-for="device in devices" :key="device.deviceId" :value="device.deviceId">
-          {{ device.label }}
-        </option>
-      </select>
-      <div class="row">
+      <div class="camera-row">
+        <select
+          :value="activeDeviceId ?? ''"
+          :disabled="devices.length === 0"
+          aria-label="Camera device"
+          @change="onChange"
+        >
+          <option v-if="devices.length === 0" value="">No cameras detected</option>
+          <option v-for="device in devices" :key="device.deviceId" :value="device.deviceId">
+            {{ device.label }}
+          </option>
+        </select>
         <button v-if="!active" class="primary" @click="emit('start', activeDeviceId ?? undefined)">
           <Icon name="camera" :size="15" />
-          Start camera
+          Start
         </button>
         <button v-else @click="emit('stop')">
           <Icon name="camera" :size="15" />
-          Stop camera
+          Stop
         </button>
       </div>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -51,6 +51,19 @@ function onChange(event: Event): void {
 </template>
 
 <style scoped>
+/* Device and its start button share one row to keep the capture step short. */
+.camera-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.camera-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.camera-row button {
+  flex: none;
+}
 .error {
   color: var(--danger);
   font-size: var(--text-xs);
