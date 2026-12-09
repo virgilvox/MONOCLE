@@ -605,9 +605,12 @@ with edge culling), 2, and 3 are built as `ObjectScanFusion` and measured in
 [baseline/object-engine.md](baseline/object-engine.md). Two findings change
 the design above: on a moving camera the tracker should follow the whole
 scene and only fusion is masked, and the bootstrap needs no homography (the
-first masked frame becomes the world). Not yet in the app. The finishing
-chain's crop and floor removal (section 4.6 steps 1 and 2) are built from the
-camera path alone and run in the app's Object scan today.
+first masked frame becomes the world). In the app since 2026-12-08 for
+turned objects: the user picks what moves per scan, and turning the object
+starts with an empty-scene step. A moving camera stays on the shipped engine
+until finding 5 in the write-up is solved. The finishing chain's crop and
+floor removal (section 4.6 steps 1 and 2) are built from the camera path
+alone and run in every Object scan.
 
 ### Phase 4: the new UX
 
@@ -690,13 +693,21 @@ or the ChArUco board.
 
 ## 11. Decisions I need from you
 
-1. **Default capture mode.** Turn-the-object as default, with move-camera and
-   ChArUco turntable as alternatives. Agree?
+Answered 2026-12-08:
+
+- **Capture mode is the user's choice**, made per scan: turn the object or
+  move the camera. The app asks rather than guessing.
+- **AGPL is acceptable.** The project is open source and not sold, so
+  AGPL-labeled models (the ISNet ONNX) can ship. Revisit if that changes.
+
+Still open:
+
+1. ~~Default capture mode.~~ Answered above.
 2. **macOS floor.** Keep macOS 12 (CPU + Core ML tier, Electron capped at 43)
    or raise to 14 and drop the dual-tier complexity? Separately: upgrading your
    own Mac to 15+ unlocks GPU torch for testing the Detailed path.
-3. **Commercial-clean licensing as a hard rule.** This rules out several of the
-   strongest 2026 models as defaults.
+3. ~~Commercial-clean licensing as a hard rule.~~ Answered above: open-source
+   licenses, AGPL included, are fine.
 4. **Scope of the first release from this plan.** Suggested: Phases 0-1 as
    1.1.2, Phases 2-3 as 1.2, Phase 4 as 2.0.
 5. **Printed board.** OK to make a printable ChArUco sheet part of the product?

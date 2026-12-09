@@ -27,8 +27,10 @@ sourced research). Work proceeds in phases on branches named `overhaul/*`:
 Phase 0 bug fixes and truth-in-UI, Phase 1 fixtures and metrics, Phase 2 the
 stage engine, Phase 3 object-centric reconstruction, Phase 4 the new UX,
 Phase 5 acceleration and models, Phase 6 depth cameras. Section 11 of the plan
-lists decisions still open with the owner (default capture mode, macOS floor,
-license rule, release grouping, printed ChArUco board).
+records the owner's decisions: the user picks per scan whether the camera
+moves or the object turns, and AGPL-licensed models are fine (the project is
+open source and not sold). Still open: macOS floor, release grouping, printed
+ChArUco board.
 
 Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
 
@@ -124,9 +126,25 @@ tracked, 0.607 shape), and the walk tier stayed green.
 
 ### Phase 3 status (same branch, 2026-12-08)
 
-The engine is built and measured; the app does not use it yet. The finish
-stage below does run in the app. Read
+The engine is built, measured, and in the app for turned objects. Read
 [baseline/object-engine.md](baseline/object-engine.md) for the numbers.
+
+- **In the app.** The Object scan's Capture panel asks "Move the camera" or
+  "Turn the object" (`MotionChoice.vue`); the choice is fixed per session
+  (`sessionMotion` in the capture store) and sent as `motion` on
+  `reconstruct` and `liveReconstruct`. Turning the object starts with an
+  empty-scene step: five frames staged as `background_NNNNN.png` (session
+  `stageFrame` with `kind: 'background'`), whose median is both the keyframe
+  gate's reference and the sidecar's mask source. The gate then measures the
+  changed share of the object's region (`lib/frameChange.ts`, a frame every
+  6 to 8 degrees of turn) instead of whole-frame change, which kept a mug
+  frame only every 25 to 30 degrees. `pipelines/scan_engine.py` picks the
+  engine: `camera` stays on LiveWalkFusion (finding 5), `object` runs
+  ObjectScanFusion with background-difference masks, `no-background` if the
+  empty scene is missing. Imported media always runs as `camera`.
+  `tests/test_turntable_scan.py` (walk tier) runs a turntable capture with
+  the real model through the backend: the object engine returns the box, the
+  shipped engine fails. Not yet tried on a real webcam turntable.
 
 - `sidecar/monocle_sidecar/tracking/`: `ObjectScanFusion` composes a frame
   observer (masked ORB, depth grid), `ObjectTracker` (a descriptor seed, then
@@ -155,13 +173,13 @@ stage below does run in the app. Read
   5 in the write-up.
 - `add_frame` on the new engine does not return a mesh (extraction costs about
   0.5 s); call `mesh()` when a preview needs one.
-- Next, in order: wire the object engine into the app for turn-the-object
-  captures behind the capture-mode choice (needs the owner's default-mode
-  decision) with a "clear the table" step; finding 5 before it takes over
-  orbits; an ISNet mask for moving-camera captures (license rule pending);
-  then the board recipe and the rest of the finishing chain (flat base,
-  scale, orientation, validation). Depth Anything V2 is the accuracy limit
-  elsewhere, which is Phase 5.
+- Next, in order: a real webcam turntable capture (the empty-scene mask and
+  the turn gate are measured only on fixtures); finding 5 before the object
+  engine takes over orbits; an ISNet mask (AGPL is fine) for moving-camera
+  captures and for turntables without an empty scene; then the board recipe
+  and the rest of the finishing chain (flat base, scale, orientation,
+  validation). Depth Anything V2 is the accuracy limit elsewhere, which is
+  Phase 5.
 
 ### Audit after Phase 3 (2026-12-08)
 

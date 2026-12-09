@@ -21,8 +21,9 @@ in place:
 
 - Live in-renderer depth preview (onnxruntime-web on WebGPU, in a Web Worker).
 - Single-view monocular depth to a colored mesh (Depth Anything V2, onnxruntime).
-- The default Object scan: a monocular walk-around (incremental ORB
-  visual-odometry pose + Depth Anything V2 depth + Open3D TSDF fusion). This ships
+- The default Object scan, moving the camera or turning the object (ORB
+  tracking + Depth Anything V2 depth + Open3D TSDF fusion, with masks from an
+  empty-scene picture when the object turns). This ships
   in the lean ~680 MB installer and runs fully offline.
 - A slower, higher-quality multi-view path (Depth Anything 3) offered as an
   optional download in Advanced. The ~3 GB PyTorch + DA3 pack installs on demand
@@ -117,15 +118,24 @@ relocatable interpreter with the sidecar installed; see
 
 Pick a preset, start the camera, and scan:
 
-- **Object scan** (default) is a monocular walk-around. Keep the object still
-  and move the camera around it. Each keyframe is posed incrementally with ORB
-  visual odometry against the previous one, and its Depth Anything V2 depth is
-  fused into an Open3D TSDF at that pose, then cleaned into a colored mesh. It is
-  far faster than the multi-view path on CPU. There is no loop closure, so a long
-  orbit drifts, and turning the object in front of a still camera does not work
-  yet (see docs/OVERHAUL-PLAN.md). Absolute scale is monocular (an arbitrary
-  unit), so treat measurements as an estimate. The output mesh is not guaranteed
-  watertight.
+- **Object scan** (default) asks what will move, per scan:
+  - **Move the camera**: keep the object still and carry the camera around it.
+    Each keyframe is posed with ORB visual odometry against the previous one,
+    and its Depth Anything V2 depth is fused into an Open3D TSDF at that pose.
+    There is no loop closure, so a long orbit drifts.
+  - **Turn the object**: put the camera on a stand and turn the object on a
+    turntable or lazy Susan. The scan starts by capturing the empty scene (take
+    the object away, press Capture empty scene, put it back); what differs from
+    that picture is the object. Frames are tracked against a map of the object
+    alone, refined by bundle adjustment, and only the object's pixels are fused.
+    Keep your hands out of view while turning.
+
+  Both then crop to the axis the cameras circled, cut away the surface the
+  object stood on, and clean the result into a colored mesh. Absolute scale is
+  monocular (an arbitrary unit), so treat measurements as an estimate. The
+  output mesh is not guaranteed watertight. Imported video always runs as a
+  moving camera, since it has no empty scene.
+
 - **Quick depth snapshot** turns one sharp frame into a colored depth mesh. It is
   a single-view 2.5D surface, not a full 360 model.
 - **Depth Anything 3** (Advanced) is a slower multi-view transformer path,

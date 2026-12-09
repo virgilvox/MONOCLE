@@ -143,11 +143,9 @@ Measured along the way:
 
 ## Not yet done
 
-- **The app does not use the object engine yet.** It needs the capture-mode
-  choice (turn the object or move the camera, which decides what is tracked)
-  and, for empty-scene masks, a "clear the table" capture step. Both wait on
-  the default-mode decision in [OVERHAUL-PLAN.md](../OVERHAUL-PLAN.md)
-  section 11. The finish stage already runs for the shipped engine.
+- The app runs the object engine when the user says the object turns, after
+  an empty-scene step; a moving camera stays on the shipped engine until
+  finding 5 is solved. Not yet tried on a real webcam turntable.
 - Finding 5: the object engine's fusion on orbits with model depth.
 - A model mask (ISNet) for moving-camera captures, where there is no empty
   scene to compare against.
