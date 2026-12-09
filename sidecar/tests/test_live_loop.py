@@ -79,3 +79,21 @@ def test_a_partial_staging_file_is_not_a_frame(monkeypatch, tmp_path):
     # No frame arrived, so no engine was even built.
     assert _FakeFusion.last is None
     assert result == {"cancelled": True, "frameCount": 0}
+
+
+def test_the_live_preview_runs_depth_at_the_smaller_input(monkeypatch, tmp_path):
+    from monocle_sidecar.models.depth.da2_onnx import INPUT_SIZE, LIVE_INPUT_SIZE
+
+    asked: list[dict] = []
+    monkeypatch.setattr(object_fusion, "ObjectScanFusion", _FakeFusion)
+    monkeypatch.setattr(live, "DepthRunner", lambda **kwargs: asked.append(kwargs))
+    monkeypatch.setattr(mesh_export, "write_preview", lambda mesh, path: path.write_text("ply"))
+    monkeypatch.setattr(server.time, "sleep", lambda _s: None)
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    _stage(frames, 0)
+    polls = iter(range(100))
+    params = {"framesDir": str(frames), "outputDir": str(tmp_path / "out"), "jobId": "live-8"}
+    server._run_live(params, _Notes(), lambda: next(polls) >= 3)
+
+    assert asked and asked[0]["input_size"] == LIVE_INPUT_SIZE < INPUT_SIZE

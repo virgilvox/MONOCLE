@@ -18,6 +18,10 @@ from ...errors import MissingComponent
 from ..weights import Weights, resolve_weights
 
 INPUT_SIZE = 518
+# The live preview's input: about twice as fast on an M1's CPU (0.5 s against
+# 1.1 s). Its surface is coarser (F 0.59 against 0.75 on the rendered mug
+# orbit), which a preview can afford and the final scan cannot.
+LIVE_INPUT_SIZE = 364
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 HF_REPO = "onnx-community/depth-anything-v2-small"
@@ -67,11 +71,13 @@ class DepthAnythingV2:
         """The providers the session actually runs on, best first."""
         return list(self._session.get_providers())
 
-    def disparity(self, image: Any) -> Any:
-        """Relative inverse depth for a PIL RGB ``image``, as float32 (H, W)."""
+    def disparity(self, image: Any, input_size: int = INPUT_SIZE) -> Any:
+        """Relative inverse depth for a PIL RGB ``image``, as float32 (H, W).
+        ``input_size`` (a multiple of the 14 px patch) trades detail for
+        time: 364 takes 0.5 s on an M1's CPU, 518 takes 1.1 s."""
         np, Image = self._np, self._Image
         width, height = image.size
-        resized = image.resize((INPUT_SIZE, INPUT_SIZE), Image.BILINEAR)
+        resized = image.resize((input_size, input_size), Image.BILINEAR)
         tensor = np.asarray(resized, dtype=np.float32) / 255.0
         tensor = (tensor - np.array(IMAGENET_MEAN, dtype=np.float32)) / np.array(
             IMAGENET_STD, dtype=np.float32

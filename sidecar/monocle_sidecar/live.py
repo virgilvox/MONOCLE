@@ -65,20 +65,30 @@ class DepthRunner:
     """
 
     def __init__(
-        self, frames_dir: Path | None = None, mesh_max_dim: int = 224, cache_dir: Path | None = None
+        self,
+        frames_dir: Path | None = None,
+        mesh_max_dim: int = 224,
+        cache_dir: Path | None = None,
+        input_size: int | None = None,
     ) -> None:
         from .models.depth.da2_onnx import require_runtime, shared_model
         from .pipelines.cache import ArrayCache
 
         self._np = require_runtime()[0]
+        from .models.depth.da2_onnx import INPUT_SIZE
+
         self._model = shared_model()
         self._mesh_max_dim = mesh_max_dim
+        self._input_size = input_size or INPUT_SIZE
         # Real intrinsics live in framesDir/intrinsics.json; fall back to a guess
         # only when the capture did not write them.
         self._frames_dir = Path(frames_dir) if frames_dir is not None else Path(".")
         self._cache = ArrayCache(Path(cache_dir) / "depth") if cache_dir is not None else None
         model_path = Path(self._model.model_path)
-        self._model_id = f"{model_path.name}:{model_path.stat().st_size if model_path.exists() else 0}"
+        size = model_path.stat().st_size if model_path.exists() else 0
+        # The input size is part of the key: a live preview's quicker depth
+        # must not stand in for the final scan's.
+        self._model_id = f"{model_path.name}:{size}:{self._input_size}"
 
     def run(self, image: Any) -> tuple[Any, Any, dict]:
         """Return (disparity, rgb, intrinsics) on the depth grid, aligned for fusion."""
@@ -108,7 +118,7 @@ class DepthRunner:
             cached = self._cache.get(key)
             if cached is not None:
                 return cached
-        disparity = self._model.disparity(image)[::step, ::step].astype(self._np.float32)
+        disparity = self._model.disparity(image, self._input_size)[::step, ::step].astype(self._np.float32)
         if self._cache is not None and key is not None:
             self._cache.put(key, disparity)
         return disparity

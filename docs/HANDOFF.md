@@ -54,9 +54,14 @@ pushed. Remaining work, in the order it should happen:
 2. ~~Finding 5~~ and ~~ISNet~~: done 2026-12-09, see "Finding 5 and ISNet"
    below. What they left: ISNet keeps the plate under the object, which stays
    in the mesh when the support cut misses it (finding 8 in
-   [baseline/object-engine.md](baseline/object-engine.md)); and ISNet's 35 s
-   Core ML compile lands on the first masked frame of each app session (warm
-   it at startup, or cache the compiled model once onnxruntime can).
+   [baseline/object-engine.md](baseline/object-engine.md)). ISNet's Core ML
+   compile and the depth model load now start with the live job
+   (`sidecar/monocle_sidecar/warmup.py`), while the user places the object:
+   the first live frame went from about 40 s to 1.4 s on an M1. The warm-up
+   itself takes about 50 s, so a quick placement still waits on part of it;
+   caching the compiled Core ML model would remove that once onnxruntime
+   can. Live depth runs at 364 px (`LIVE_INPUT_SIZE`), 1.2 s a frame against
+   1.9 s; the final scan keeps 518 px and computes its own depth.
 3. **Rest of Phase 3.** ChArUco board recipe and in-app board PDF (waits on
    open decision 5), snapshot relief with a solid back, the finishing chain
    after crop and floor removal (close, flat base, scale, orient, validate;

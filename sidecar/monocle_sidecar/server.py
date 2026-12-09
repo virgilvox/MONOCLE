@@ -98,12 +98,15 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
     from .outputs.mesh_export import write_preview
     from .pipelines.scan_engine import PreviewThrottle, build_engine, require_motion
 
+    from . import warmup
+
     frames_dir = Path(params["framesDir"])
     out_dir = Path(params["outputDir"])
     out_dir.mkdir(parents=True, exist_ok=True)
+    warmup.start()
 
-    # Depth goes into the session cache so the Object scan after this live
-    # scan reuses it instead of running the model on every frame again.
+    # Depth goes into the session cache. It is keyed on the model's input
+    # size, so the final scan, which runs the full size, computes its own.
     cache_dir = Path(params["cacheDir"]) if params.get("cacheDir") else None
     motion = require_motion(params)
     # Built at the first frame: a turned object's empty-scene frames are
@@ -120,7 +123,10 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
             time.sleep(0.25)
             continue
         if fusion is None:
-            fusion = build_engine(motion, frames_dir, DepthRunner(frames_dir=frames_dir, cache_dir=cache_dir))
+            from .models.depth.da2_onnx import LIVE_INPUT_SIZE
+
+            runner = DepthRunner(frames_dir=frames_dir, cache_dir=cache_dir, input_size=LIVE_INPUT_SIZE)
+            fusion = build_engine(motion, frames_dir, runner)
             preview = PreviewThrottle(fusion)
         for path in fresh:
             if should_cancel():
