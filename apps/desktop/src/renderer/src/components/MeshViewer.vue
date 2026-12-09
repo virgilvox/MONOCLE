@@ -22,6 +22,8 @@ const props = defineProps<{
   /** True while showing a live, still-forming mesh. The camera is framed on the
    *  first update and then left alone so the user can orbit while scanning. */
   keepView?: boolean
+  /** A small inset over the camera: no toolbar or hints, just the mesh. */
+  compact?: boolean
 }>()
 
 // What this output actually is: whether the viewer can render it, and the
@@ -427,7 +429,7 @@ function disposeMaterial(material: THREE.Material): void {
 <template>
   <div class="viewer">
     <ViewerToolbar
-      v-show="data && preview.previewable"
+      v-show="!compact && data && preview.previewable"
       :mode="mode"
       :point-size="pointSize"
       :background="background"
@@ -471,12 +473,15 @@ function disposeMaterial(material: THREE.Material): void {
         <p class="muted">Mesh reconstructed but preview could not load</p>
         <p class="faint">Save still works from the Reconstruct panel.</p>
       </div>
+      <div v-else-if="!data && compact" class="overlay">
+        <p class="faint">The mesh appears once tracking locks on.</p>
+      </div>
       <div v-else-if="!data && !hasResult" class="overlay">
         <Icon name="wireframe" :size="30" class="overlay-glyph" />
         <p class="muted">No reconstruction yet</p>
         <p class="faint">Reconstruct a scan to preview the mesh here.</p>
       </div>
-      <div v-else class="hint faint">Drag to orbit, scroll to zoom</div>
+      <div v-else-if="!compact" class="hint faint">Drag to orbit, scroll to zoom</div>
     </div>
   </div>
 </template>

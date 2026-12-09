@@ -47,6 +47,7 @@ const {
   liveEnabled,
   liveActive,
   liveFrameCount,
+  liveMeshData,
   canLive,
   previewData,
   previewFormat,
@@ -140,10 +141,8 @@ async function toggleScanNow(): Promise<void> {
 
 function startCapturing(): void {
   if (liveEnabled.value && canLive.value) {
+    // The camera stays on screen with the live mesh as an inset over it.
     startLive()
-    // Watch it form: the 3D preview shows the growing mesh while capture runs
-    // in the background (the camera keeps grabbing under v-show).
-    if (liveActive.value) stageView.value = 'preview'
   }
   startLoop()
 }
@@ -267,6 +266,25 @@ async function onCancelReconstruct(): Promise<void> {
               :needs-empty-scene="capture.needsEmptyScene"
               :needs-placement="capture.needsPlacement"
             />
+            <!-- The live mesh sits over the camera so the user can frame the
+                 object and watch the mesh form at the same time. -->
+            <div v-if="liveActive" class="live-inset">
+              <div class="live-inset-head">
+                <StatusIndicator state="busy" label="Live reconstructing" />
+                Live mesh
+                <span class="numeric">{{ liveFrameCount }}</span>
+                <span class="faint">frames</span>
+              </div>
+              <MeshViewer
+                class="live-inset-view"
+                compact
+                :data="liveMeshData"
+                format="ply"
+                :has-result="false"
+                output="mesh"
+                :keep-view="true"
+              />
+            </div>
           </div>
           <LiveDepthView
             v-show="stageView === 'live'"
@@ -284,7 +302,7 @@ async function onCancelReconstruct(): Promise<void> {
             :output="previewOutput"
             :keep-view="liveActive"
           />
-          <div v-if="liveActive" class="live-badge">
+          <div v-if="liveActive && stageView === 'preview'" class="live-badge">
             <StatusIndicator state="busy" label="Live reconstructing" />
             Live
             <span class="numeric">{{ liveFrameCount }}</span>
@@ -514,6 +532,34 @@ async function onCancelReconstruct(): Promise<void> {
 
 .stage-body > .layer {
   height: 100%;
+}
+
+.live-inset {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  width: min(34%, 360px);
+  aspect-ratio: 4 / 3;
+  display: flex;
+  flex-direction: column;
+  border: var(--stroke-1) solid var(--accent);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--surface-0);
+  z-index: 2;
+}
+.live-inset-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--ink-hi);
+  border-bottom: var(--stroke-1) solid var(--line);
+}
+.live-inset-view {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .live-badge {
