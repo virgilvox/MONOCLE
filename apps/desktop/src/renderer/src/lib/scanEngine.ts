@@ -6,6 +6,12 @@
  * the tests can pin it down.
  */
 
+import type { CaptureMotion } from '@monoclejs/protocol'
+
+/** The only backend that can scan an object turning in front of a still camera
+ * (its sidecar engine masks the object against the empty scene). */
+export const TURNED_OBJECT_BACKEND = 'depth-anything-v2-walk'
+
 /**
  * Backends whose method is an adaptive multi-view reconstruction, for which the
  * machine's recommendation may stand in. A preset pinned to a different backend
@@ -16,8 +22,9 @@ export const ADAPTIVE_BACKENDS = new Set<string>(['depth-anything-3', 'depth-any
 
 /**
  * The backend a preset would run right now. An explicit Advanced pin wins;
- * otherwise the machine's recommendation stands in for an adaptive preset
- * backend, and a purpose-pinned backend keeps itself. This is the capture
+ * otherwise a turned object needs the walk-around backend, the machine's
+ * recommendation stands in for an adaptive preset backend, and a
+ * purpose-pinned backend keeps itself. This is the capture
  * store's effectiveBackend rule, extracted so the preset cards can apply the
  * exact same resolution per card.
  */
@@ -25,9 +32,12 @@ export function resolveScanBackend(
   presetBackend: string,
   backendOverride: string | null,
   recommendedBackend: string | null,
+  motion: CaptureMotion = 'camera',
 ): string {
   if (backendOverride) return backendOverride
-  if (recommendedBackend && ADAPTIVE_BACKENDS.has(presetBackend)) return recommendedBackend
+  if (!ADAPTIVE_BACKENDS.has(presetBackend)) return presetBackend
+  if (motion === 'object') return TURNED_OBJECT_BACKEND
+  if (recommendedBackend) return recommendedBackend
   return presetBackend
 }
 

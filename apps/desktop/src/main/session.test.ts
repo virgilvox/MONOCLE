@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { SessionManager } from './session'
+import { isStagedKind, SessionManager } from './session'
 
 describe('SessionManager', () => {
   it('stages two concurrent frames as distinct files with distinct counts', async () => {
@@ -23,6 +23,30 @@ describe('SessionManager', () => {
     expect(written).toEqual(['frame_00000.png', 'frame_00001.png'])
 
     sessions.cleanupAll()
+  })
+
+  it('numbers empty-scene images apart from frames', async () => {
+    const sessions = new SessionManager()
+    const { sessionId, framesDir } = await sessions.createSession()
+
+    expect(await sessions.stageFrame(sessionId, new Uint8Array([1]), 'background')).toBe(1)
+    expect(await sessions.stageFrame(sessionId, new Uint8Array([2]), 'background')).toBe(2)
+    expect(await sessions.stageFrame(sessionId, new Uint8Array([3]))).toBe(1)
+
+    expect(readdirSync(framesDir).sort()).toEqual([
+      'background_00000.png',
+      'background_00001.png',
+      'frame_00000.png',
+    ])
+    sessions.cleanupAll()
+  })
+
+  it('accepts only the known staged kinds from the renderer', () => {
+    expect(isStagedKind('frame')).toBe(true)
+    expect(isStagedKind('background')).toBe(true)
+    expect(isStagedKind('../frame')).toBe(false)
+    expect(isStagedKind('toString')).toBe(false)
+    expect(isStagedKind(undefined)).toBe(false)
   })
 
   it('gives each session a cache folder inside its root, so it is deleted with it', async () => {

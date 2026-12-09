@@ -1,4 +1,9 @@
-import type { ReconstructDevice, ReconstructOutput, ReconstructResult } from '@monoclejs/protocol'
+import type {
+  CaptureMotion,
+  ReconstructDevice,
+  ReconstructOutput,
+  ReconstructResult,
+} from '@monoclejs/protocol'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { humanReconstructError } from '../lib/errors'
@@ -34,7 +39,16 @@ export const useCaptureStore = defineStore('capture', () => {
   // because they express user intent, not an outcome.
   const device = ref<ReconstructDevice>('auto')
   const output = ref<ReconstructOutput>('mesh')
+  // What the user says will move during an Object scan. Their choice per scan:
+  // the app never guesses it.
+  const motion = ref<CaptureMotion>('camera')
+  // What moved while the current session's frames were taken. Fixed when the
+  // session starts, so changing the choice afterwards cannot send frames to the
+  // wrong engine; imported media has no empty scene, so it is always 'camera'.
+  const sessionMotion = ref<CaptureMotion>('camera')
   const frameCount = ref(0)
+  // Empty-scene images staged for a turn-the-object scan.
+  const backgroundCount = ref(0)
   const scanning = ref(false)
   const sessionId = ref<string | null>(null)
 
@@ -53,13 +67,24 @@ export const useCaptureStore = defineStore('capture', () => {
   const quality = computed(() => qualityOverride.value ?? activePreset.value.quality)
   const color = computed(() => colorOverride.value ?? activePreset.value.color)
   const targetFrames = computed(() => activePreset.value.targetFrames)
+  /** True when the preset asks what moves: multi-view scans only. */
+  const usesMotion = computed(() => captureStrategy.value === 'multi-view')
+  /** The motion a scan started now would capture with. */
+  const effectiveMotion = computed<CaptureMotion>(() =>
+    usesMotion.value ? motion.value : 'camera',
+  )
   /** The backend that stands for "no override". The machine's recommendation only
    * substitutes for a preset whose own backend is itself an adaptive multi-view
    * reconstruction; a purpose-pinned preset (snapshot, synthetic) keeps its
    * backend so the recommendation can never run the wrong model. The resolution
    * rule lives in lib/scanEngine so the preset cards show the same answer. */
   const defaultBackend = computed(() =>
-    resolveScanBackend(activePreset.value.backend, null, recommendedBackend.value),
+    resolveScanBackend(
+      activePreset.value.backend,
+      null,
+      recommendedBackend.value,
+      effectiveMotion.value,
+    ),
   )
   const effectiveBackend = computed(() => backendOverride.value ?? defaultBackend.value)
   /** The DA3 checkpoint size, defaulting to the Apache-2.0 base. */
@@ -90,11 +115,21 @@ export const useCaptureStore = defineStore('capture', () => {
 
   /** True when the preset actually captures frames from the camera. */
   const usesCamera = computed(() => captureStrategy.value !== 'synthetic')
+  /** True while a turn-the-object scan still needs its empty-scene images. */
+  const needsEmptyScene = computed(
+    () => scanning.value && sessionMotion.value === 'object' && backgroundCount.value === 0,
+  )
 
   function selectPreset(id: string): void {
     if (scanning.value) return
     presetId.value = id
     resetOverrides()
+  }
+
+  /** Choose what moves during the scan. No-op while scanning. */
+  function setMotion(next: CaptureMotion): void {
+    if (scanning.value) return
+    motion.value = next
   }
 
   function setBackendOverride(id: string | null): void {
@@ -142,6 +177,8 @@ export const useCaptureStore = defineStore('capture', () => {
    * leaving the old mesh in the preview and the workflow reading as finished. */
   async function beginScan(): Promise<void> {
     frameCount.value = 0
+    backgroundCount.value = 0
+    sessionMotion.value = effectiveMotion.value
     result.value = null
     meshData.value = null
     meshFormat.value = 'stl'
@@ -165,6 +202,17 @@ export const useCaptureStore = defineStore('capture', () => {
     frameCount.value = await window.api.session.stageFrame({ sessionId: id, data: pngBytes })
   }
 
+  /** Stage one image of the empty scene for a turn-the-object scan. */
+  async function stageBackground(pngBytes: Uint8Array): Promise<void> {
+    const id = sessionId.value
+    if (!id) return
+    backgroundCount.value = await window.api.session.stageFrame({
+      sessionId: id,
+      data: pngBytes,
+      kind: 'background',
+    })
+  }
+
   /** Run a reconstruction on the sidecar with the active preset's settings. */
   async function runReconstruction(): Promise<void> {
     await reconstructWith({
@@ -176,6 +224,7 @@ export const useCaptureStore = defineStore('capture', () => {
       device: device.value,
       output: effectiveOutput.value,
       sessionId: sessionId.value ?? undefined,
+      motion: sessionMotion.value,
     })
   }
 
@@ -236,6 +285,8 @@ export const useCaptureStore = defineStore('capture', () => {
 
     importing.value = true
     frameCount.value = 0
+    backgroundCount.value = 0
+    sessionMotion.value = 'camera'
     result.value = null
     meshData.value = null
     meshFormat.value = 'stl'
@@ -287,6 +338,14 @@ export const useCaptureStore = defineStore('capture', () => {
 
   return {
     presetId,
+    motion,
+    sessionMotion,
+    effectiveMotion,
+    usesMotion,
+    needsEmptyScene,
+    backgroundCount,
+    setMotion,
+    stageBackground,
     backendOverride,
     qualityOverride,
     colorOverride,

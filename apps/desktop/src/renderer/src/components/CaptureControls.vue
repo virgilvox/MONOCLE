@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import type { CaptureMotion } from '@monoclejs/protocol'
 import Icon from './Icon.vue'
+import MotionChoice from './MotionChoice.vue'
 
 defineProps<{
   scanning: boolean
@@ -10,12 +12,20 @@ defineProps<{
   /** Whether the live-reconstruction toggle applies to this preset. */
   canLive: boolean
   liveEnabled: boolean
+  /** Whether this preset asks what moves. */
+  usesMotion: boolean
+  motion: CaptureMotion
+  /** A turn-the-object scan is waiting for its empty-scene images. */
+  needsEmptyScene: boolean
+  capturingEmptyScene: boolean
 }>()
 
 const emit = defineEmits<{
   toggle: []
   capture: []
+  captureEmptyScene: []
   'update:liveEnabled': [value: boolean]
+  'update:motion': [value: CaptureMotion]
 }>()
 </script>
 
@@ -24,6 +34,12 @@ const emit = defineEmits<{
     <h2>Capture</h2>
     <div class="stack">
       <template v-if="usesCamera">
+        <MotionChoice
+          v-if="usesMotion"
+          :motion="motion"
+          :locked="scanning"
+          @update:motion="emit('update:motion', $event)"
+        />
         <div class="counter">
           <span class="count">{{ frameCount }}</span>
           <span class="faint">
@@ -40,22 +56,37 @@ const emit = defineEmits<{
           <span>Live reconstruct <span class="faint">(experimental)</span></span>
         </label>
         <p v-if="canLive" class="faint hint live-hint">
-          Live reconstruct always runs the live walk-around engine, regardless of the depth model
-          selected.
+          Live reconstruct runs the engine for what moves, whatever depth model is selected.
         </p>
         <button class="primary big" :disabled="!cameraActive" @click="emit('toggle')">
           <Icon :name="scanning ? 'stop' : 'play'" :size="15" />
           {{ scanning ? 'Stop scan' : 'Start scan' }}
         </button>
-        <button v-if="scanning" class="big" @click="emit('capture')">
-          <Icon name="focus-box" :size="15" />
-          Capture this frame
-        </button>
-        <p v-if="!cameraActive" class="faint hint">Start the camera to capture.</p>
-        <p v-else-if="scanning" class="faint hint">
-          Sharp, well-spaced frames are kept automatically; use Capture this frame to force one.
-        </p>
-        <p v-else class="faint hint">Only sharp, well-spaced frames are kept.</p>
+        <template v-if="needsEmptyScene">
+          <button
+            class="primary big"
+            :disabled="capturingEmptyScene"
+            @click="emit('captureEmptyScene')"
+          >
+            <Icon name="empty-scene" :size="15" />
+            {{ capturingEmptyScene ? 'Capturing empty scene' : 'Capture empty scene' }}
+          </button>
+          <p class="faint hint">
+            Take the object away, leaving the turntable and camera exactly where they are. What
+            differs from this picture is what gets scanned.
+          </p>
+        </template>
+        <template v-else>
+          <button v-if="scanning" class="big" @click="emit('capture')">
+            <Icon name="focus-box" :size="15" />
+            Capture this frame
+          </button>
+          <p v-if="!cameraActive" class="faint hint">Start the camera to capture.</p>
+          <p v-else-if="scanning" class="faint hint">
+            Sharp, well-spaced frames are kept automatically; use Capture this frame to force one.
+          </p>
+          <p v-else class="faint hint">Only sharp, well-spaced frames are kept.</p>
+        </template>
       </template>
       <template v-else>
         <p class="faint hint">

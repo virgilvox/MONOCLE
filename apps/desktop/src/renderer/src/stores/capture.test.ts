@@ -238,3 +238,81 @@ describe('synthetic pipeline test', () => {
     }
   })
 })
+
+describe('what moves during the scan', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  function fakeApi() {
+    const reconstruct = vi.fn(async () => ({ meshPath: '/tmp/x/scan.stl' }))
+    const stageFrame = vi.fn(async (_request: { kind?: string }) => 1)
+    ;(globalThis as unknown as { window: unknown }).window = {
+      api: {
+        sidecar: {
+          reconstruct,
+          prepareMedia: vi.fn(async () => ({ sessionId: '/tmp/m', frameCount: 3 })),
+        },
+        session: { begin: vi.fn(async () => '/tmp/s'), end: vi.fn(async () => {}), stageFrame },
+        chooseMedia: vi.fn(async () => ({ token: 't', kind: 'video' })),
+        readArtifact: vi.fn(async () => new Uint8Array([1])),
+      },
+    }
+    return { reconstruct, stageFrame }
+  }
+
+  function dropApi(): void {
+    delete (globalThis as unknown as { window?: unknown }).window
+  }
+
+  it('runs a turned object on the walk-around engine even when another is recommended', () => {
+    const store = useCaptureStore()
+    store.setRecommendedBackend('depth-anything-3')
+    expect(store.effectiveBackend).toBe('depth-anything-3')
+    store.setMotion('object')
+    expect(store.effectiveBackend).toBe('depth-anything-v2-walk')
+  })
+
+  it('asks only multi-view presets what moves', () => {
+    const store = useCaptureStore()
+    store.setMotion('object')
+    store.selectPreset('quick-depth')
+    expect(store.usesMotion).toBe(false)
+    expect(store.effectiveMotion).toBe('camera')
+  })
+
+  it('waits for the empty scene, then reconstructs with the motion the scan began with', async () => {
+    const { reconstruct, stageFrame } = fakeApi()
+    try {
+      const store = useCaptureStore()
+      store.setMotion('object')
+      await store.beginScan()
+      expect(store.needsEmptyScene).toBe(true)
+      store.setMotion('camera') // locked while scanning
+      expect(store.motion).toBe('object')
+
+      await store.stageBackground(new Uint8Array([1]))
+      expect(stageFrame).toHaveBeenCalledWith(expect.objectContaining({ kind: 'background' }))
+      expect(store.needsEmptyScene).toBe(false)
+      await store.endScan()
+
+      store.setMotion('camera') // a later change does not relabel the captured frames
+      await store.runReconstruction()
+      expect(reconstruct).toHaveBeenCalledWith(expect.objectContaining({ motion: 'object' }))
+    } finally {
+      dropApi()
+    }
+  })
+
+  it('reconstructs imported media as a moving camera, which needs no empty scene', async () => {
+    const { reconstruct } = fakeApi()
+    try {
+      const store = useCaptureStore()
+      store.setMotion('object')
+      await store.importMedia()
+      expect(reconstruct).toHaveBeenCalledWith(expect.objectContaining({ motion: 'camera' }))
+    } finally {
+      dropApi()
+    }
+  })
+})

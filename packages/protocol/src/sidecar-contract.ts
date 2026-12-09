@@ -47,6 +47,7 @@ export type ErrorKind =
   | 'invalid-params'
   | 'no-frames'
   | 'too-few-frames'
+  | 'no-background'
   | 'empty-result'
   | 'missing-component'
   | 'missing-model'
@@ -81,6 +82,14 @@ export const SidecarNotification = {
   MeshUpdate: 'meshUpdate',
 } as const
 
+/**
+ * What moved during an Object scan, as the user said when starting it.
+ * `camera`: the camera circled a still object. `object`: the object turned in
+ * front of a still camera; the frames directory then also holds the empty
+ * scene as background_NNNNN.png, captured before the object went in.
+ */
+export type CaptureMotion = 'camera' | 'object'
+
 /** Parameters for a live incremental reconstruction. */
 export interface LiveReconstructParams extends JobParams {
   framesDir: string
@@ -88,6 +97,8 @@ export interface LiveReconstructParams extends JobParams {
   /** Stage and depth cache shared with the reconstruct that follows; optional. */
   cacheDir?: string
   color?: boolean
+  /** What moved; picks the engine. Defaults to `camera`. */
+  motion?: CaptureMotion
 }
 
 /** A streamed live-reconstruction update: the current mesh and its counts. */
@@ -181,6 +192,9 @@ export interface ReconstructParams extends JobParams {
   device?: ReconstructDevice
   /** Desired output product. Defaults to `mesh` when omitted. */
   output?: ReconstructOutput
+  /** What moved during an Object scan; picks the engine. Defaults to
+   * `camera`. Backends other than the walk-around ignore it. */
+  motion?: CaptureMotion
 }
 
 export interface ReconstructResult {

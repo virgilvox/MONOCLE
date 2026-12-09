@@ -1,18 +1,32 @@
 /**
  * Gates keyframes so only useful ones reach disk. A frame is accepted when it
  * is sharp enough (variance of the Laplacian, the classic focus measure) and
- * the viewpoint has moved enough since the last accepted frame to add coverage,
+ * the view has changed enough since the last accepted frame to add coverage,
  * without being so blurred by motion that geometry would smear.
+ *
+ * With an empty-scene reference (a turn-the-object scan, see setReference) the
+ * change is measured on the object alone and nothing is kept while no object
+ * is in view; lib/frameChange explains why and holds the thresholds.
  *
  * Everything runs on a small grayscale downscale of the frame, so the cost is a
  * few milliseconds regardless of camera resolution.
  */
 
+import {
+  meanAbsDiff,
+  medianSample,
+  MIN_OBJECT_FRACTION,
+  MIN_TURN_CHANGE,
+  objectFraction,
+  toGray,
+  turnChange,
+} from '../lib/frameChange'
+
 const SAMPLE_WIDTH = 160
 
 /** Why a frame was or was not accepted, surfaced to the capture HUD. */
 export type GateReason =
-  'searching' | 'accepted' | 'too-blurry' | 'hold-steady' | 'move-more' | 'first'
+  'searching' | 'accepted' | 'too-blurry' | 'hold-steady' | 'move-more' | 'first' | 'no-object'
 
 export interface GateResult {
   accept: boolean
@@ -42,6 +56,38 @@ const DEFAULT_THRESHOLDS: GateThresholds = {
   maxMotion: 42,
 }
 
+/** What the accept rule needs to know about one frame. */
+export interface FrameReading {
+  sharp: boolean
+  /** Whole-frame change since the previous evaluated frame; Infinity for the first. */
+  motion: number
+  /** Whether a frame has been kept yet. */
+  hasKept: boolean
+  /** Change since the last kept frame, in the active measure's units. */
+  change: number
+  /** False when an empty-scene reference shows nothing in view. */
+  objectInView: boolean
+}
+
+/**
+ * The accept rule. `minChange` is the moving-camera mean-change floor, or the
+ * turned-object share when the gate has an empty-scene reference.
+ */
+export function judgeFrame(
+  reading: FrameReading,
+  minChange: number,
+  maxMotion: number,
+): { accept: boolean; reason: GateReason } {
+  if (!reading.sharp) return { accept: false, reason: 'too-blurry' }
+  if (reading.motion > maxMotion && Number.isFinite(reading.motion)) {
+    return { accept: false, reason: 'hold-steady' }
+  }
+  if (!reading.objectInView) return { accept: false, reason: 'no-object' }
+  if (!reading.hasKept) return { accept: true, reason: 'first' }
+  if (reading.change < minChange) return { accept: false, reason: 'move-more' }
+  return { accept: true, reason: 'accepted' }
+}
+
 export function useKeyframeGate(thresholds: Partial<GateThresholds> = {}) {
   const limits = { ...DEFAULT_THRESHOLDS, ...thresholds }
 
@@ -53,6 +99,8 @@ export function useKeyframeGate(thresholds: Partial<GateThresholds> = {}) {
   let gray: Float32Array | null = null
   let previous: Float32Array | null = null
   let lastKept: Float32Array | null = null
+  // The empty scene of a turn-the-object scan; null for a moving camera.
+  let reference: Float32Array | null = null
   // Sharpest focus score seen recently; decays slowly so the accept floor tracks
   // the current scene and lighting instead of a fixed threshold.
   let peakSharpness = 0
@@ -65,15 +113,17 @@ export function useKeyframeGate(thresholds: Partial<GateThresholds> = {}) {
       gray = new Float32Array(SAMPLE_WIDTH * sampleHeight)
       previous = null
       lastKept = null
+      reference = null
       peakSharpness = 0
     }
     return ctx !== null && gray !== null
   }
 
-  function meanAbsDiff(a: Float32Array, b: Float32Array): number {
-    let sum = 0
-    for (let i = 0; i < a.length; i += 1) sum += Math.abs(a[i]! - b[i]!)
-    return sum / a.length
+  /** Draw a bitmap into the sample canvas and return its grayscale. */
+  function sample(bitmap: ImageBitmap): Float32Array | null {
+    if (!ensureCanvas(bitmap.width, bitmap.height) || !ctx || !gray) return null
+    ctx.drawImage(bitmap, 0, 0, SAMPLE_WIDTH, sampleHeight)
+    return toGray(ctx.getImageData(0, 0, SAMPLE_WIDTH, sampleHeight).data, gray)
   }
 
   /** Variance of the 4-neighbor Laplacian across the interior of the sample. */
@@ -101,51 +151,57 @@ export function useKeyframeGate(thresholds: Partial<GateThresholds> = {}) {
    * and may still encode it if the frame is accepted.
    */
   function evaluate(bitmap: ImageBitmap): GateResult {
-    if (!ensureCanvas(bitmap.width, bitmap.height) || !ctx || !gray) {
-      return { accept: false, reason: 'too-blurry', sharpness: 0, motion: 0 }
-    }
-    ctx.drawImage(bitmap, 0, 0, SAMPLE_WIDTH, sampleHeight)
-    const { data } = ctx.getImageData(0, 0, SAMPLE_WIDTH, sampleHeight)
-    for (let i = 0; i < gray.length; i += 1) {
-      const p = i * 4
-      // Rec. 601 luma keeps the focus measure close to perceived detail.
-      gray[i] = 0.299 * data[p]! + 0.587 * data[p + 1]! + 0.114 * data[p + 2]!
-    }
+    const current = sample(bitmap)
+    if (!current) return { accept: false, reason: 'too-blurry', sharpness: 0, motion: 0 }
 
-    const sharpness = varianceOfLaplacian(gray, SAMPLE_WIDTH, sampleHeight)
+    const sharpness = varianceOfLaplacian(current, SAMPLE_WIDTH, sampleHeight)
     peakSharpness = Math.max(sharpness, peakSharpness * 0.99)
     const sharpFloor = Math.max(limits.minSharpness, peakSharpness * limits.sharpnessFraction)
-    const motion = previous ? meanAbsDiff(gray, previous) : Number.POSITIVE_INFINITY
-    previous = gray.slice()
+    const motion = previous ? meanAbsDiff(current, previous) : Number.POSITIVE_INFINITY
+    previous = current.slice()
 
-    let reason: GateReason
-    let accept = false
-    if (sharpness < sharpFloor) {
-      reason = 'too-blurry'
-    } else if (motion > limits.maxMotion && Number.isFinite(motion)) {
-      reason = 'hold-steady'
-    } else if (!lastKept) {
-      reason = 'first'
-      accept = true
-    } else {
-      const fromKept = meanAbsDiff(gray, lastKept)
-      if (fromKept < limits.minMotion) {
-        reason = 'move-more'
-      } else {
-        reason = 'accepted'
-        accept = true
-      }
+    let change = 0
+    if (lastKept) {
+      change = reference ? turnChange(current, lastKept, reference) : meanAbsDiff(current, lastKept)
     }
+    const { accept, reason } = judgeFrame(
+      {
+        sharp: sharpness >= sharpFloor,
+        motion,
+        hasKept: lastKept !== null,
+        change,
+        objectInView: !reference || objectFraction(current, reference) >= MIN_OBJECT_FRACTION,
+      },
+      reference ? MIN_TURN_CHANGE : limits.minMotion,
+      limits.maxMotion,
+    )
 
-    if (accept) lastKept = gray.slice()
+    if (accept) lastKept = current.slice()
     return { accept, reason, sharpness, motion: Number.isFinite(motion) ? motion : 0 }
+  }
+
+  /**
+   * Measure change against the empty scene from now on: the per-pixel median of
+   * these frames of it, taken from the same still camera. Pass an empty list to
+   * go back to the moving-camera measure. Clears the kept frame.
+   */
+  function setReference(bitmaps: ImageBitmap[]): void {
+    const samples: Float32Array[] = []
+    for (const bitmap of bitmaps) {
+      const gray = sample(bitmap)
+      if (gray) samples.push(gray.slice())
+    }
+    reference = samples.length > 0 ? medianSample(samples) : null
+    previous = null
+    lastKept = null
   }
 
   function reset(): void {
     previous = null
     lastKept = null
+    reference = null
     peakSharpness = 0
   }
 
-  return { evaluate, reset }
+  return { evaluate, setReference, reset }
 }

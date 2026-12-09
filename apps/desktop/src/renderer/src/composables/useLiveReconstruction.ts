@@ -59,16 +59,18 @@ export function useLiveReconstruction() {
     // the live state and surface the error where reconstruction errors show.
     // Only if this call is still the current session, though: a late rejection
     // from a stopped session must not tear down a newer one's listener or badge.
-    window.api.sidecar.liveReconstruct({ sessionId, color: capture.color }).catch((cause) => {
-      if (session !== liveSession) return
-      const message = cause instanceof Error ? cause.message : String(cause)
-      if (unsubMesh) {
-        unsubMesh()
-        unsubMesh = null
-      }
-      liveActive.value = false
-      if (!/cancel/i.test(message)) capture.reconstructError = humanReconstructError(message)
-    })
+    window.api.sidecar
+      .liveReconstruct({ sessionId, color: capture.color, motion: capture.sessionMotion })
+      .catch((cause) => {
+        if (session !== liveSession) return
+        const message = cause instanceof Error ? cause.message : String(cause)
+        if (unsubMesh) {
+          unsubMesh()
+          unsubMesh = null
+        }
+        liveActive.value = false
+        if (!/cancel/i.test(message)) capture.reconstructError = humanReconstructError(message)
+      })
   }
 
   async function onMeshUpdate(

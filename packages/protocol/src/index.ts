@@ -17,6 +17,7 @@ export { PROTOCOL_VERSION, SidecarMethod, SidecarNotification } from './sidecar-
 export type {
   BackendCapabilities,
   BackendInfo,
+  CaptureMotion,
   HealthResult,
   Intrinsics,
   ReconstructParams,

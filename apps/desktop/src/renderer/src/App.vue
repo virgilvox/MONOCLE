@@ -57,7 +57,16 @@ const {
 } = useLiveReconstruction()
 const { stageView, stageTabsEl, selectTab, tabDisabled, onTabsKeydown } = useStageTabs(liveActive)
 
-const { gateReason, gateSharpness, resetGate, startLoop, stopLoop, grabFrame } = useCaptureLoop({
+const {
+  gateReason,
+  gateSharpness,
+  capturingEmptyScene,
+  resetGate,
+  startLoop,
+  stopLoop,
+  grabFrame,
+  captureEmptyScene,
+} = useCaptureLoop({
   grab: async () => (await cameraView.value?.grab()) ?? null,
   onSingleFrameDone: stopScan,
 })
@@ -125,6 +134,11 @@ async function toggleScanNow(): Promise<void> {
   // where the user needs to be looking.
   stageView.value = 'camera'
   await capture.beginScan()
+  // A turn-the-object scan first captures the empty scene (onCaptureEmptyScene).
+  if (!capture.needsEmptyScene) startCapturing()
+}
+
+function startCapturing(): void {
   if (liveEnabled.value && canLive.value) {
     startLive()
     // Watch it form: the 3D preview shows the growing mesh while capture runs
@@ -132,6 +146,10 @@ async function toggleScanNow(): Promise<void> {
     if (liveActive.value) stageView.value = 'preview'
   }
   startLoop()
+}
+
+async function onCaptureEmptyScene(): Promise<void> {
+  if (await captureEmptyScene()) startCapturing()
 }
 
 async function stopScan(): Promise<void> {
@@ -231,6 +249,8 @@ async function onCancelReconstruct(): Promise<void> {
               :target="capture.targetFrames"
               :reason="gateReason"
               :sharpness="gateSharpness"
+              :motion="capture.sessionMotion"
+              :needs-empty-scene="capture.needsEmptyScene"
             />
           </div>
           <LiveDepthView
@@ -317,9 +337,15 @@ async function onCancelReconstruct(): Promise<void> {
             :target-frames="capture.targetFrames"
             :can-live="canLive"
             :live-enabled="liveEnabled"
+            :uses-motion="capture.usesMotion"
+            :motion="capture.effectiveMotion"
+            :needs-empty-scene="capture.needsEmptyScene"
+            :capturing-empty-scene="capturingEmptyScene"
             @toggle="toggleScan"
             @capture="onManualCapture"
+            @capture-empty-scene="onCaptureEmptyScene"
             @update:live-enabled="liveEnabled = $event"
+            @update:motion="capture.setMotion"
           />
           <ImportMedia
             :importing="capture.importing"

@@ -20,9 +20,12 @@ import {
   Layers,
   Monitor,
   Moon,
+  Orbit,
   Palette,
   Play,
+  Rotate3d,
   RotateCcw,
+  Scan,
   Settings2,
   SlidersHorizontal,
   Square,
@@ -38,6 +41,9 @@ export const icons = {
 
   // Workflow and controls.
   camera: Camera,
+  'move-camera': Orbit,
+  'turn-object': Rotate3d,
+  'empty-scene': Scan,
   play: Play,
   stop: Square,
   save: Download,

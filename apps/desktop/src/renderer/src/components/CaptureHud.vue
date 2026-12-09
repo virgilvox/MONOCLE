@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import type { CaptureMotion } from '@monoclejs/protocol'
 import { computed } from 'vue'
 import StatusIndicator, { type Status } from './StatusIndicator.vue'
 import type { GateReason } from '../composables/useKeyframeGate'
+import { coverageHint as hintFor, EMPTY_SCENE_GUIDANCE, gateGuidance } from '../lib/captureGuidance'
 import type { CaptureStrategy } from '../lib/presets'
 
 const props = defineProps<{
@@ -11,6 +13,9 @@ const props = defineProps<{
   target: number
   reason: GateReason
   sharpness: number
+  motion: CaptureMotion
+  /** A turn-the-object scan is waiting for its empty-scene images. */
+  needsEmptyScene: boolean
 }>()
 
 const coverage = computed(() => {
@@ -18,28 +23,15 @@ const coverage = computed(() => {
   return Math.min(props.staged / props.target, 1)
 })
 
-const guidance = computed<{ text: string; tone: 'good' | 'warn' | 'wait' }>(() => {
-  switch (props.reason) {
-    case 'accepted':
-    case 'first':
-      return { text: 'Good frame captured', tone: 'good' }
-    case 'too-blurry':
-      return { text: 'Too blurry, hold the camera still', tone: 'warn' }
-    case 'hold-steady':
-      return { text: 'Moving too fast, slow down', tone: 'warn' }
-    case 'move-more':
-      return { text: 'Move to a new angle', tone: 'wait' }
-    default:
-      return { text: 'Looking for a sharp frame', tone: 'wait' }
-  }
-})
+const guidance = computed(() =>
+  props.needsEmptyScene ? EMPTY_SCENE_GUIDANCE : gateGuidance(props.reason, props.motion),
+)
 
-const coverageHint = computed(() => {
-  if (props.strategy === 'single') return 'Capturing one sharp frame'
-  if (coverage.value >= 1) return 'Plenty of coverage, you can stop'
-  if (props.staged === 0) return 'Move the camera around the object, keep the object still'
-  return 'Keep circling for full coverage'
-})
+const coverageHint = computed(() =>
+  props.needsEmptyScene
+    ? 'Leave the turntable and camera where they are'
+    : hintFor(props.strategy, props.motion, props.staged, props.target),
+)
 
 // Guidance tone maps to a distinct status shape so it never depends on color.
 const guidanceState = computed<Status>(

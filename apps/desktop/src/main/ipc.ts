@@ -18,7 +18,7 @@ import type { Da3Pack } from './da3/pack'
 import { handleTrusted } from './ipcGuard'
 import { assertUnderTmp } from './paths'
 import { requestCameraAccess } from './permissions'
-import { SessionManager } from './session'
+import { isStagedKind, SessionManager } from './session'
 import type { SidecarSupervisor } from './sidecar'
 
 /**
@@ -53,9 +53,11 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     return session.sessionId
   })
 
-  handleTrusted(Channel.SessionStageFrame, (_event, request: StageFrameRequest) =>
-    sessions.stageFrame(request.sessionId, request.data),
-  )
+  handleTrusted(Channel.SessionStageFrame, (_event, request: StageFrameRequest) => {
+    const kind = request.kind ?? 'frame'
+    if (!isStagedKind(kind)) throw new Error('stageFrame kind must be frame or background')
+    return sessions.stageFrame(request.sessionId, request.data, kind)
+  })
 
   handleTrusted(Channel.SessionEnd, (_event, sessionId: string) => sessions.endSession(sessionId))
 
@@ -87,6 +89,7 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
       checkpoint: request.checkpoint,
       device: request.device,
       output: request.output,
+      motion: request.motion,
     })
   })
 
@@ -141,7 +144,13 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     // Stop pressed during the path check: the scan is over before it began.
     if (cancelled()) return
     const { framesDir, outputDir, cacheDir } = sessions.resolve(request.sessionId)
-    await supervisor.liveReconstruct({ framesDir, outputDir, cacheDir, color: request.color })
+    await supervisor.liveReconstruct({
+      framesDir,
+      outputDir,
+      cacheDir,
+      color: request.color,
+      motion: request.motion,
+    })
   })
 
   handleTrusted(Channel.SidecarCancel, (_event, kinds: unknown) => {

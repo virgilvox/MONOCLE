@@ -1,7 +1,8 @@
 /**
  * The capture polling loop: grab the camera a few times a second, run each
  * frame through the keyframe gate, and stage the keepers to the active session.
- * Owns the gate feedback the HUD shows.
+ * Owns the gate feedback the HUD shows, and the empty-scene step of a
+ * turn-the-object scan, which also becomes the gate's reference.
  */
 
 import { ref } from 'vue'
@@ -11,6 +12,10 @@ import { type GateReason, useKeyframeGate } from './useKeyframeGate'
 
 // Poll the camera a few times a second; the gate decides what to keep.
 const GRAB_INTERVAL_MS = 200
+// The empty scene is the median of a few frames, so sensor noise and anything
+// passing through one frame drop out (the sidecar takes the same median).
+const EMPTY_SCENE_FRAMES = 5
+const EMPTY_SCENE_GAP_MS = 150
 
 export function useCaptureLoop(options: {
   /** Grab one frame from the camera view; null when no camera is mounted. */
@@ -24,6 +29,8 @@ export function useCaptureLoop(options: {
   // HUD feedback from the keyframe gate.
   const gateReason = ref<GateReason>('searching')
   const gateSharpness = ref(0)
+
+  const capturingEmptyScene = ref(false)
 
   let captureTimer: ReturnType<typeof setInterval> | null = null
   let grabbing = false
@@ -76,5 +83,45 @@ export function useCaptureLoop(options: {
     }
   }
 
-  return { gateReason, gateSharpness, resetGate, startLoop, stopLoop, grabFrame }
+  /**
+   * Stage the empty scene of a turn-the-object scan and measure the gate's
+   * change against it. Resolves true when every image was staged.
+   */
+  async function captureEmptyScene(): Promise<boolean> {
+    if (capturingEmptyScene.value || !capture.scanning) return false
+    capturingEmptyScene.value = true
+    const staged: ImageBitmap[] = []
+    try {
+      for (let i = 0; i < EMPTY_SCENE_FRAMES; i += 1) {
+        if (i > 0) await new Promise((resolve) => setTimeout(resolve, EMPTY_SCENE_GAP_MS))
+        const bitmap = await options.grab()
+        if (!bitmap) return false
+        const png = await encodeBitmapToPng(bitmap)
+        if (!capture.scanning) {
+          bitmap.close()
+          return false
+        }
+        await capture.stageBackground(png)
+        staged.push(bitmap)
+      }
+      return true
+    } finally {
+      // Whatever reached the sidecar is the reference here too, so the gate and
+      // the masks agree even when the step was cut short.
+      if (staged.length > 0) gate.setReference(staged)
+      for (const bitmap of staged) bitmap.close()
+      capturingEmptyScene.value = false
+    }
+  }
+
+  return {
+    gateReason,
+    gateSharpness,
+    capturingEmptyScene,
+    resetGate,
+    startLoop,
+    stopLoop,
+    grabFrame,
+    captureEmptyScene,
+  }
 }

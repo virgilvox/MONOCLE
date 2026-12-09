@@ -22,6 +22,18 @@ describe('resolveScanBackend', () => {
     expect(resolveScanBackend('synthetic', null, 'depth-anything-3')).toBe('synthetic')
   })
 
+  it('runs a turned object on the walk-around backend, which can mask it', () => {
+    expect(resolveScanBackend('depth-anything-v2-walk', null, 'depth-anything-3', 'object')).toBe(
+      'depth-anything-v2-walk',
+    )
+    expect(resolveScanBackend('depth-anything-v2-small', null, null, 'object')).toBe(
+      'depth-anything-v2-small',
+    )
+    expect(resolveScanBackend('depth-anything-v2-walk', 'synthetic', null, 'object')).toBe(
+      'synthetic',
+    )
+  })
+
   it('falls back to the preset backend when there is no recommendation yet', () => {
     expect(resolveScanBackend('depth-anything-v2-walk', null, null)).toBe('depth-anything-v2-walk')
   })

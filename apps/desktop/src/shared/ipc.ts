@@ -1,5 +1,6 @@
 import type {
   BackendInfo,
+  CaptureMotion,
   LogNote,
   MeshUpdateNote,
   ProgressNote,
@@ -42,6 +43,8 @@ export interface ReconstructRequest {
   device?: ReconstructDevice
   /** Desired output product. Defaults to `mesh` when omitted. */
   output?: ReconstructOutput
+  /** What moved during an Object scan. Defaults to `camera` in the sidecar. */
+  motion?: CaptureMotion
 }
 
 /**
@@ -73,12 +76,22 @@ export interface ImportMediaResult {
 export interface LiveReconstructRequest {
   sessionId: string
   color?: boolean
+  /** What moved; the live preview runs the engine the final scan will. */
+  motion?: CaptureMotion
 }
+
+/**
+ * What a staged image is: a capture frame, or the empty scene a
+ * turn-the-object scan computes its masks from.
+ */
+export type StagedKind = 'frame' | 'background'
 
 /** Stage a single encoded keyframe into an active capture session. */
 export interface StageFrameRequest {
   sessionId: string
   data: Uint8Array
+  /** Defaults to `frame`. */
+  kind?: StagedKind
 }
 
 /** Save an artifact the sidecar wrote (by path) to a user-chosen location. */
@@ -190,7 +203,8 @@ export interface MonocleApi {
   session: {
     /** Start a session. Resolves its id, used to stage frames and reconstruct. */
     begin(): Promise<string>
-    /** Write one encoded keyframe. Resolves the session's new frame count. */
+    /** Write one encoded keyframe, or an empty-scene image with kind
+     * `background`. Resolves the session's new count of that kind. */
     stageFrame(request: StageFrameRequest): Promise<number>
     /** Finish a session. Files are kept for the reconstruct step. */
     end(sessionId: string): Promise<void>

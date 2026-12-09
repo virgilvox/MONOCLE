@@ -2,6 +2,18 @@ import { rmSync } from 'node:fs'
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { StagedKind } from '../shared/ipc'
+
+/** File name prefix per staged kind; the sidecar's core/project.py lists them. */
+const STAGED_PREFIX: Record<StagedKind, string> = {
+  frame: 'frame',
+  background: 'background',
+}
+
+/** Whether an untrusted value from the renderer names a staged kind. */
+export function isStagedKind(value: unknown): value is StagedKind {
+  return typeof value === 'string' && Object.hasOwn(STAGED_PREFIX, value)
+}
 
 /** The directories a capture session owns on disk. */
 export interface SessionDirs {
@@ -18,7 +30,8 @@ export interface CreatedSession extends SessionDirs {
 
 interface SessionState extends SessionDirs {
   root: string
-  frameCount: number
+  /** Images staged so far, per kind. */
+  counts: Record<StagedKind, number>
 }
 
 /**
@@ -51,21 +64,32 @@ export class SessionManager {
     const sessionId = root
     this.roots.add(root)
     const cacheDir = join(root, 'cache')
-    this.sessions.set(sessionId, { root, framesDir, outputDir, cacheDir, frameCount: 0 })
+    this.sessions.set(sessionId, {
+      root,
+      framesDir,
+      outputDir,
+      cacheDir,
+      counts: { frame: 0, background: 0 },
+    })
     return { sessionId, framesDir, outputDir, cacheDir }
   }
 
   /**
-   * Write one encoded keyframe to the session's frames directory as
-   * `frame_00000.png` (padded to five digits, incrementing per session).
-   * Returns the new frame count.
+   * Write one encoded image to the session's frames directory as
+   * `frame_00000.png` (padded to five digits, incrementing per session), or
+   * `background_00000.png` for the empty scene of a turn-the-object scan.
+   * Returns the new count of that kind.
    */
-  async stageFrame(sessionId: string, data: Uint8Array): Promise<number> {
+  async stageFrame(
+    sessionId: string,
+    data: Uint8Array,
+    kind: StagedKind = 'frame',
+  ): Promise<number> {
     const state = this.require(sessionId)
     // Reserve the index synchronously, before the await, so overlapping calls
     // never collide on the same filename or overwrite each other's frame.
-    const index = state.frameCount++
-    const name = `frame_${String(index).padStart(5, '0')}.png`
+    const index = state.counts[kind]++
+    const name = `${STAGED_PREFIX[kind]}_${String(index).padStart(5, '0')}.png`
     // Write under a name the sidecar does not list, then rename, so the live
     // loop polling this folder never decodes a half-written frame.
     const partial = join(state.framesDir, `.${name}.part`)
