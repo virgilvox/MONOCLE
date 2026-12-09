@@ -48,9 +48,16 @@ monocle_sidecar/
     depth_fit.py     a frame's depth against the map: scale check, per-frame affine
     object_fusion.py ObjectScanFusion: observer + tracker + deferred masked fusion
     silhouette.py    drop fused surface outside the object's masks (moving camera)
+    multiview_object.py MultiViewObjectFusion: one Depth Anything 3 pass, fused
+  rgbd/              depth cameras: measured depth, no depth model
+    session.py       the RGB-D session folder (frame_*, depth_* in mm, poses)
+    importers.py     TUM / ETH3D folders and Stray Scanner (iPhone LiDAR) exports
+    scan.py          RgbdScanFusion: RGB-D odometry against keyframes, TSDF
   models/
     weights.py       find a model's ONNX weights: override, cache, download
     depth/da2_onnx.py  Depth Anything V2: weights, preprocessing, one shared session
+    depth/da3_multiview.py  Depth Anything 3 as a multi-view depth and pose predictor
+    mps_compat.py    patches that run DA3 on the GPU with torch 2.4 (macOS 12)
     mask/background_diff.py  object masks for a still camera from an empty-scene frame
     mask/isnet_onnx.py ISNet salient-object model (AGPL conversion), one shared session
     mask/salient.py  object masks from ISNet when there is no empty scene

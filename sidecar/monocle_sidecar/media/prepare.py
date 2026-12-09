@@ -56,6 +56,14 @@ def prepare_media(
     frames_dir = Path(frames_dir)
     frames_dir.mkdir(parents=True, exist_ok=True)
 
+    # A depth-camera recording becomes an RGB-D session. Its frames are kept
+    # close together: depth tracking follows small steps, unlike keyframes.
+    rgbd_format = _rgbd_format(Path(source))
+    if rgbd_format is not None:
+        from ..rgbd.importers import import_recording
+
+        return import_recording(Path(source), frames_dir, every=_rgbd_stride(Path(source), rgbd_format))
+
     # No budget: ingest straight into the destination, nothing to select.
     if max_frames is None or max_frames <= 0:
         return ingest_media(source, frames_dir, should_cancel=should_cancel)
@@ -76,6 +84,30 @@ def prepare_media(
         return _stage_selected(selected, frames_dir)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+
+
+# An RGB-D import keeps at most about this many frames.
+RGBD_MAX_FRAMES = 600
+
+
+def _rgbd_format(source: Path) -> str | None:
+    if not source.is_dir():
+        return None
+    from ..rgbd.importers import detect_format
+
+    try:
+        return detect_format(source)
+    except ValueError:
+        return None
+
+
+def _rgbd_stride(source: Path, kind: str) -> int:
+    """Every how many frames to keep so at most RGBD_MAX_FRAMES remain."""
+    if kind == "tum":
+        total = sum(1 for line in (source / "associated.txt").read_text().splitlines() if line.strip())
+    else:
+        total = len(list((source / "depth").glob("*.png")))
+    return max(1, -(-total // RGBD_MAX_FRAMES))
 
 
 def _stage_selected(selected: list[Path], frames_dir: Path) -> int:

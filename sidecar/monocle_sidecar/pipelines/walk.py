@@ -119,12 +119,16 @@ def _default_engine(depth_cache: Path | None, motion: str) -> EngineFactory:
 
 def _fuse_params(motion: str, frames_dir: Path) -> dict[str, Any]:
     from ..models.depth.da2_onnx import resolve_model_path
-    from .scan_engine import final_engine_kind, mask_source
+    from .scan_engine import engine_kind, mask_source
 
+    kind = engine_kind(motion, frames_dir)
+    if kind == "rgbd":
+        # Measured depth: no depth model and no masks are involved.
+        return {"engine": "rgbd"}
     model = Path(resolve_model_path())
     masks = mask_source(motion, frames_dir)
     params: dict[str, Any] = {
-        "engine": final_engine_kind(motion),
+        "engine": kind,
         "motion": motion,
         "depth_model": model.name,
         "depth_model_bytes": model.stat().st_size if model.exists() else 0,
@@ -140,7 +144,10 @@ def _fuse_params(motion: str, frames_dir: Path) -> dict[str, Any]:
 
 
 def _input_hashes(frame_paths: list[Path], frames_dir: Path) -> list[str]:
+    from ..rgbd.session import DEPTH_GLOB
+
     hashes = [hash_file(path) for path in frame_paths]
+    hashes += [hash_file(path) for path in sorted(Path(frames_dir).glob(DEPTH_GLOB))]
     intrinsics = Path(frames_dir) / INTRINSICS_FILE
     hashes.append(hash_file(intrinsics) if intrinsics.exists() else "no-intrinsics")
     return hashes

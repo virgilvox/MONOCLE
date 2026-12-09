@@ -76,6 +76,29 @@ Open decisions for the owner (plan section 11): macOS floor (12 or 14), release
 grouping (suggested 1.1.2, 1.2, 2.0), and whether a printable ChArUco sheet is
 part of the product. Nothing has been pushed or released from this branch.
 
+### Depth cameras (2026-12-09)
+
+`sidecar/monocle_sidecar/rgbd/` is the classical path: measured depth, no
+model. A session folder is an ordinary capture (`frame_*.png`) plus
+`depth_*.png` (16-bit mm, registered to color), `rgbd.json`, and optional
+`sensor_poses.json` (ARKit). `importers.py` reads TUM / ETH3D folders and
+Stray Scanner exports; `media/prepare.py` routes such a folder there, so the
+app's Import button takes it. `pipelines/scan_engine.engine_kind` sends every
+RGB-D session to `rgbd/scan.py::RgbdScanFusion` (live and final): Open3D's
+legacy RGB-D odometry against the last keyframe, a constant-velocity guess,
+tracking on depth to 4 m and fusing to 1.5 m. Open3D's tensor SLAM does not
+run here (its macOS CPU build lacks the bilateral filter it calls).
+
+Real data with ground truth lives in `sidecar/.eval/real` (git-ignored; see
+`monocle_eval/real.py` for the download). Results: ETH3D `plant_1`, 70 frames,
+0.56 degrees worst, 2.1 mm path error, 0.26 s a frame, 25 s end to end to an
+exported plant mesh; `mannequin_head` loses track at frame 146 of 664 (dark,
+blurred, a flat close-up). Point-to-plane ICP against keyframe points
+(`refine=True`) gets it to 192 but costs accuracy on clean data, so it is off.
+On the same real sequences, from RGB alone: DA3-BASE on 16 frames, plant
+0.9 degrees median and 20 mm, mannequin 5.4 degrees and 134 mm; the object
+engine on 40 frames, plant 1.0 degrees and 27 mm, mannequin 16 of 40 placed.
+
 ### DA3 on the GPU (2026-12-09)
 
 Depth Anything 3 runs on MPS on macOS 12 with torch 2.4.1 and four patches

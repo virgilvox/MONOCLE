@@ -172,3 +172,20 @@ def test_the_fuse_cache_names_the_final_engine(monkeypatch, tmp_path):
     assert walk._fuse_params("camera", tmp_path)["engine"] == "da3"
     monkeypatch.setenv(scan_engine.ENGINE_ENV, "object-scan")
     assert walk._fuse_params("camera", tmp_path)["engine"] == "object-scan"
+
+
+def test_a_depth_camera_capture_runs_the_rgbd_engine(tmp_path, monkeypatch):
+    from monocle_sidecar.pipelines import walk
+    from monocle_sidecar.rgbd.session import RgbdFrame, SessionWriter
+
+    assert scan_engine.engine_kind("camera", tmp_path) == "object-scan"
+    k = np.array([[30.0, 0, 16], [0, 30.0, 12], [0, 0, 1]])
+    SessionWriter(tmp_path, "test").add(
+        RgbdFrame(np.zeros((24, 32, 3), np.uint8), np.full((24, 32), 0.5, np.float32), k)
+    )
+    # Measured depth wins whatever moved and whatever models are installed.
+    monkeypatch.setenv(scan_engine.ENGINE_ENV, "da3")
+    assert scan_engine.engine_kind("object", tmp_path) == "rgbd"
+    assert walk._fuse_params("camera", tmp_path) == {"engine": "rgbd"}
+    # The depth is part of what the fuse stage is keyed on.
+    assert len(walk._input_hashes([], tmp_path)) == 2  # one depth file + intrinsics

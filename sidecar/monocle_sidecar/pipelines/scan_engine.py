@@ -41,7 +41,7 @@ MASK_SOURCES = ("empty-scene", "isnet")
 PREVIEW_INTERVAL_S = 2.0
 _TRACK_ON = {"camera": "scene", "object": "object"}
 # Final-scan engines; the env var forces one (for testing on a CPU-only box).
-ENGINE_KINDS = ("object-scan", "da3")
+ENGINE_KINDS = ("object-scan", "da3", "rgbd")
 ENGINE_ENV = "MONOCLE_FINAL_ENGINE"
 
 
@@ -79,7 +79,8 @@ def da3_on_gpu() -> bool:
 
 def final_engine_kind(motion: str, gpu_check: Any = da3_on_gpu) -> str:
     """``"da3"`` for a moving camera when DA3 runs on a GPU, else
-    ``"object-scan"``. :data:`ENGINE_ENV` overrides the choice."""
+    ``"object-scan"``. :data:`ENGINE_ENV` overrides the choice. A capture
+    with measured depth always runs ``"rgbd"`` (see :func:`is_depth_capture`)."""
     import os
 
     forced = os.environ.get(ENGINE_ENV)
@@ -92,8 +93,29 @@ def final_engine_kind(motion: str, gpu_check: Any = da3_on_gpu) -> str:
     return "object-scan"
 
 
+def is_depth_capture(frames_dir: Path) -> bool:
+    """Whether the capture came from a depth camera (an RGB-D session)."""
+    from ..rgbd.session import is_rgbd
+
+    return is_rgbd(frames_dir)
+
+
+def engine_kind(motion: str, frames_dir: Path) -> str:
+    """The final engine for this capture: measured depth wins over models."""
+    return "rgbd" if is_depth_capture(frames_dir) else final_engine_kind(motion)
+
+
+def build_rgbd_engine(frames_dir: Path) -> Any:
+    from ..rgbd.scan import RgbdScanFusion
+    from ..rgbd.session import Session
+
+    return RgbdScanFusion(Session(frames_dir))
+
+
 def build_final_engine(motion: str, frames_dir: Path, depth_runner: Any) -> Any:
-    """The engine the final scan runs (see :func:`final_engine_kind`)."""
+    """The engine the final scan runs (see :func:`engine_kind`)."""
+    if is_depth_capture(frames_dir):
+        return build_rgbd_engine(frames_dir)
     if final_engine_kind(motion) != "da3":
         return build_engine(motion, frames_dir, depth_runner)
     from ..models.depth.da3_multiview import Da3Predictor
@@ -110,6 +132,8 @@ def build_engine(motion: str, frames_dir: Path, depth_runner: Any) -> Any:
     """The fusion engine for ``motion`` over the capture in ``frames_dir``."""
     if motion not in MOTIONS:
         raise InvalidParams(f"motion must be one of {', '.join(MOTIONS)}, got {motion!r}")
+    if is_depth_capture(frames_dir):
+        return build_rgbd_engine(frames_dir)
     from ..tracking.object_fusion import ObjectScanFusion
 
     return ObjectScanFusion(

@@ -666,6 +666,15 @@ optional extras:
 7. Kinect v2 Windows/Linux only; Azure Kinect is discontinued (Femto Bolt
    replaces it through the Orbbec path). Drop OpenNI2.
 
+Progress (2026-12-09): item 1 is in (`sidecar/monocle_sidecar/rgbd/`). An
+RGB-D session is a capture folder plus `depth_*.png` in millimeters; Import
+turns a TUM / ETH3D folder or a Stray Scanner export (iPhone LiDAR, which
+replaces Record3D in item 3: free, MIT, and plain files) into one, and any
+session runs `RgbdScanFusion`. Tested on real ETH3D data with ground truth:
+`plant_1` 0.56 degrees worst and 2.1 mm path error; `mannequin_head` loses
+track at frame 146 (blur, a flat close-up). Next: loop closure with a pose
+graph, then live capture from Orbbec (item 2).
+
 With metric depth, the scale stage is skipped and tracking uses RGB-D odometry
 or the ChArUco board.
 

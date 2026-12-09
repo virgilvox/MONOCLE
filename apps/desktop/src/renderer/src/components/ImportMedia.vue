@@ -20,7 +20,9 @@ const emit = defineEmits<{
   <section class="panel">
     <h2>Import</h2>
     <div class="stack">
-      <p class="faint hint">Or use a video or a folder of photos instead of the camera.</p>
+      <p class="faint hint">
+        Or use a video, a folder of photos, or a depth-camera recording (Stray Scanner, TUM).
+      </p>
       <button
         v-if="!importing"
         class="big"

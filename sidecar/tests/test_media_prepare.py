@@ -80,3 +80,24 @@ def test_prepare_missing_source_raises(tmp_path):
 
     with pytest.raises(RuntimeError):
         prepare_media(tmp_path / "nope", tmp_path / "frames", max_frames=4)
+
+
+def test_a_depth_camera_recording_imports_as_an_rgbd_session(tmp_path):
+    Image = pytest.importorskip("PIL.Image")
+    from monocle_sidecar.media.prepare import prepare_media
+    from monocle_sidecar.rgbd.session import Session
+
+    source = tmp_path / "tum"
+    (source / "rgb").mkdir(parents=True)
+    (source / "depth").mkdir()
+    (source / "calibration.txt").write_text("30 30 16 12\n")
+    rows = []
+    for i in range(4):
+        Image.fromarray(np.full((24, 32, 3), 40 * i, np.uint8)).save(source / "rgb" / f"{i}.png")
+        Image.fromarray(np.full((24, 32), 2500, np.uint16)).save(source / "depth" / f"{i}.png")
+        rows.append(f"{i}.0 rgb/{i}.png {i}.0 depth/{i}.png")
+    (source / "associated.txt").write_text("\n".join(rows))
+
+    # Every frame is kept, whatever the keyframe budget: tracking needs them.
+    assert prepare_media(source, tmp_path / "frames", max_frames=2) == 4
+    assert Session(tmp_path / "frames").count == 4
