@@ -71,8 +71,12 @@ pushed. Remaining work, in the order it should happen:
 5. **DA3 follow-ups** (see "DA3 on the GPU"): windows for captures past 16
    views; turntables (pose DA3 from the object tracker's poses); a live
    preview that keeps up (DA3-SMALL in small batches with tracker poses).
-6. **Phase 4 UX**, **Phase 5 acceleration and models**, **Phase 6 depth
-   cameras**, as written in the plan. Research for 5 and 6 (sensors, data
+6. **Phase 4 UX**: the two-step Scan / Result flow, Settings behind a header
+   button, and the result verdict are done (see "UI and scan verdict" below).
+   Left: Library, Review tools, Export validation, and regenerating
+   `docs/screenshots` with `apps/desktop/scripts/screenshots.mjs`.
+   **Phase 5 acceleration and models**, **Phase 6 depth cameras**, as written
+   in the plan. Research for 5 and 6 (sensors, data
    sets, speed) is summarized in "DA3 on the GPU".
 7. **Known issues** below: the broken dev fp32 wasm fallback model download,
    live-depth range robustness, ASAR integrity in the fuses.
@@ -80,6 +84,29 @@ pushed. Remaining work, in the order it should happen:
 Open decisions for the owner (plan section 11): macOS floor (12 or 14), release
 grouping (suggested 1.1.2, 1.2, 2.0), and whether a printable ChArUco sheet is
 part of the product. Nothing has been pushed or released from this branch.
+
+### UI and scan verdict (2026-12-09)
+
+- The user hit "MPS backend out of memory" on a 40-view scan: the app had made
+  the standalone DA3 backend the default on a GPU. Now the default is always
+  the object scan (`RECOMMENDED_BACKEND` in `lib/capability.ts`), which picks
+  DA3 itself for a moving camera. DA3 runs at most 16 views on MPS
+  (`models/depth/da3_budget.py`), halves on OOM down to 4, and then
+  `tracking/fallback.py` replays the frames into the object engine. A new
+  error kind `out-of-memory` carries guidance if all of that fails.
+- The UI is two steps with one action at a time. `App.vue` is a shell over
+  `useScanSession` (the order of operations), `StageView`, `CapturePanel`,
+  `ResultPanel`, `SettingsPanel`, and `AppHeader`. Checked at 1440x900 and
+  1280x720 with nothing scrolling. A Playwright probe that walks every state
+  lives outside the repo; `scripts/screenshots.mjs` is the in-repo version.
+- The finish stage judges the fused mesh (`finishing/verdict.py`): under 5000
+  fused triangles is `sparse`, shown in the result with advice. Calibrated on
+  a depth-camera plant (187k) against the owner's self-scan (2.2k).
+- The owner's self-scan of their head (dim bar, camera moving, subject
+  moving) failed with every engine: ISNet masks ranged from 2% to 41% of the
+  frame and two views had none. That is the capture, not a bug. A person
+  segmentation model would help head scans; the subject still has to hold
+  still and someone else should carry the camera.
 
 ### Depth cameras (2026-12-09)
 

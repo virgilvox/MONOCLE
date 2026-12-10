@@ -116,12 +116,20 @@ relocatable interpreter with the sidecar installed; see
 
 ## Scanning
 
-Pick a preset, start the camera, and scan:
+The app has two steps, Scan and Result, and shows one action at a time. Start
+the camera, choose what moves, press Start scan, and follow the prompt in the
+panel and the guidance at the bottom of the camera view. When enough frames are
+in, Finish scan and Build the 3D model. Presets, Advanced overrides, machine
+details, and diagnostics live behind the Settings button in the header; the
+default needs none of them. Camera, Depth, and 3D switch the viewport.
 
 - **Object scan** (default) asks what will move, per scan:
   - **Move the camera**: keep the object still and carry the camera around it.
-    Frames are tracked against a map of the whole scene and refined by bundle
-    adjustment. ISNet picks out the object in each frame; the object and a
+    On a machine with a usable GPU this runs Depth Anything 3, which estimates
+    poses and depth for all views at once (up to 16 views on Apple Silicon,
+    fewer if memory runs short, and the object engine if even that fails).
+    Otherwise frames are tracked against a map of the whole scene and refined
+    by bundle adjustment. ISNet picks out the object in each frame; the object and a
     margin around it are fused (the margin carves away depth errors), and
     whatever falls outside the object's outline in most views is dropped.
   - **Turn the object**: put the camera on a stand and turn the object on a
@@ -142,12 +150,15 @@ Pick a preset, start the camera, and scan:
 
 - **Quick depth snapshot** turns one sharp frame into a colored depth mesh. It is
   a single-view 2.5D surface, not a full 360 model.
-- **Depth Anything 3** (Advanced) is a slower multi-view transformer path,
-  selectable as the backend under Advanced when you want its quality over speed.
-- **Synthetic test** produces a known mesh with no camera, to verify the pipeline
-  end to end.
+- **Depth Anything 3 (whole scene)** (Settings, Advanced) runs DA3 on every
+  frame without the object mask, for scenes rather than objects.
+- **Synthetic test** (Settings, Advanced) produces a known mesh with no camera,
+  to verify the pipeline end to end.
 
-Then preview in 3D and save. STL is the print target; choose PLY or GLB to keep
+Then preview in 3D and save. If very little surface fused (dim light, blur, or
+a subject that moved, which is what happens when you scan your own head), the
+result says so and suggests what to change instead of passing off a scrap as a
+scan. STL is the print target; choose PLY or GLB to keep
 color, or 3MF for color printing.
 
 ## Architecture
