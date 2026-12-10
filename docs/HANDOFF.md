@@ -78,8 +78,9 @@ pushed. Remaining work, in the order it should happen:
    preview that keeps up (DA3-SMALL in small batches with tracker poses).
 6. **Phase 4 UX**: the two-step Scan / Result flow, Settings behind a header
    button, and the result verdict are done (see "UI and scan verdict" below).
-   Left: Library, Review tools, Export validation, and regenerating
-   `docs/screenshots` with `apps/desktop/scripts/screenshots.mjs`.
+   `docs/screenshots` are regenerated (`pnpm --filter @monoclejs/desktop
+screenshots` after a build). Left: Library, Review tools, Export
+   validation.
    **Phase 5 acceleration and models**, **Phase 6 depth cameras**, as written
    in the plan. Research for 5 and 6 (sensors, data
    sets, speed) is summarized in "DA3 on the GPU".
