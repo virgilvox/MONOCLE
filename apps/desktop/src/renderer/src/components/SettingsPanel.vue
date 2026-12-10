@@ -1,0 +1,106 @@
+<script setup lang="ts">
+/**
+ * Everything a scan can be tuned with, kept out of the scan's path: the
+ * preset, model and quality overrides, what this machine can run, and the
+ * engine's diagnostics. Opened from the header; Done returns to the step.
+ */
+import AdvancedControls from './AdvancedControls.vue'
+import CapabilityList from './CapabilityList.vue'
+import Disclosure from './Disclosure.vue'
+import EngineStatus from './EngineStatus.vue'
+import Icon from './Icon.vue'
+import MachineAdvisor from './MachineAdvisor.vue'
+import ScanPresetPicker from './ScanPresetPicker.vue'
+import type { GpuCapabilities } from '../composables/useGpu'
+import { useScanSession } from '../composables/useScanSession'
+import type { MachineProfile } from '../lib/capability'
+import { useCaptureStore } from '../stores/capture'
+import { useEngineStore } from '../stores/engine'
+
+defineProps<{ profile: MachineProfile; capabilities: GpuCapabilities; engineDetail: string }>()
+const emit = defineEmits<{ close: [] }>()
+
+const capture = useCaptureStore()
+const engine = useEngineStore()
+const session = useScanSession()
+</script>
+
+<template>
+  <div class="settings stack" aria-label="Settings">
+    <div class="head">
+      <h2 class="title">Settings</h2>
+      <button class="primary" @click="emit('close')">
+        <Icon name="check" :size="14" />
+        Done
+      </button>
+    </div>
+    <p v-if="capture.scanning" class="faint hint">
+      A scan is running. Settings apply to the next one.
+    </p>
+    <ScanPresetPicker
+      :selected="capture.presetId"
+      :color="capture.color"
+      :output="capture.effectiveOutput"
+      :supports-rich-output="capture.supportsRichOutput"
+      :checkpoint="capture.effectiveCheckpoint"
+      :backend-override="capture.backendOverride"
+      :recommended-backend="capture.recommendedBackend"
+      :engine-detail="engineDetail"
+      :locked="capture.scanning"
+      @select="capture.selectPreset"
+      @color-override="capture.setColorOverride"
+      @output="capture.setOutput"
+    />
+    <AdvancedControls
+      :backends="engine.backends"
+      :effective-backend="capture.effectiveBackend"
+      :default-backend="capture.defaultBackend"
+      :preset-quality="capture.activePreset.quality"
+      :quality="capture.quality"
+      :checkpoint="capture.effectiveCheckpoint"
+      :uses-checkpoint="capture.usesCheckpoint"
+      :device="capture.device"
+      :profile="profile"
+      :has-overrides="capture.hasOverrides"
+      :locked="capture.scanning"
+      @backend-override="capture.setBackendOverride"
+      @quality-override="capture.setQualityOverride"
+      @checkpoint-override="capture.setCheckpointOverride"
+      @device="capture.setDevice"
+      @reset-overrides="capture.resetOverrides"
+      @run-synthetic="session.runSynthetic"
+    />
+    <Disclosure title="This machine" icon="engine">
+      <MachineAdvisor :profile="profile" :effective-backend="capture.effectiveBackend" />
+    </Disclosure>
+    <Disclosure title="Diagnostics" icon="diagnostics">
+      <CapabilityList :capabilities="capabilities" />
+      <EngineStatus
+        :status="engine.status"
+        :logs="engine.logs"
+        @start="engine.start"
+        @stop="engine.stop"
+      />
+    </Disclosure>
+  </div>
+</template>
+
+<style scoped>
+.settings {
+  gap: var(--space-3);
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-hi);
+}
+.hint {
+  font-size: var(--text-xs);
+}
+</style>

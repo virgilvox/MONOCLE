@@ -631,6 +631,19 @@ plate under the object, which the support cut does not always remove.
 Exit: a first-time user goes from launch to a validated STL without opening
 Settings, in one pass, on the default mode.
 
+Progress (2026-12-09), part of item 2: the sidebar is two steps, Scan and
+Result, and the viewport follows them (camera, then 3D); Camera / Depth / 3D
+is a small switch inside the viewport. Settings (presets, Advanced, this
+machine, diagnostics) moved behind a header button. The Scan panel shows one
+phase at a time with one filled call to action (Start, Capture the empty
+scene, The object is back, Finish, Build the 3D model), and a turned-object
+scan lists its three phases. The HUD is a bottom pill with plain guidance.
+App.vue went from 607 lines to a shell over `useScanSession`, `StageView`,
+`CapturePanel`, `ResultPanel`, and `SettingsPanel`. Verified at 1440x900 and
+1280x720 with no scrolling. Still to do from this phase: Library, Review
+tools, Export validation, and a result verdict that says when a scan came
+out broken and why.
+
 ### Phase 5: acceleration and better models
 
 - Ship Core ML as the default provider on macOS where the benchmark wins.

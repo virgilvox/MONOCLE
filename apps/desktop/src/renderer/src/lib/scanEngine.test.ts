@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RECOMMENDED_BACKEND } from './capability'
-import { engineLabel, resolveScanBackend } from './scanEngine'
+import { engineLabel, objectScanDetail, resolveScanBackend } from './scanEngine'
 
 // The preset cards and the capture store both call resolveScanBackend, so these
 // tests pin the one rule that decides which engine actually runs.
@@ -56,13 +56,21 @@ describe('resolveScanBackend', () => {
 
 describe('engineLabel', () => {
   it('names every engine a preset can resolve to', () => {
-    expect(engineLabel('depth-anything-3')).toBe('Depth Anything 3')
-    expect(engineLabel('depth-anything-v2-walk')).toBe('Walk-around (Depth Anything V2)')
+    expect(engineLabel('depth-anything-3')).toBe('Depth Anything 3 (whole scene)')
+    expect(engineLabel('depth-anything-v2-walk')).toBe('Object scan')
     expect(engineLabel('depth-anything-v2-small')).toBe('Depth Anything V2 (single frame)')
     expect(engineLabel('synthetic')).toBe('Synthetic test mesh')
   })
 
   it('falls back to the id for an unknown backend', () => {
     expect(engineLabel('some-future-engine')).toBe('some-future-engine')
+  })
+})
+
+describe('objectScanDetail', () => {
+  it('names Depth Anything 3 only where the sidecar will run it', () => {
+    expect(objectScanDetail(true, true)).toMatch(/Depth Anything 3 on your GPU/)
+    expect(objectScanDetail(true, false)).toBe('Depth Anything V2')
+    expect(objectScanDetail(false, true)).toBe('Depth Anything V2')
   })
 })

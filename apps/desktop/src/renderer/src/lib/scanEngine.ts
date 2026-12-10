@@ -43,8 +43,8 @@ export function resolveScanBackend(
 
 /** Plain engine names for the "Runs:" line on the preset cards. */
 const ENGINE_LABELS: Record<string, string> = {
-  'depth-anything-3': 'Depth Anything 3',
-  'depth-anything-v2-walk': 'Walk-around (Depth Anything V2)',
+  'depth-anything-3': 'Depth Anything 3 (whole scene)',
+  'depth-anything-v2-walk': 'Object scan',
   'depth-anything-v2-small': 'Depth Anything V2 (single frame)',
   synthetic: 'Synthetic test mesh',
 }
@@ -53,4 +53,16 @@ const ENGINE_LABELS: Record<string, string> = {
  * a new engine still shows something honest rather than nothing. */
 export function engineLabel(backend: string): string {
   return ENGINE_LABELS[backend] ?? backend
+}
+
+/**
+ * What the object scan runs on this machine. The sidecar picks Depth
+ * Anything 3 for a moving camera when torch has a GPU and the model is
+ * installed (pipelines/scan_engine.py), and the object engine on Depth
+ * Anything V2 otherwise, including for every turned object.
+ */
+export function objectScanDetail(gpu: boolean, da3Installed: boolean): string {
+  return gpu && da3Installed
+    ? 'Depth Anything 3 on your GPU when the camera moves; Depth Anything V2 when the object turns'
+    : 'Depth Anything V2'
 }

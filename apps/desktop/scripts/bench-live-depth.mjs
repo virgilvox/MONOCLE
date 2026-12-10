@@ -29,7 +29,7 @@ try {
   const page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
   await page.getByRole('button', { name: /start camera/i }).click({ timeout: 10000 })
-  await page.getByRole('tab', { name: 'Live depth' }).click({ timeout: 10000 })
+  await page.getByRole('tab', { name: 'Depth' }).click({ timeout: 10000 })
   const stats = page.locator('.live-depth__stats')
   await stats.waitFor({ timeout: 60000 })
   const samples = []

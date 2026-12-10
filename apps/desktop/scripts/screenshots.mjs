@@ -57,9 +57,10 @@ await step('start camera', async () => {
 await step('wait for engine ready', () =>
   page.getByText('Ready', { exact: false }).first().waitFor({ timeout: 45000 }),
 )
-// The synthetic pipeline test is a button in the Advanced disclosure now; it
-// runs the synthetic backend as a one-shot without touching the preset.
+// The synthetic pipeline test is a button in Settings, under Advanced; it runs
+// the synthetic backend as a one-shot without touching the preset.
 await step('run synthetic test', async () => {
+  await page.getByRole('button', { name: /settings/i }).click({ timeout: 6000 })
   await page.getByRole('button', { name: /advanced/i }).click({ timeout: 6000 })
   await page.getByRole('button', { name: /run synthetic test/i }).click({ timeout: 6000 })
   await page.waitForTimeout(5000)
@@ -67,7 +68,7 @@ await step('run synthetic test', async () => {
 
 // Hero: the reconstructed mesh in the 3D preview.
 await step('open 3D preview', async () => {
-  await tab('3D Preview').click({ timeout: 5000 })
+  await tab('3D').click({ timeout: 5000 })
   await page.waitForTimeout(2500)
 })
 await shot('01-preview.png')
@@ -81,7 +82,7 @@ await shot('02-camera.png')
 
 // The realtime depth preview.
 await step('open live depth tab', async () => {
-  await tab('Live depth').click({ timeout: 5000 })
+  await tab('Depth').click({ timeout: 5000 })
   await page.waitForTimeout(13000)
 })
 await shot('03-live-depth.png')

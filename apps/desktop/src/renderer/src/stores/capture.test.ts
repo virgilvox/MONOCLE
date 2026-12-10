@@ -377,3 +377,18 @@ describe('what moves during the scan', () => {
     }
   })
 })
+
+describe('clearResult', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('puts the result away so the workflow returns to scanning', () => {
+    const store = useCaptureStore()
+    store.result = { meshPath: '/tmp/scan.stl' } as never
+    store.savedPath = '/tmp/out.stl'
+    store.clearResult()
+    expect(store.result).toBeNull()
+    expect(store.savedPath).toBeNull()
+  })
+})

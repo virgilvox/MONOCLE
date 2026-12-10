@@ -5,6 +5,7 @@
  * name so the bundler tree-shakes the rest of the set away.
  */
 import {
+  ArrowLeft,
   Ban,
   Camera,
   Check,
@@ -23,9 +24,11 @@ import {
   Orbit,
   Palette,
   Play,
+  Plus,
   Rotate3d,
   RotateCcw,
   Scan,
+  Settings,
   Settings2,
   SkipForward,
   SlidersHorizontal,
@@ -57,6 +60,9 @@ export const icons = {
   update: DownloadCloud,
   advanced: SlidersHorizontal,
   diagnostics: Settings2,
+  settings: Settings,
+  back: ArrowLeft,
+  'new-scan': Plus,
 
   // Viewer modes and toggles.
   shaded: 'lens',

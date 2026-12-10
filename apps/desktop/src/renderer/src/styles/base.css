@@ -87,6 +87,35 @@ button.primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
+/* The one next action on screen: filled, full width where it sits. */
+button.cta {
+  width: 100%;
+  padding: var(--space-3);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface-0);
+  font-weight: var(--weight-semibold);
+}
+button.cta:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 86%, white);
+}
+button.cta:disabled {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--ink-lo);
+}
+
+/* A quiet action beside the main one: no box until hovered. */
+button.quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink);
+}
+button.quiet:hover:not(:disabled) {
+  color: var(--ink-hi);
+  background: var(--surface-2);
+}
+
 select {
   font: inherit;
   color: inherit;

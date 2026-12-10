@@ -17,20 +17,17 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <section class="panel">
-    <h2>Import</h2>
+  <section class="panel import">
+    <h2>Or import</h2>
     <div class="stack">
-      <p class="faint hint">
-        Or use a video, a folder of photos, or a depth-camera recording (Stray Scanner, TUM).
-      </p>
       <button
         v-if="!importing"
-        class="big"
         :disabled="!ready || reconstructing"
+        title="A video, a folder of photos, or a Stray Scanner or TUM depth recording"
         @click="emit('import')"
       >
         <Icon name="import" :size="15" />
-        Import video or photos
+        Video, photos, or depth recording
       </button>
       <template v-else>
         <!-- Decoding and keyframe selection can take a while on a long video, so
@@ -39,23 +36,21 @@ const emit = defineEmits<{
           <div class="bar indeterminate" aria-hidden="true">
             <div class="fill"></div>
           </div>
-          <p class="faint hint">Decoding media…</p>
+          <p class="faint hint">Reading the recording</p>
         </div>
-        <button class="big" @click="emit('cancel')">
+        <button @click="emit('cancel')">
           <Icon name="cancel" :size="15" />
           Cancel import
         </button>
       </template>
-      <p v-if="!ready" class="faint hint">Start the inference engine to import.</p>
+      <p v-if="!ready" class="faint hint">Waiting for the engine to start.</p>
     </div>
   </section>
 </template>
 
 <style scoped>
-.big {
+.import button {
   width: 100%;
-  padding: var(--space-3);
-  font-weight: var(--weight-semibold);
 }
 .hint {
   font-size: var(--text-xs);

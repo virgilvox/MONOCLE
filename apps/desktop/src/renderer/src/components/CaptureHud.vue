@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * What to do right now, over the camera while a scan runs: one line of
+ * guidance, how far the capture has got, and a hint for the next move. It
+ * sits along the bottom edge so the object in the middle of the frame and the
+ * top of the frame stay visible.
+ */
 import type { CaptureMotion } from '@monoclejs/protocol'
 import { computed } from 'vue'
 import StatusIndicator, { type Status } from './StatusIndicator.vue'
@@ -17,13 +23,14 @@ const props = defineProps<{
   staged: number
   target: number
   reason: GateReason
-  sharpness: number
   motion: CaptureMotion
   /** A turn-the-object scan is waiting for its empty-scene images. */
   needsEmptyScene: boolean
   /** The empty scene is in; the user is putting the object back. */
   needsPlacement: boolean
 }>()
+
+const setupPhase = computed(() => props.needsEmptyScene || props.needsPlacement)
 
 const coverage = computed(() => {
   if (props.target <= 0) return 0
@@ -36,9 +43,9 @@ const guidance = computed(() => {
   return gateGuidance(props.reason, props.motion)
 })
 
-const coverageHint = computed(() =>
-  props.needsEmptyScene || props.needsPlacement
-    ? 'Leave the turntable and camera where they are'
+const hint = computed(() =>
+  setupPhase.value
+    ? 'Keep the camera where it is'
     : hintFor(props.strategy, props.motion, props.staged, props.target),
 )
 
@@ -49,29 +56,21 @@ const guidanceState = computed<Status>(
 </script>
 
 <template>
-  <div v-if="scanning" class="hud" aria-live="polite">
-    <div class="top-row">
-      <span class="badge" :class="guidance.tone">
+  <div v-if="scanning" class="hud" :class="guidance.tone" aria-live="polite">
+    <div class="lines">
+      <span class="guidance">
         <StatusIndicator :state="guidanceState" :label="guidance.text" />
         {{ guidance.text }}
       </span>
-      <span class="frames numeric">
-        {{ staged }}<span class="faint" v-if="target > 0"> / {{ target }}</span>
-        <span class="faint unit">frames</span>
-      </span>
+      <span class="hint">{{ hint }}</span>
     </div>
-
-    <div v-if="strategy !== 'single'" class="coverage">
-      <div class="track">
+    <div v-if="!setupPhase && strategy !== 'single'" class="progress">
+      <span class="frames numeric">
+        {{ staged }}<span v-if="target > 0" class="of"> / {{ target }}</span>
+      </span>
+      <div class="track" aria-hidden="true">
         <div class="fill" :style="{ width: `${Math.round(coverage * 100)}%` }"></div>
       </div>
-      <span class="hint faint">{{ coverageHint }}</span>
-    </div>
-
-    <div class="meters">
-      <span class="meter mono" :class="{ dim: sharpness < 55 }">
-        {{ sharpness < 55 ? 'soft focus' : 'sharp' }}
-      </span>
     </div>
   </div>
 </template>
@@ -79,64 +78,73 @@ const guidanceState = computed<Status>(
 <style scoped>
 .hud {
   position: absolute;
-  inset: var(--space-3) var(--space-3) auto var(--space-3);
+  left: 50%;
+  bottom: var(--space-4);
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 2 * var(--space-4)));
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-lg);
+  border: var(--stroke-1) solid var(--line-strong);
+  background: color-mix(in srgb, var(--surface-0) 86%, transparent);
+  box-shadow: var(--elevation-2);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+  z-index: 2;
+}
+.hud.good {
+  border-color: var(--ok-line);
+}
+.hud.warn {
+  border-color: var(--warn-line);
+}
+.lines {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--surface-0) 82%, transparent);
-  border: var(--stroke-1) solid var(--line);
-  box-shadow: var(--elevation-2);
-  backdrop-filter: blur(8px);
-  pointer-events: none;
+  gap: 2px;
 }
-.top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.badge {
+.guidance {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--r-full);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-  border: var(--stroke-1) solid var(--line-strong);
+  color: var(--ink-hi);
 }
-.badge.good {
+.hud.good .guidance {
   color: var(--ok);
-  border-color: var(--ok-line);
-  background: var(--ok-tint);
 }
-.badge.warn {
+.hud.warn .guidance {
   color: var(--warn);
-  border-color: var(--warn-line);
-  background: var(--warn-tint);
 }
-.badge.wait {
+.hint {
+  font-size: var(--text-xs);
   color: var(--ink);
 }
+.progress {
+  flex: none;
+  width: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
 .frames {
-  font-size: var(--text-lg);
+  font-size: var(--text-md);
   font-weight: var(--weight-bold);
   color: var(--ink-hi);
 }
-.frames .unit {
-  margin-left: var(--space-1);
-  font-size: var(--text-2xs);
+.of {
+  color: var(--ink-lo);
   font-weight: var(--weight-normal);
 }
-.coverage {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
 .track {
-  height: 5px;
+  width: 100%;
+  height: 4px;
   border-radius: var(--r-full);
   background: var(--surface-2);
   overflow: hidden;
@@ -145,19 +153,5 @@ const guidanceState = computed<Status>(
   height: 100%;
   background: var(--accent);
   transition: width var(--dur) var(--ease);
-}
-.hint {
-  font-size: var(--text-2xs);
-}
-.meters {
-  display: flex;
-  gap: var(--space-3);
-}
-.meter {
-  font-size: var(--text-2xs);
-  color: var(--ink);
-}
-.meter.dim {
-  color: var(--ink-lo);
 }
 </style>

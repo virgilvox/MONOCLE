@@ -1,5 +1,5 @@
 /**
- * The workspace stage tabs (Camera, Live depth, 3D Preview): which one is
+ * The viewport's views (Camera, Depth, 3D): which one is
  * selected, when the Preview tab unlocks, ARIA roving focus across the tablist,
  * and the auto-jump to the preview when a reconstruction lands.
  */
@@ -13,8 +13,8 @@ export type StageView = 'camera' | 'live' | 'preview'
 /** The three stage tabs, backed by icon and label. */
 export const STAGE_TABS: { id: StageView; label: string; icon: IconName }[] = [
   { id: 'camera', label: 'Camera', icon: 'camera' },
-  { id: 'live', label: 'Live depth', icon: 'lens' },
-  { id: 'preview', label: '3D Preview', icon: 'wireframe' },
+  { id: 'live', label: 'Depth', icon: 'lens' },
+  { id: 'preview', label: '3D', icon: 'wireframe' },
 ]
 
 export function useStageTabs(liveActive: Ref<boolean>) {

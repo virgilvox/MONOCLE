@@ -1,11 +1,12 @@
 /**
- * The scan workflow as three steps the sidebar shows one at a time: Setup
- * (preset and settings), Capture (camera, what moves, scan or import), and
- * Result (reconstruct, review, save). Pure, so the rules are testable
- * without a store or a DOM.
+ * The scan workflow as the steps the sidebar shows one at a time: Scan
+ * (camera, what moves, capture or import) and Result (reconstruct, review,
+ * save). Settings are not a step: the defaults work, so they sit behind the
+ * header's Settings button instead of in the path. Pure, so the rules are
+ * testable without a store or a DOM.
  */
 
-export type StepKey = 'setup' | 'capture' | 'result'
+export type StepKey = 'capture' | 'result'
 
 export type StepState = 'done' | 'active' | 'upcoming'
 
@@ -22,13 +23,12 @@ export interface WorkflowFacts {
 /** The steps a preset goes through. A preset without the camera has no
  * capture step. */
 export function stepsFor(usesCamera: boolean): StepKey[] {
-  return usesCamera ? ['setup', 'capture', 'result'] : ['setup', 'result']
+  return usesCamera ? ['capture', 'result'] : ['result']
 }
 
 /**
- * Where the work is now. A camera preset starts on Capture: its defaults
- * are usable, so Setup is a place to change them, not a gate. A scan in
- * progress stays on Capture; a reconstruction or its result moves to Result.
+ * Where the work is now. A camera preset starts on Capture. A scan in
+ * progress stays there; a reconstruction or its result moves to Result.
  */
 export function currentStep(facts: WorkflowFacts): StepKey {
   if (facts.reconstructing || facts.hasResult) return 'result'

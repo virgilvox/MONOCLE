@@ -1,0 +1,208 @@
+<script setup lang="ts">
+/**
+ * The Scan step. Before a scan: the camera, what moves, and Start (or import
+ * a recording instead). During a scan: only what the current phase needs,
+ * one main action at a time. After a scan: reconstruct what was captured.
+ */
+import { computed } from 'vue'
+import DeviceSelect from './DeviceSelect.vue'
+import Icon from './Icon.vue'
+import ImportMedia from './ImportMedia.vue'
+import MotionChoice from './MotionChoice.vue'
+import ScanPhases from './ScanPhases.vue'
+import type { useCamera } from '../composables/useCamera'
+import { useScanSession } from '../composables/useScanSession'
+import { useCaptureStore } from '../stores/capture'
+import { useEngineStore } from '../stores/engine'
+
+const props = defineProps<{
+  camera: ReturnType<typeof useCamera>
+  canLive: boolean
+  liveEnabled: boolean
+}>()
+const emit = defineEmits<{ 'update:liveEnabled': [value: boolean] }>()
+
+const capture = useCaptureStore()
+const engine = useEngineStore()
+const session = useScanSession()
+
+const cameraActive = computed(() => props.camera.active.value)
+const turning = computed(() => capture.usesMotion && capture.sessionMotion === 'object')
+const capturing = computed(
+  () => capture.scanning && !capture.needsEmptyScene && !capture.needsPlacement,
+)
+const enough = computed(
+  () => capture.targetFrames > 0 && capture.frameCount >= capture.targetFrames,
+)
+const captured = computed(() => !capture.scanning && capture.frameCount > 0)
+</script>
+
+<template>
+  <div class="capture stack">
+    <!-- Before a scan -->
+    <template v-if="!capture.scanning">
+      <DeviceSelect
+        :devices="camera.devices.value"
+        :active-device-id="camera.activeDeviceId.value"
+        :active="cameraActive"
+        :error="camera.error.value"
+        @start="session.startCamera"
+        @stop="camera.stop"
+        @change="session.startCamera"
+      />
+
+      <section class="panel">
+        <h2>What moves</h2>
+        <div class="stack">
+          <MotionChoice
+            v-if="capture.usesMotion"
+            :motion="capture.effectiveMotion"
+            :locked="false"
+            @update:motion="capture.setMotion"
+          />
+          <label v-if="canLive" class="toggle" title="Builds the mesh while you scan">
+            <input
+              type="checkbox"
+              :checked="liveEnabled"
+              @change="emit('update:liveEnabled', ($event.target as HTMLInputElement).checked)"
+            />
+            <span>Show the mesh forming while I scan</span>
+          </label>
+
+          <template v-if="captured">
+            <button
+              class="cta"
+              :disabled="!session.canReconstruct.value"
+              @click="session.reconstruct"
+            >
+              <Icon name="wireframe" :size="16" />
+              Build the 3D model from {{ capture.frameCount }} frames
+            </button>
+            <button class="quiet" :disabled="!cameraActive" @click="session.toggleScan">
+              <Icon name="play" :size="14" />
+              Scan again
+            </button>
+          </template>
+          <button v-else class="cta" :disabled="!cameraActive" @click="session.toggleScan">
+            <Icon name="play" :size="16" />
+            Start scan
+          </button>
+          <p v-if="!cameraActive" class="faint hint">Start the camera above to scan.</p>
+        </div>
+      </section>
+
+      <ImportMedia
+        :importing="capture.importing"
+        :reconstructing="capture.reconstructing"
+        :ready="engine.status === 'ready'"
+        @import="session.importMedia"
+        @cancel="session.cancelReconstruct"
+      />
+    </template>
+
+    <!-- During a scan -->
+    <section v-else class="panel">
+      <h2>{{ turning ? 'Turning the object' : 'Moving the camera' }}</h2>
+      <div class="stack">
+        <ScanPhases
+          v-if="turning"
+          :phase="capture.needsEmptyScene ? 'empty' : capture.needsPlacement ? 'place' : 'turn'"
+        />
+
+        <template v-if="capture.needsEmptyScene">
+          <button
+            class="cta"
+            :disabled="session.capturingEmptyScene.value"
+            @click="session.captureEmptyScene"
+          >
+            <Icon name="empty-scene" :size="16" />
+            {{
+              session.capturingEmptyScene.value
+                ? 'Capturing the empty scene'
+                : 'Capture the empty scene'
+            }}
+          </button>
+          <p class="faint hint">
+            With the object out of view, the scan learns what the background looks like and keeps
+            only what is new.
+          </p>
+          <button
+            class="quiet"
+            :disabled="session.capturingEmptyScene.value"
+            @click="session.skipEmptyScene"
+          >
+            <Icon name="skip" :size="14" />
+            Skip this step
+          </button>
+        </template>
+
+        <template v-else-if="capture.needsPlacement">
+          <button class="cta" @click="session.objectPlaced">
+            <Icon name="play" :size="16" />
+            The object is back, start
+          </button>
+          <p class="faint hint">Nothing is captured until you press start.</p>
+        </template>
+
+        <template v-else-if="capturing">
+          <div class="count">
+            <span class="numeric big">{{ capture.frameCount }}</span>
+            <span class="faint">
+              good frames<template v-if="capture.targetFrames > 0">
+                of {{ capture.targetFrames }}</template
+              >
+            </span>
+          </div>
+          <p class="faint hint">Sharp, well-spaced frames are kept on their own.</p>
+          <button class="quiet" @click="session.captureFrame">
+            <Icon name="focus-box" :size="14" />
+            Keep this frame too
+          </button>
+        </template>
+
+        <button :class="enough ? 'cta' : 'stop'" @click="session.toggleScan">
+          <Icon name="stop" :size="14" />
+          {{ capture.frameCount > 0 ? 'Finish scan' : 'Stop scan' }}
+        </button>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.capture {
+  gap: var(--space-3);
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--ink);
+}
+.toggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+}
+.hint {
+  font-size: var(--text-xs);
+}
+.count {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.big {
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  color: var(--ink-hi);
+}
+.stop {
+  width: 100%;
+  padding: var(--space-3);
+}
+.quiet {
+  align-self: center;
+}
+</style>

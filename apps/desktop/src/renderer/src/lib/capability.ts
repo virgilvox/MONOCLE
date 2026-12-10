@@ -78,19 +78,22 @@ export function assessMethods(profile: MachineProfile): MethodCapability[] {
   const speed = SPEED_BY_DEVICE[device]
   return [
     {
+      backend: 'depth-anything-v2-walk',
+      label: 'Object scan',
+      speed: speed.walk,
+      note:
+        speed.da3 === 'slow'
+          ? 'Masks the object and fuses it, with Depth Anything V2 on the CPU.'
+          : 'Masks the object and fuses it. Uses Depth Anything 3 on the GPU when the camera moves.',
+    },
+    {
       backend: 'depth-anything-3',
-      label: 'Depth Anything 3 (multi-view)',
+      label: 'Depth Anything 3 (whole scene)',
       speed: speed.da3,
       note:
         speed.da3 === 'slow'
-          ? 'Highest quality, but slow on this machine. Expect minutes per scan.'
-          : 'Recovers geometry and camera pose jointly. The best all-round quality.',
-    },
-    {
-      backend: 'depth-anything-v2-walk',
-      label: 'Walk-around (Depth Anything V2)',
-      speed: speed.walk,
-      note: 'Faster than DA3 and runs well on CPU. Good for a walk-around capture.',
+          ? 'The whole scene in one pass. Slow on this machine; expect minutes per scan.'
+          : 'The whole scene in one pass, with point cloud, splat, and COLMAP outputs.',
     },
     {
       backend: 'depth-anything-v2-small',

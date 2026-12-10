@@ -18,13 +18,13 @@ const OPTIONS: { id: CaptureMotion; label: string; hint: string; icon: IconName 
   {
     id: 'camera',
     label: 'Move the camera',
-    hint: 'The object stays put. Carry the camera around it.',
+    hint: 'Carry the camera around a still object.',
     icon: 'move-camera',
   },
   {
     id: 'object',
     label: 'Turn the object',
-    hint: 'The camera stays put on a stand. Turn the object on a turntable or lazy Susan.',
+    hint: 'The camera stays still. Turn the object, e.g. on a lazy Susan.',
     icon: 'turn-object',
   },
 ]

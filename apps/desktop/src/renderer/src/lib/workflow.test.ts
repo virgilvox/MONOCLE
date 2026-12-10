@@ -11,11 +11,11 @@ const idle: WorkflowFacts = {
 
 describe('workflow', () => {
   it('has a capture step only for presets that use the camera', () => {
-    expect(stepsFor(true)).toEqual(['setup', 'capture', 'result'])
-    expect(stepsFor(false)).toEqual(['setup', 'result'])
+    expect(stepsFor(true)).toEqual(['capture', 'result'])
+    expect(stepsFor(false)).toEqual(['result'])
   })
 
-  it('opens a camera preset on capture, since its defaults are usable', () => {
+  it('opens a camera preset on capture', () => {
     expect(currentStep(idle)).toBe('capture')
     expect(currentStep({ ...idle, scanning: true, frameCount: 12 })).toBe('capture')
   })
@@ -31,10 +31,9 @@ describe('workflow', () => {
 
   it('marks steps before the current one done', () => {
     expect(stepStates(stepsFor(true), 'capture')).toEqual({
-      setup: 'done',
       capture: 'active',
       result: 'upcoming',
     })
-    expect(stepStates(stepsFor(false), 'result')).toEqual({ setup: 'done', result: 'active' })
+    expect(stepStates(stepsFor(true), 'result')).toEqual({ capture: 'done', result: 'active' })
   })
 })

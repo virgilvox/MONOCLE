@@ -11,8 +11,7 @@ import { currentStep, stepStates, stepsFor, type StepKey } from '../lib/workflow
 import { useCaptureStore } from '../stores/capture'
 
 const STEP_META: Record<StepKey, { label: string; icon: IconName }> = {
-  setup: { label: 'Setup', icon: 'iris' },
-  capture: { label: 'Capture', icon: 'focus-box' },
+  capture: { label: 'Scan', icon: 'focus-box' },
   result: { label: 'Result', icon: 'wireframe' },
 }
 

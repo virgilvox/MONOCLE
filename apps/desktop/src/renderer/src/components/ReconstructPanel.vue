@@ -137,7 +137,11 @@ function onSave(): void {
       </p>
 
       <div v-if="!reconstructing" class="actions">
-        <button class="primary big" :disabled="!canReconstruct" @click="emit('reconstruct')">
+        <button
+          :class="result ? 'primary big' : 'cta'"
+          :disabled="!canReconstruct"
+          @click="emit('reconstruct')"
+        >
           <Icon name="wireframe" :size="16" />
           Reconstruct
         </button>

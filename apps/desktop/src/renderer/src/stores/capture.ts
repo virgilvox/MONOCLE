@@ -222,6 +222,16 @@ export const useCaptureStore = defineStore('capture', () => {
     scanning.value = true
   }
 
+  /** Put a finished result away, so the workflow returns to scanning. The
+   * staged frames stay, so the same capture can be reconstructed again. */
+  function clearResult(): void {
+    result.value = null
+    meshData.value = null
+    meshFormat.value = 'stl'
+    savedPath.value = null
+    reconstructError.value = null
+  }
+
   /** Stop scanning and close the session. Staged frames are kept for reconstruct. */
   async function endScan(): Promise<void> {
     scanning.value = false
@@ -427,6 +437,7 @@ export const useCaptureStore = defineStore('capture', () => {
     setOutput,
     resetOverrides,
     beginScan,
+    clearResult,
     endScan,
     stageFrame,
     runReconstruction,

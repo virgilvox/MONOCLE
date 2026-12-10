@@ -10,7 +10,7 @@ import { computed } from 'vue'
 import Icon from './Icon.vue'
 import OutputSelect from './OutputSelect.vue'
 import type { IconName } from './icons/registry'
-import { engineLabel, resolveScanBackend } from '../lib/scanEngine'
+import { engineLabel, resolveScanBackend, TURNED_OBJECT_BACKEND } from '../lib/scanEngine'
 import { CARD_PRESETS, SCAN_PRESETS, type ScanPreset } from '../lib/presets'
 
 const props = defineProps<{
@@ -26,6 +26,8 @@ const props = defineProps<{
   backendOverride: string | null
   /** The machine's adaptive default, so each card names its real engine. */
   recommendedBackend: string | null
+  /** What the object scan runs on this machine (lib/scanEngine objectScanDetail). */
+  engineDetail: string
   locked: boolean
 }>()
 
@@ -52,7 +54,8 @@ const activePreset = computed(
 // they would run when picked.
 function runsLabel(preset: ScanPreset): string {
   const override = preset.id === props.selected ? props.backendOverride : null
-  return engineLabel(resolveScanBackend(preset.backend, override, props.recommendedBackend))
+  const backend = resolveScanBackend(preset.backend, override, props.recommendedBackend)
+  return backend === TURNED_OBJECT_BACKEND ? props.engineDetail : engineLabel(backend)
 }
 
 // A color choice that matches the preset default is cleared, so state stays honest.
