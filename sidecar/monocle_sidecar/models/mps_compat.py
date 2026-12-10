@@ -44,8 +44,13 @@ _PATCHED_FLAG = "_monocle_mps_compat"
 def limit_mps_memory() -> None:
     """Cap MPS allocations. Takes effect only before MPS first allocates, so
     call it before moving a model to the GPU. An explicit user setting wins."""
-    os.environ.setdefault("PYTORCH_MPS_HIGH_WATERMARK_RATIO", MPS_HIGH_WATERMARK)
-    os.environ.setdefault("PYTORCH_MPS_LOW_WATERMARK_RATIO", MPS_LOW_WATERMARK)
+    # Set as a pair: one of ours beside a user's own value can put the low mark
+    # above the high one, which torch rejects.
+    high = "PYTORCH_MPS_HIGH_WATERMARK_RATIO"
+    low = "PYTORCH_MPS_LOW_WATERMARK_RATIO"
+    if high not in os.environ and low not in os.environ:
+        os.environ[high] = MPS_HIGH_WATERMARK
+        os.environ[low] = MPS_LOW_WATERMARK
 
 
 def torch_version(torch: Any) -> tuple[int, int]:

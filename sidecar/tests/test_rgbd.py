@@ -144,3 +144,49 @@ def test_scans_a_rendered_orbit_from_its_true_depth(tmp_path_factory):
     assert pose["rel_rot_err_max_deg"] < 0.5
     assert pose["ate_rmse_mm"] < 2.0
     assert len(engine.finish().triangles) > 0
+
+
+def test_an_import_can_be_cancelled(tmp_path):
+    from monocle_sidecar.backends.base import Cancelled
+
+    source = tmp_path / "tum"
+    (source / "rgb").mkdir(parents=True)
+    (source / "depth").mkdir()
+    (source / "calibration.txt").write_text("30 30 16 12\n")
+    rows = []
+    for i in range(3):
+        Image.fromarray(np.zeros((24, 32, 3), np.uint8)).save(source / "rgb" / f"{i}.png")
+        Image.fromarray(np.full((24, 32), 2500, np.uint16)).save(source / "depth" / f"{i}.png")
+        rows.append(f"{i}.0 rgb/{i}.png {i}.0 depth/{i}.png")
+    (source / "associated.txt").write_text("\n".join(rows))
+    polls = iter([False, True])
+    with pytest.raises(Cancelled):
+        importers.import_recording(source, tmp_path / "session", should_cancel=lambda: next(polls))
+    assert session.Session(tmp_path / "session").count == 1
+
+
+def test_a_device_pose_seeds_odometry_with_relative_motion(tmp_path, monkeypatch):
+    """ARKit's world drifts from ours: only its motion since the keyframe is used."""
+    pytest.importorskip("open3d")
+    from monocle_sidecar.rgbd import scan
+
+    folder = tmp_path / "s"
+    writer = session.SessionWriter(folder, "test")
+    first, second = np.eye(4), np.eye(4)
+    first[0, 3], second[0, 3] = 5.0, 5.01  # far from our origin, 1 cm apart
+    writer.add(_frame(0.5, first))
+    writer.add(_frame(0.5, second))
+    engine = scan.RgbdScanFusion(session.Session(folder))
+    starts = []
+    odometry = engine._o3d.pipelines.odometry
+
+    def fake(source, target, intrinsic, start, *rest):
+        starts.append(np.array(start))
+        return True, np.array(start), None
+
+    monkeypatch.setattr(odometry, "compute_rgbd_odometry", fake)
+    for i in range(2):
+        engine.add_frame(folder / session.frame_name(i))
+    expected = np.linalg.inv(np.linalg.inv(first)) @ np.linalg.inv(second)
+    assert np.allclose(starts[0], expected)
+    assert abs(starts[0][0, 3]) < 0.05  # 1 cm of motion, not 5 m of offset

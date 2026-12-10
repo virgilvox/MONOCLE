@@ -15,7 +15,7 @@ its x axis. The low-resolution depth is upsampled to the color size kept.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import numpy as np
@@ -123,12 +123,25 @@ def detect_format(folder: Path) -> str:
     raise ValueError(f"{folder} is neither a TUM RGB-D folder nor a Stray Scanner export")
 
 
-def import_recording(source: Path, session: Path, every: int = 1) -> int:
-    """Convert a recording into a session folder. Returns the frame count."""
+def import_recording(
+    source: Path,
+    session: Path,
+    every: int = 1,
+    should_cancel: Callable[[], bool] = lambda: False,
+) -> int:
+    """Convert a recording into a session folder. Returns the frame count.
+
+    Raises:
+        Cancelled: ``should_cancel`` returned True; checked once per frame.
+    """
+    from ..backends.base import Cancelled
+
     kind = detect_format(source)
     writer = SessionWriter(session, kind)
     count = 0
     for frame in READERS[kind](source, every):
+        if should_cancel():
+            raise Cancelled("import cancelled")
         writer.add(frame)
         count += 1
     return count

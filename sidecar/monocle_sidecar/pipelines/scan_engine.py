@@ -71,7 +71,10 @@ def da3_on_gpu() -> bool:
     import os
 
     os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
-    import torch
+    try:
+        import torch
+    except Exception:  # noqa: BLE001 - e.g. a wheel built for a newer macOS
+        return False
 
     mps = getattr(torch.backends, "mps", None)
     return bool(torch.cuda.is_available() or (mps is not None and mps.is_available()))
@@ -119,13 +122,17 @@ def build_final_engine(motion: str, frames_dir: Path, depth_runner: Any) -> Any:
     if final_engine_kind(motion) != "da3":
         return build_engine(motion, frames_dir, depth_runner)
     from ..models.depth.da3_multiview import Da3Predictor
+    from ..tracking.fallback import FallbackOnMemory
     from ..tracking.multiview_object import MultiViewObjectFusion
 
-    return MultiViewObjectFusion(
+    da3 = MultiViewObjectFusion(
         Da3Predictor(),
         mask_provider=_mask_provider(motion, frames_dir),
         fuse_on="around-object" if motion == "camera" else "object",
     )
+    # A machine whose GPU cannot fit even the smallest DA3 pass still gets a
+    # scan, from the object engine.
+    return FallbackOnMemory(da3, lambda: build_engine(motion, frames_dir, depth_runner))
 
 
 def build_engine(motion: str, frames_dir: Path, depth_runner: Any) -> Any:

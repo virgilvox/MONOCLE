@@ -45,10 +45,14 @@ def test_caps_mps_memory_below_the_machine(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_a_user_memory_setting_wins(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "0.8")
+    monkeypatch.delenv("PYTORCH_MPS_LOW_WATERMARK_RATIO", raising=False)
     mps_compat.limit_mps_memory()
     import os
 
     assert os.environ["PYTORCH_MPS_HIGH_WATERMARK_RATIO"] == "0.8"
+    # Ours are set as a pair or not at all: a 0.4 low mark beside a user's
+    # 0.3 high one would be rejected by torch.
+    assert "PYTORCH_MPS_LOW_WATERMARK_RATIO" not in os.environ
 
 
 def test_sliced_attention_matches_whole_attention() -> None:

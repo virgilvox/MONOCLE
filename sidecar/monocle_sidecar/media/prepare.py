@@ -62,7 +62,12 @@ def prepare_media(
     if rgbd_format is not None:
         from ..rgbd.importers import import_recording
 
-        return import_recording(Path(source), frames_dir, every=_rgbd_stride(Path(source), rgbd_format))
+        return import_recording(
+            Path(source),
+            frames_dir,
+            every=_rgbd_stride(Path(source), rgbd_format),
+            should_cancel=should_cancel,
+        )
 
     # No budget: ingest straight into the destination, nothing to select.
     if max_frames is None or max_frames <= 0:

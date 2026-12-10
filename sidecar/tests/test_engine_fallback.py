@@ -1,0 +1,58 @@
+"""Falling back to the object engine when DA3 runs out of memory."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from monocle_sidecar.errors import EmptyResult, OutOfMemory
+from monocle_sidecar.tracking.fallback import FallbackOnMemory
+
+
+class _Engine:
+    def __init__(self, fail_with: Exception | None = None) -> None:
+        self.seen: list[str] = []
+        self.fail_with = fail_with
+        self.placed_poses = {}
+        self.frame_count = 0
+        self.tracking = "tracking"
+
+    def add_frame(self, path: Path) -> None:
+        self.seen.append(Path(path).name)
+        self.frame_count += 1
+        self.placed_poses[self.frame_count - 1] = "pose"
+
+    def mesh(self) -> str:
+        return "partial"
+
+    def finish(self) -> str:
+        if self.fail_with is not None:
+            raise self.fail_with
+        return f"mesh of {len(self.seen)}"
+
+
+def test_the_primary_engine_runs_when_it_fits():
+    primary = _Engine()
+    engine = FallbackOnMemory(primary, lambda: pytest.fail("no fallback needed"))
+    for name in ("a.png", "b.png"):
+        engine.add_frame(Path(name))
+    assert engine.finish() == "mesh of 2" and not engine.fell_back
+
+
+def test_out_of_memory_replays_every_frame_into_the_fallback():
+    fallback = _Engine()
+    engine = FallbackOnMemory(_Engine(OutOfMemory("no room")), lambda: fallback)
+    for name in ("a.png", "b.png", "c.png"):
+        engine.add_frame(Path(name))
+    assert engine.finish() == "mesh of 3"
+    assert engine.fell_back and fallback.seen == ["a.png", "b.png", "c.png"]
+    # The poses the finishing stages read are the fallback's.
+    assert engine.placed_poses is fallback.placed_poses
+
+
+def test_other_failures_are_not_hidden():
+    engine = FallbackOnMemory(_Engine(EmptyResult("nothing")), lambda: pytest.fail("no fallback"))
+    engine.add_frame(Path("a.png"))
+    with pytest.raises(EmptyResult):
+        engine.finish()

@@ -28,6 +28,7 @@ from typing import Any
 
 import numpy as np
 
+from ..errors import EmptyResult
 from ..fusion.frames import PosedDepthFrame
 from ..models.depth.da3_budget import run_within_memory, spread
 from .frame import FUSE_ERODE_PX, FUSE_MARGIN_PX, MaskProvider, drop_depth_edges
@@ -38,6 +39,9 @@ OBJECT_DEPTH_M = 0.4
 # Views fed to the model at most, spread evenly over the capture. The model
 # attends across all views at once, so time grows faster than the count.
 MAX_VIEWS = 16
+# A view's mask must cover this share of the image to count as a silhouette.
+MIN_MASK_SHARE = 0.01
+
 # What the background becomes when it is blanked for posing a turned object.
 BLANK_GRAY = 0
 
@@ -144,7 +148,12 @@ class MultiViewObjectFusion:
         masks = [masks[i] for i in kept]
 
         grids = [_to_grid(cv2, mask, depth.shape) for mask, (depth, _, _) in zip(masks, predicted)]
-        scale = object_scale([depth for depth, _, _ in predicted], grids)
+        try:
+            scale = object_scale([depth for depth, _, _ in predicted], grids)
+        except ValueError as error:
+            raise EmptyResult(
+                "the object was not found in any view: frame it larger, with more light"
+            ) from error
         for index, image, grid, (depth, k, cfw) in zip(chosen, images, grids, predicted):
             self._fuse_view(cv2, index, image, grid, depth * np.float32(scale), k, scaled_pose(cfw, scale))
 
@@ -216,7 +225,9 @@ class MultiViewObjectFusion:
         }
         self._volume.integrate(PosedDepthFrame(depth=depth, intrinsics=intr, pose=cfw, color=color))
         self._placed[index] = cfw
-        if grid is not None and self._fuse_on == "around-object":
+        # A mask that missed the object (it happens to ISNet in dim light) would
+        # carve the object away; such a view only adds depth, not a silhouette.
+        if grid is not None and self._fuse_on == "around-object" and grid.mean() >= MIN_MASK_SHARE:
             self._views.append(SilhouetteView(cfw, np.array(k, dtype=np.float64), grow(grid)))
 
 

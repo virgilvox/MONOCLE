@@ -110,31 +110,35 @@ def _cache_root(cache_dir: Path | None):
 def _default_engine(depth_cache: Path | None, motion: str) -> EngineFactory:
     def build(frames_dir: Path) -> Any:
         from ..live import DepthRunner
+        from .scan_engine import engine_kind
 
-        runner = DepthRunner(frames_dir=frames_dir, cache_dir=depth_cache)
+        # Only the object-scan engine runs Depth Anything V2. Building its
+        # runner for DA3 or a depth camera would load (or download) a model
+        # the scan never uses.
+        runner = None
+        if engine_kind(motion, frames_dir) == "object-scan":
+            runner = DepthRunner(frames_dir=frames_dir, cache_dir=depth_cache)
         return build_final_engine(motion, frames_dir, runner)
 
     return build
 
 
 def _fuse_params(motion: str, frames_dir: Path) -> dict[str, Any]:
-    from ..models.depth.da2_onnx import resolve_model_path
     from .scan_engine import engine_kind, mask_source
 
     kind = engine_kind(motion, frames_dir)
     if kind == "rgbd":
         # Measured depth: no depth model and no masks are involved.
         return {"engine": "rgbd"}
-    model = Path(resolve_model_path())
     masks = mask_source(motion, frames_dir)
-    params: dict[str, Any] = {
-        "engine": kind,
-        "motion": motion,
-        "depth_model": model.name,
-        "depth_model_bytes": model.stat().st_size if model.exists() else 0,
-        "masks": masks,
-    }
-    if params["engine"] == "da3":
+    params: dict[str, Any] = {"engine": kind, "motion": motion, "masks": masks}
+    if kind == "object-scan":
+        from ..models.depth.da2_onnx import resolve_model_path
+
+        model = Path(resolve_model_path())
+        params["depth_model"] = model.name
+        params["depth_model_bytes"] = model.stat().st_size if model.exists() else 0
+    else:
         import os
 
         params["da3_checkpoint"] = os.environ.get("MONOCLE_DA3_CKPT", "base")

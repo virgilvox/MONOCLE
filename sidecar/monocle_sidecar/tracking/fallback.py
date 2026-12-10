@@ -1,0 +1,60 @@
+"""Run a second engine when the first runs out of memory.
+
+Depth Anything 3 is the better engine where it fits, but how much GPU memory
+is free changes from run to run. :class:`FallbackOnMemory` remembers the frames
+it was given and, if the primary engine's ``finish`` raises
+:class:`~monocle_sidecar.errors.OutOfMemory`, replays them into the fallback.
+It speaks the engine interface the walk recipe uses (``add_frame``, ``mesh``,
+``finish``, ``placed_poses``, ``frame_count``, ``tracking``).
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from ..errors import OutOfMemory
+
+log = logging.getLogger(__name__)
+
+
+class FallbackOnMemory:
+    def __init__(self, primary: Any, fallback: Callable[[], Any]) -> None:
+        self._primary = primary
+        self._make_fallback = fallback
+        self._active = primary
+        self._paths: list[Path] = []
+        self.fell_back = False
+
+    @property
+    def placed_poses(self) -> dict[int, Any]:
+        return self._active.placed_poses
+
+    @property
+    def frame_count(self) -> int:
+        return self._active.frame_count
+
+    @property
+    def tracking(self) -> str:
+        return self._active.tracking
+
+    def add_frame(self, path: Path) -> Any:
+        self._paths.append(Path(path))
+        return self._active.add_frame(path)
+
+    def mesh(self) -> Any:
+        return self._active.mesh()
+
+    def finish(self) -> Any:
+        try:
+            return self._primary.finish()
+        except OutOfMemory as error:
+            log.warning("%s; scanning with the object engine instead", error)
+        self.fell_back = True
+        self._active = self._make_fallback()
+        for path in self._paths:
+            self._active.add_frame(path)
+        finish = getattr(self._active, "finish", None)
+        return finish() if finish is not None else self._active.mesh()

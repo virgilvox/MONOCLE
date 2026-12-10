@@ -126,3 +126,35 @@ def test_a_pass_out_of_memory_is_retried_on_fewer_views(tmp_path):
     assert len(engine.finish().triangles) > 0
     assert seen == [12, 6]
     assert len(engine.placed_poses) == 6
+
+
+def test_no_object_in_any_view_is_an_empty_result(tmp_path):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    from monocle_sidecar.errors import EmptyResult
+
+    paths, predicted = _plane_views(tmp_path)
+    engine = mvo.MultiViewObjectFusion(
+        lambda images: predicted, mask_provider=lambda path, image: None, fuse_on="around-object"
+    )
+    for path in paths:
+        engine.add_frame(path)
+    with pytest.raises(EmptyResult, match="not found"):
+        engine.finish()
+
+
+def test_a_view_whose_mask_missed_the_object_carves_nothing(tmp_path):
+    pytest.importorskip("open3d")
+    cv2 = pytest.importorskip("cv2")
+    import numpy as np
+
+    paths, predicted = _plane_views(tmp_path, count=4)
+    full = np.ones((48, 64), bool)
+    masks = {paths[0].name: full, paths[1].name: full, paths[2].name: full, paths[3].name: np.zeros((48, 64), bool)}
+    engine = mvo.MultiViewObjectFusion(
+        lambda images: predicted, mask_provider=lambda path, image: masks[path.name], fuse_on="around-object"
+    )
+    for path in paths:
+        engine.add_frame(path)
+    assert len(engine.finish().triangles) > 0
+    assert len(engine._views) == 3  # the empty mask is not a silhouette

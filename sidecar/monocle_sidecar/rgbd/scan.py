@@ -77,7 +77,8 @@ class RgbdScanFusion:
         width, height = session.size
         k = session.k
         self._intrinsic = o3d.camera.PinholeCameraIntrinsic(width, height, k[0, 0], k[1, 1], k[0, 2], k[1, 2])
-        self._key: Any = None  # (rgbd image, world-from-camera) of the last keyframe
+        # (rgbd image, world-from-camera, device world-from-camera or None) of the last keyframe
+        self._key: Any = None
         self._map: Any = None  # keyframe points in world coordinates, for ICP
         self._last_wfc: np.ndarray | None = None
         self._motion = np.eye(4)  # last frame-to-frame motion, the next guess
@@ -109,7 +110,7 @@ class RgbdScanFusion:
         self._placed[position] = cfw
         self._volume.integrate(PosedDepthFrame(depth=depth, intrinsics=self._intr_dict(), pose=cfw, color=frame.rgb))
         if self._key is None or _moved(self._key[1], wfc):
-            self._key = (image, wfc)
+            self._key = (image, wfc, None if frame.pose is None else np.linalg.inv(frame.pose))
             if self._refine:
                 self._add_to_map(track_depth, wfc)
 
@@ -123,16 +124,19 @@ class RgbdScanFusion:
         """World-from-camera of a new frame, or None when it cannot be placed."""
         if self._key is None:
             return np.linalg.inv(frame.pose) if frame.pose is not None else np.eye(4)
-        key_image, key_wfc = self._key
-        guess = self._last_wfc @ self._motion
-        if frame.pose is not None:
-            guess = np.linalg.inv(frame.pose)
+        key_image, key_wfc, key_device = self._key
+        if frame.pose is not None and key_device is not None:
+            # The device's own motion since the keyframe. Its absolute pose
+            # would carry all the drift between its world and ours.
+            start = np.linalg.inv(key_device) @ np.linalg.inv(frame.pose)
+        else:
+            start = np.linalg.inv(key_wfc) @ (self._last_wfc @ self._motion)
         odometry = self._o3d.pipelines.odometry
         ok, key_from_frame, _ = odometry.compute_rgbd_odometry(
             image,
             key_image,
             self._intrinsic,
-            np.linalg.inv(key_wfc) @ guess,
+            start,
             odometry.RGBDOdometryJacobianFromHybridTerm(),
             odometry.OdometryOption(),
         )
