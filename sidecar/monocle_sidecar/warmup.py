@@ -33,6 +33,12 @@ def _mask() -> None:
 
 LOADERS: tuple[Callable[[], None], ...] = (_depth, _mask)
 
+# The warm-up most recently started, so a heavy job can wait for it.
+_current: threading.Thread | None = None
+# Long enough for ISNet's Core ML compile on an M1 (about 50 s with the depth
+# model), short enough that a stuck load cannot hold a scan forever.
+WAIT_S = 120.0
+
 
 def _load_all(loaders: tuple[Callable[[], None], ...]) -> None:
     for load in loaders:
@@ -46,7 +52,21 @@ def start(loaders: tuple[Callable[[], None], ...] | None = None) -> Any:
     """Load ``loaders`` (default :data:`LOADERS`) on a daemon thread and return
     the thread. Failures are logged, not raised: the scan meets them again and
     reports them properly."""
+    global _current
     chosen = LOADERS if loaders is None else loaders
     thread = threading.Thread(target=_load_all, args=(chosen,), name="monocle-warmup", daemon=True)
     thread.start()
+    _current = thread
     return thread
+
+
+def wait(timeout: float = WAIT_S) -> None:
+    """Block until the running warm-up, if any, finishes (or ``timeout``).
+
+    Call before a GPU-heavy job such as Depth Anything 3: a Core ML compile on
+    a thread and a DA3 pass at the same time is the overlap that once took an
+    8 GB machine down."""
+    thread = _current
+    if thread is not None and thread.is_alive():
+        log.info("waiting for the model warm-up before a heavy job")
+        thread.join(timeout)

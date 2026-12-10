@@ -104,11 +104,24 @@ def is_depth_capture(frames_dir: Path) -> bool:
 
 
 def engine_kind(motion: str, frames_dir: Path) -> str:
-    """The final engine for this capture: measured depth wins over models."""
-    return "rgbd" if is_depth_capture(frames_dir) else final_engine_kind(motion)
+    """The final engine for this capture: measured depth wins over models.
+
+    The one place the choice is made, so the stage cache key and the engine
+    that runs always agree."""
+    if is_depth_capture(frames_dir):
+        return "rgbd"
+    kind = final_engine_kind(motion)
+    if kind == "rgbd":
+        raise InvalidParams(f"{ENGINE_ENV}=rgbd needs a depth-camera session, and {frames_dir} has no depth frames")
+    return kind
 
 
 def build_rgbd_engine(frames_dir: Path) -> Any:
+    # Tracks the whole frame, which is right for a moving camera. Depth
+    # sessions only arrive by import, and imports always run as a moving
+    # camera. Live depth-camera capture with a turned object will need an
+    # object mask here first (depth against the empty scene is the cheap one),
+    # or the still room wins and every frame lands at one pose.
     from ..rgbd.scan import RgbdScanFusion
     from ..rgbd.session import Session
 
@@ -117,12 +130,16 @@ def build_rgbd_engine(frames_dir: Path) -> Any:
 
 def build_final_engine(motion: str, frames_dir: Path, depth_runner: Any) -> Any:
     """The engine the final scan runs (see :func:`engine_kind`)."""
-    if is_depth_capture(frames_dir):
+    kind = engine_kind(motion, frames_dir)
+    if kind == "rgbd":
         return build_rgbd_engine(frames_dir)
-    if final_engine_kind(motion) != "da3":
+    if kind == "object-scan":
         return build_engine(motion, frames_dir, depth_runner)
+    from .. import warmup
     from ..models.depth.da3_multiview import Da3Predictor
     from ..tracking.fallback import FallbackOnMemory
+
+    warmup.wait()
     from ..tracking.multiview_object import MultiViewObjectFusion
 
     da3 = MultiViewObjectFusion(

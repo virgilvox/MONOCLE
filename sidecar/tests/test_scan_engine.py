@@ -189,3 +189,17 @@ def test_a_depth_camera_capture_runs_the_rgbd_engine(tmp_path, monkeypatch):
     assert walk._fuse_params("camera", tmp_path) == {"engine": "rgbd"}
     # The depth is part of what the fuse stage is keyed on.
     assert len(walk._input_hashes([], tmp_path)) == 2  # one depth file + intrinsics
+
+
+def test_forcing_the_rgbd_engine_without_depth_is_refused(tmp_path, monkeypatch):
+    from monocle_sidecar.pipelines import walk
+
+    monkeypatch.setenv(scan_engine.ENGINE_ENV, "rgbd")
+    with pytest.raises(InvalidParams, match="depth-camera"):
+        scan_engine.engine_kind("camera", tmp_path)
+    # The cache key and the engine come from the same choice, so neither can
+    # name rgbd while the object engine runs.
+    with pytest.raises(InvalidParams):
+        walk._fuse_params("camera", tmp_path)
+    with pytest.raises(InvalidParams):
+        scan_engine.build_final_engine("camera", tmp_path, None)
