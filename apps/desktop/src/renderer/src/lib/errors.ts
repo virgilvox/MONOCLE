@@ -36,6 +36,8 @@ const RECONSTRUCT_GUIDANCE: Record<string, string> = {
   'missing-model':
     'The depth model is not available. Reinstall the app, or check the Diagnostics log.',
   'bad-media': 'That video or folder could not be read. Try another file, or export it as MP4.',
+  'out-of-memory':
+    'The scan needed more memory than the GPU had free. Close other apps and try again, or pick a lighter method in Advanced.',
   timeout:
     'The reconstruction took too long and was stopped. Try fewer frames, or a faster method in Advanced.',
 }

@@ -57,6 +57,12 @@ class BadMedia(ScanError):
     kind = "bad-media"
 
 
+class OutOfMemory(ScanError):
+    """A model needed more GPU (or system) memory than it may use."""
+
+    kind = "out-of-memory"
+
+
 KINDS = (
     "internal",
     "invalid-params",
@@ -66,6 +72,7 @@ KINDS = (
     "missing-component",
     "missing-model",
     "bad-media",
+    "out-of-memory",
     "cancelled",
 )
 

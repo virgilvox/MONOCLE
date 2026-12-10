@@ -131,19 +131,16 @@ export function livePreviewSupport(profile: MachineProfile): {
 }
 
 /**
- * The backend to default to on this machine. The Depth Anything V2 walk-around
- * (greedy LiveWalkFusion: monocular depth + VO + Open3D TSDF) is the robust,
- * no-torch default that runs everywhere and fuses a bounded body on a webcam
- * capture. Depth Anything 3 is only worth defaulting to where a real GPU makes
- * its heavy multi-view transformer pleasant AND its pack is available; on CPU it
- * is slow and, on this project's Apple-Silicon target, torch-MPS is unavailable,
- * so the walk-around wins. DA3 stays a user choice in Advanced everywhere.
+ * The backend to default to on any machine: the object scan
+ * (`depth-anything-v2-walk`). Despite the id it is not tied to Depth Anything
+ * V2: the sidecar picks the engine inside it, and runs Depth Anything 3 there
+ * when a GPU can take it, with the view count held to what fits in memory and
+ * the object masked out of the room. The standalone Depth Anything 3 backend
+ * fuses the whole scene in one pass of up to 40 views; it stays a choice in
+ * Advanced for its point cloud, splat, and COLMAP outputs, never the default.
+ * (It was the default on GPU machines, and on a 16 GB Mac it ran out of memory.)
  */
-export function recommendedDefault(profile: MachineProfile, da3Available = true): string {
-  if (!da3Available) return 'depth-anything-v2-walk'
-  const da3 = SPEED_BY_DEVICE[profile.torchDevice].da3
-  return da3 === 'fast' || da3 === 'moderate' ? 'depth-anything-3' : 'depth-anything-v2-walk'
-}
+export const RECOMMENDED_BACKEND = 'depth-anything-v2-walk'
 
 /** A one-line summary of the machine for the header or advisor panel. */
 export function describeMachine(profile: MachineProfile): string {

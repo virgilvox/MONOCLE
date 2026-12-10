@@ -29,6 +29,7 @@ from typing import Any
 import numpy as np
 
 from ..fusion.frames import PosedDepthFrame
+from ..models.depth.da3_budget import run_within_memory, spread
 from .frame import FUSE_ERODE_PX, FUSE_MARGIN_PX, MaskProvider, drop_depth_edges
 from .silhouette import SilhouetteView, grow, keep_inside_silhouettes
 
@@ -47,10 +48,7 @@ Predictor = Callable[[list[np.ndarray]], list[tuple[np.ndarray, np.ndarray, np.n
 
 def pick_views(total: int, limit: int = MAX_VIEWS) -> list[int]:
     """At most ``limit`` indices spread evenly over ``total`` frames."""
-    if total <= limit:
-        return list(range(total))
-    last = total - 1
-    return sorted({round(i * last / (limit - 1)) for i in range(limit)})
+    return spread(total, limit)
 
 
 def object_scale(depths: list[np.ndarray], masks: list[np.ndarray | None]) -> float:
@@ -134,7 +132,16 @@ class MultiViewObjectFusion:
             with Image.open(self._paths[index]) as handle:
                 images.append(np.asarray(handle.convert("RGB"), dtype=np.uint8))
         masks = [self._full_mask(self._paths[i], image) for i, image in zip(chosen, images)]
-        predicted = self._predict_views(images, masks)
+        # A pass that runs out of GPU memory is retried on fewer of these views.
+        kept, predicted = run_within_memory(
+            len(images),
+            len(images),
+            lambda idx: self._predict_views([images[i] for i in idx], [masks[i] for i in idx]),
+            getattr(self._predict, "release", lambda: None),
+        )
+        chosen = [chosen[i] for i in kept]
+        images = [images[i] for i in kept]
+        masks = [masks[i] for i in kept]
 
         grids = [_to_grid(cv2, mask, depth.shape) for mask, (depth, _, _) in zip(masks, predicted)]
         scale = object_scale([depth for depth, _, _ in predicted], grids)

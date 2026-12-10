@@ -92,7 +92,7 @@ def test_auto_or_missing_param_defers_to_config() -> None:
 def _stub_backend(monkeypatch, prediction, capture: dict):
     """A DA3 backend with frame IO and inference stubbed; records the infer call."""
     backend = Registry.load().instantiate("depth-anything-3")
-    monkeypatch.setattr(mv, "_require_torch", lambda: object())
+    monkeypatch.setattr(mv, "_require_torch", lambda: _fake_torch())
     monkeypatch.setattr(mv, "_select_frame_paths", lambda d: [Path("frame_00000.png")])
     monkeypatch.setattr(mv, "_load_images", lambda paths, notify, sc: [object()])
 
@@ -213,7 +213,7 @@ def test_gaussian_output_requests_gs_and_routes(tmp_path, monkeypatch) -> None:
 
 def test_gaussian_output_rejects_non_capable_checkpoint(tmp_path, monkeypatch) -> None:
     backend = Registry.load().instantiate("depth-anything-3")
-    monkeypatch.setattr(mv, "_require_torch", lambda: object())
+    monkeypatch.setattr(mv, "_require_torch", lambda: _fake_torch())
     monkeypatch.delenv("MONOCLE_DA3_CKPT", raising=False)
 
     # No checkpoint -> BASE default, which has no Gaussian head. The gate fires
@@ -232,7 +232,7 @@ def test_gaussian_gate_rejects_explicit_large_checkpoint(tmp_path, monkeypatch) 
     # An explicit non-giant size key resolves to DA3-LARGE, which has no Gaussian
     # head: the gate must reject it on the resolved id, before any inference.
     backend = Registry.load().instantiate("depth-anything-3")
-    monkeypatch.setattr(mv, "_require_torch", lambda: object())
+    monkeypatch.setattr(mv, "_require_torch", lambda: _fake_torch())
     monkeypatch.delenv("MONOCLE_DA3_CKPT", raising=False)
 
     def fail_infer(*args, **kwargs):
@@ -254,7 +254,7 @@ def test_gaussian_gate_rejects_custom_non_giant_repo(tmp_path, monkeypatch) -> N
     # A pass-through repo id with no "giant" token carries no Gaussian head; the
     # gate names the offending checkpoint in the error so the user can fix it.
     backend = Registry.load().instantiate("depth-anything-3")
-    monkeypatch.setattr(mv, "_require_torch", lambda: object())
+    monkeypatch.setattr(mv, "_require_torch", lambda: _fake_torch())
     monkeypatch.delenv("MONOCLE_DA3_CKPT", raising=False)
     monkeypatch.setattr(
         mv, "_infer_da3", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no infer"))
@@ -274,7 +274,7 @@ def test_gaussian_gate_resolves_env_checkpoint(tmp_path, monkeypatch) -> None:
     # With no explicit request the gate resolves through MONOCLE_DA3_CKPT: a base
     # checkpoint set there must still be rejected for a gaussian output.
     backend = Registry.load().instantiate("depth-anything-3")
-    monkeypatch.setattr(mv, "_require_torch", lambda: object())
+    monkeypatch.setattr(mv, "_require_torch", lambda: _fake_torch())
     monkeypatch.setenv("MONOCLE_DA3_CKPT", "base")
 
     def fail_infer(*args, **kwargs):
@@ -313,7 +313,7 @@ def test_gaussian_gate_passes_env_giant_checkpoint(tmp_path, monkeypatch) -> Non
 
 def test_unknown_output_is_rejected(tmp_path, monkeypatch) -> None:
     backend = Registry.load().instantiate("depth-anything-3")
-    monkeypatch.setattr(mv, "_require_torch", lambda: object())
+    monkeypatch.setattr(mv, "_require_torch", lambda: _fake_torch())
 
     params = {"framesDir": str(tmp_path), "outputDir": str(tmp_path / "out"), "output": "voxels"}
     with pytest.raises(RuntimeError, match="unknown output"):

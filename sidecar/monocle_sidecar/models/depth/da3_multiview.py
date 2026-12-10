@@ -15,8 +15,6 @@ from typing import Any
 import numpy as np
 
 
-
-
 def k_matrix(intr: dict[str, float]) -> np.ndarray:
     return np.array(
         [[intr["fx"], 0.0, intr["cx"]], [0.0, intr["fy"], intr["cy"]], [0.0, 0.0, 1.0]],
@@ -50,3 +48,10 @@ class Da3Predictor:
             (depth, k_matrix(intr), pose)
             for depth, intr, pose in multiview._prediction_to_views(prediction, images)
         ]
+
+    def release(self) -> None:
+        """Return the GPU's cached memory, e.g. after a pass ran out of it."""
+        if self._torch is not None:
+            from ...backends import multiview
+
+            multiview.release_gpu_memory(self._torch)

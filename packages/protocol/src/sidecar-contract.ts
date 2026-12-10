@@ -51,6 +51,7 @@ export type ErrorKind =
   | 'missing-component'
   | 'missing-model'
   | 'bad-media'
+  | 'out-of-memory'
   | 'cancelled'
   | 'timeout'
 

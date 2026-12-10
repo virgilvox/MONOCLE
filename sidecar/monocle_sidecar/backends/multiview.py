@@ -39,6 +39,7 @@ from ..errors import EmptyResult, InvalidParams, MissingComponent
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..params import require_params
 from ..models import mps_compat
+from ..models.depth import da3_budget
 from . import da3_outputs
 from .base import Backend, Cancelled, Notify, ShouldCancel
 
@@ -109,9 +110,23 @@ class MultiViewBackend(Backend):
         _check_cancel(should_cancel)
 
         notify("progress", {"stage": "infer", "ratio": 0.0, "message": "running Depth Anything 3"})
-        prediction = _infer_da3(
-            images, torch, device, self.config.dtype, checkpoint, infer_gs=(output == "gaussian")
+        # One pass holds every view; start from what the device can take and
+        # retry on fewer views if it still runs out of memory.
+        kept, prediction = da3_budget.run_within_memory(
+            len(images),
+            da3_budget.max_views(_resolve_device(torch, device)),
+            lambda idx: _infer_da3(
+                [images[i] for i in idx],
+                torch,
+                device,
+                self.config.dtype,
+                checkpoint,
+                infer_gs=(output == "gaussian"),
+            ),
+            lambda: release_gpu_memory(torch),
         )
+        frame_paths = [frame_paths[i] for i in kept]
+        images = [images[i] for i in kept]
         _check_cancel(should_cancel)
 
         if output != "mesh":
@@ -391,8 +406,15 @@ def _infer_da3(
             return model.inference(images, infer_gs=infer_gs)
     finally:
         # Hand the GPU memory back: the fusion that follows runs on the CPU.
-        if _mps_available(torch):
-            torch.mps.empty_cache()
+        release_gpu_memory(torch)
+
+
+def release_gpu_memory(torch: Any) -> None:
+    """Return cached GPU memory to the system (MPS or CUDA)."""
+    if _mps_available(torch):
+        torch.mps.empty_cache()
+    elif torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
 
 def _prediction_to_views(

@@ -4,7 +4,7 @@ import {
   describeMachine,
   deviceAvailable,
   livePreviewSupport,
-  recommendedDefault,
+  RECOMMENDED_BACKEND,
   threadedWasmAvailable,
   toComputeDevice,
   type MachineProfile,
@@ -45,19 +45,9 @@ const pi: MachineProfile = {
   crossOriginIsolated: false,
 }
 
-describe('recommendedDefault', () => {
-  it('defaults to DA3 only where a GPU makes it pleasant and it is available', () => {
-    expect(recommendedDefault(cudaBox)).toBe('depth-anything-3')
-    expect(recommendedDefault(macBox)).toBe('depth-anything-3')
-  })
-
-  it('defaults to the robust walk-around on a CPU box (where DA3 is slow)', () => {
-    expect(recommendedDefault(cpuBox)).toBe('depth-anything-v2-walk')
-  })
-
-  it('never defaults to DA3 when it is unavailable, even on a GPU', () => {
-    expect(recommendedDefault(cudaBox, false)).toBe('depth-anything-v2-walk')
-    expect(recommendedDefault(macBox, false)).toBe('depth-anything-v2-walk')
+describe('RECOMMENDED_BACKEND', () => {
+  it('is the object scan, which picks Depth Anything 3 inside the sidecar', () => {
+    expect(RECOMMENDED_BACKEND).toBe('depth-anything-v2-walk')
   })
 })
 

@@ -43,6 +43,9 @@ describe('humanReconstructError', () => {
     expect(humanReconstructError(wrapped)).toMatch(/no geometry/i)
     expect(humanReconstructError('[timeout] reconstruction timed out')).toMatch(/too long/i)
     expect(humanReconstructError('[bad-media] could not open video')).toMatch(/could not be read/i)
+    expect(humanReconstructError('[out-of-memory] MPS backend out of memory')).toMatch(
+      /more memory than the GPU/i,
+    )
   })
 
   it('falls back to the message for kinds without specific guidance', () => {

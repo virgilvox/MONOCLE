@@ -105,3 +105,24 @@ def test_a_turned_object_is_posed_from_blanked_images(tmp_path):
         engine.add_frame(path)
     engine.finish()
     assert seen == [[mvo.BLANK_GRAY, mvo.BLANK_GRAY]]
+
+
+def test_a_pass_out_of_memory_is_retried_on_fewer_views(tmp_path):
+    """The fusion keeps working when DA3 cannot fit every view at once."""
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    paths, predicted = _plane_views(tmp_path, count=12)
+    seen: list[int] = []
+
+    def predictor(images):
+        seen.append(len(images))
+        if len(images) > 6:
+            raise RuntimeError("MPS backend out of memory")
+        return predicted[: len(images)]
+
+    engine = mvo.MultiViewObjectFusion(predictor, fuse_on="scene")
+    for path in paths:
+        engine.add_frame(path)
+    assert len(engine.finish().triangles) > 0
+    assert seen == [12, 6]
+    assert len(engine.placed_poses) == 6

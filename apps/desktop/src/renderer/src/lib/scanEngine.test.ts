@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recommendedDefault, type MachineProfile } from './capability'
+import { RECOMMENDED_BACKEND } from './capability'
 import { engineLabel, resolveScanBackend } from './scanEngine'
 
 // The preset cards and the capture store both call resolveScanBackend, so these
@@ -47,21 +47,10 @@ describe('resolveScanBackend', () => {
     )
   })
 
-  it('resolves the walk-around when DA3 is not installed, via the recommendation', () => {
-    // The store's recommendedBackend is recommendedDefault(profile, da3Available),
-    // so the DA3 install state reaches the cards through this composition.
-    const gpuBox: MachineProfile = {
-      torchDevice: 'cuda',
-      webgpu: true,
-      webgl2: true,
-      crossOriginIsolated: false,
-    }
-    const withoutDa3 = recommendedDefault(gpuBox, false)
-    expect(resolveScanBackend('depth-anything-v2-walk', null, withoutDa3)).toBe(
+  it('runs the object scan by default on every machine', () => {
+    expect(resolveScanBackend('depth-anything-v2-walk', null, RECOMMENDED_BACKEND)).toBe(
       'depth-anything-v2-walk',
     )
-    const withDa3 = recommendedDefault(gpuBox, true)
-    expect(resolveScanBackend('depth-anything-v2-walk', null, withDa3)).toBe('depth-anything-3')
   })
 })
 
