@@ -36,11 +36,16 @@ function onChange(event: Event): void {
             {{ device.label }}
           </option>
         </select>
-        <button v-if="!active" class="primary" @click="emit('start', activeDeviceId ?? undefined)">
+        <button
+          v-if="!active"
+          class="primary"
+          aria-label="Start camera"
+          @click="emit('start', activeDeviceId ?? undefined)"
+        >
           <Icon name="camera" :size="15" />
           Start
         </button>
-        <button v-else @click="emit('stop')">
+        <button v-else aria-label="Stop camera" @click="emit('stop')">
           <Icon name="camera" :size="15" />
           Stop
         </button>

@@ -31,6 +31,8 @@ function onPointSize(event: Event): void {
 
 <template>
   <div class="toolbar">
+    <!-- Everything sits right: the stage's view switch floats over the left. -->
+    <div class="spacer"></div>
     <div class="group modes">
       <button
         v-for="m in MODES"
@@ -55,8 +57,6 @@ function onPointSize(event: Event): void {
         @input="onPointSize"
       />
     </div>
-
-    <div class="spacer"></div>
 
     <button
       class="bg-toggle"

@@ -63,7 +63,9 @@ await step('run synthetic test', async () => {
   await page.getByRole('button', { name: /settings/i }).click({ timeout: 6000 })
   await page.getByRole('button', { name: /advanced/i }).click({ timeout: 6000 })
   await page.getByRole('button', { name: /run synthetic test/i }).click({ timeout: 6000 })
-  await page.waitForTimeout(5000)
+  // Done when the result offers New scan and the progress row is gone.
+  await page.getByRole('button', { name: /new scan/i }).waitFor({ timeout: 30000 })
+  await page.getByRole('button', { name: /cancel/i }).waitFor({ state: 'detached', timeout: 30000 })
 })
 
 // Hero: the reconstructed mesh in the 3D preview.
@@ -73,8 +75,9 @@ await step('open 3D preview', async () => {
 })
 await shot('01-preview.png')
 
-// The capture UI with a live camera feed.
+// The Scan step with a live camera feed: New scan leaves the result behind.
 await step('open camera tab', async () => {
+  await page.getByRole('button', { name: /new scan/i }).click({ timeout: 5000 })
   await tab('Camera').click({ timeout: 5000 })
   await page.waitForTimeout(1500)
 })

@@ -137,20 +137,21 @@ function onSave(): void {
         Using <span class="strong">{{ presetLabel }}</span>
       </p>
 
-      <div v-if="!reconstructing" class="actions">
+      <!-- Beside a result with no frames to rerun, a disabled button is noise. -->
+      <div v-if="!reconstructing && !(result && !canReconstruct)" class="actions">
         <button
           :class="result ? 'primary big' : 'cta'"
           :disabled="!canReconstruct"
           @click="emit('reconstruct')"
         >
           <Icon name="wireframe" :size="16" />
-          Reconstruct
+          {{ result ? 'Reconstruct again' : 'Reconstruct' }}
         </button>
         <p v-if="!ready" class="faint hint">Engine is not ready yet.</p>
         <p v-else-if="!canReconstruct" class="faint hint">Capture at least one frame first.</p>
       </div>
 
-      <div v-else class="running">
+      <div v-if="reconstructing" class="running">
         <div
           class="progress"
           role="progressbar"
