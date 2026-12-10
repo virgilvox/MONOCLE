@@ -30,15 +30,24 @@ import numpy as np
 
 from ..errors import EmptyResult
 from ..fusion.frames import PosedDepthFrame
-from ..models.depth.da3_budget import run_within_memory, spread
+from ..models.depth import da3_windows
+from ..models.depth.da3_budget import spread
 from .frame import FUSE_ERODE_PX, FUSE_MARGIN_PX, MaskProvider, drop_depth_edges
 from .silhouette import SilhouetteView, grow, keep_inside_silhouettes
 
 # The object's median depth after rescaling; the tracker uses the same.
 OBJECT_DEPTH_M = 0.4
-# Views fed to the model at most, spread evenly over the capture. The model
-# attends across all views at once, so time grows faster than the count.
+# Views used at most, spread evenly over the capture. One pass of 16 is the
+# default: 36 views in anchored windows of 16 measured F 0.94 / 0.87 / 0.97 on
+# the orbit box / book / blob against 0.99 / 0.54 / 0.93 for 16 in one pass,
+# at twice the time, and the book swung to 0.38 with six anchors. Windows add
+# about 1 degree of pose error between passes; after refinement both land
+# near 0.99. Windows still keep all 16 views when one pass runs out of memory.
 MAX_VIEWS = 16
+# Views per DA3 pass. The model attends across all views at once, so memory
+# and time grow faster than the count; more views run as anchored windows
+# (``models/depth/da3_windows.py``).
+WINDOW = 16
 # A view's mask must cover this share of the image to count as a silhouette.
 MIN_MASK_SHARE = 0.01
 
@@ -84,6 +93,7 @@ class MultiViewObjectFusion:
         sdf_trunc: float = 0.016,
         depth_trunc: float = 3.0,
         max_views: int = MAX_VIEWS,
+        window: int = WINDOW,
         blank_background: bool = False,
         depth_from: str = "blanked",
     ) -> None:
@@ -96,6 +106,7 @@ class MultiViewObjectFusion:
         self._masks = mask_provider
         self._fuse_on = fuse_on
         self._max_views = max_views
+        self._window = window
         self._blank_background = blank_background
         self._depth_from = depth_from
         self._paths: list[Path] = []
@@ -136,13 +147,16 @@ class MultiViewObjectFusion:
             with Image.open(self._paths[index]) as handle:
                 images.append(np.asarray(handle.convert("RGB"), dtype=np.uint8))
         masks = [self._full_mask(self._paths[i], image) for i, image in zip(chosen, images)]
-        # A pass that runs out of GPU memory is retried on fewer of these views.
-        kept, predicted = run_within_memory(
+        # Passes of at most one window each, smaller when one runs out of GPU
+        # memory; views of a window that lost its poses are left out.
+        by_view = da3_windows.predict_within_memory(
             len(images),
-            len(images),
+            self._window,
             lambda idx: self._predict_views([images[i] for i in idx], [masks[i] for i in idx]),
             getattr(self._predict, "release", lambda: None),
         )
+        kept = sorted(by_view)
+        predicted = [by_view[i] for i in kept]
         chosen = [chosen[i] for i in kept]
         images = [images[i] for i in kept]
         masks = [masks[i] for i in kept]

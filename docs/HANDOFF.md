@@ -69,7 +69,12 @@ pushed. Remaining work, in the order it should happen:
 4. **Phase 2 leftovers.** Snapshot and DA3 recipes onto the stage cache; live
    as the walk recipe on a growing project instead of `_run_live`.
 5. **DA3 follow-ups** (see "DA3 on the GPU"): windows for captures past 16
-   views; turntables (pose DA3 from the object tracker's poses); a live
+   views exist (`models/depth/da3_windows.py`, anchored to the first pass)
+   but are off by default: 36 views in windows were not reliably better than
+   16 in one pass (poses differ about 1 degree between passes; numbers in
+   `multiview_object.MAX_VIEWS`). They do keep all 16 views when one pass
+   runs out of memory. To make windows pay, align passes on geometry (ICP
+   between the anchors' depth) instead of on pose averages. Then turntables (pose DA3 from the object tracker's poses); a live
    preview that keeps up (DA3-SMALL in small batches with tracker poses).
 6. **Phase 4 UX**: the two-step Scan / Result flow, Settings behind a header
    button, and the result verdict are done (see "UI and scan verdict" below).
@@ -102,6 +107,13 @@ part of the product. Nothing has been pushed or released from this branch.
 - The finish stage judges the fused mesh (`finishing/verdict.py`): under 5000
   fused triangles is `sparse`, shown in the result with advice. Calibrated on
   a depth-camera plant (187k) against the owner's self-scan (2.2k).
+- Audit leftovers closed: `engine_kind` is the one place the final engine is
+  chosen (a forced `MONOCLE_FINAL_ENGINE=rgbd` on a webcam folder is now
+  refused instead of keying the cache wrong); a DA3 scan waits for the live
+  warm-up (`warmup.wait`) so a Core ML compile never overlaps a DA3 pass. The
+  RGB-D engine tracks the whole frame, correct for imports (always a moving
+  camera); live depth-camera capture of a turned object will need a depth
+  mask against the empty scene first (comment in `build_rgbd_engine`).
 - The owner's self-scan of their head (dim bar, camera moving, subject
   moving) failed with every engine: ISNet masks ranged from 2% to 41% of the
   frame and two views had none. That is the capture, not a bug. A person

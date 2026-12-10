@@ -44,7 +44,8 @@ def _plane_views(tmp_path, count=3):
     k = np.array([[60.0, 0, w / 2], [0, 60.0, h / 2], [0, 0, 1]])
     for i in range(count):
         path = tmp_path / f"frame_{i:05d}.png"
-        Image.fromarray(np.full((h, w, 3), 120, np.uint8)).save(path)
+        # Each frame's gray level names it, so a predictor can tell them apart.
+        Image.fromarray(np.full((h, w, 3), 100 + i, np.uint8)).save(path)
         paths.append(path)
         cfw = np.eye(4)
         cfw[0, 3] = -0.02 * i
@@ -104,11 +105,11 @@ def test_a_turned_object_is_posed_from_blanked_images(tmp_path):
     for path in paths:
         engine.add_frame(path)
     engine.finish()
-    assert seen == [[mvo.BLANK_GRAY, mvo.BLANK_GRAY]]
+    assert seen == [[mvo.BLANK_GRAY, mvo.BLANK_GRAY]]  # nothing outside the mask
 
 
-def test_a_pass_out_of_memory_is_retried_on_fewer_views(tmp_path):
-    """The fusion keeps working when DA3 cannot fit every view at once."""
+def test_a_pass_out_of_memory_is_retried_in_smaller_windows(tmp_path):
+    """The fusion keeps every view when DA3 cannot fit them all at once."""
     pytest.importorskip("open3d")
     pytest.importorskip("cv2")
     paths, predicted = _plane_views(tmp_path, count=12)
@@ -116,16 +117,16 @@ def test_a_pass_out_of_memory_is_retried_on_fewer_views(tmp_path):
 
     def predictor(images):
         seen.append(len(images))
-        if len(images) > 6:
+        if len(images) > 8:
             raise RuntimeError("MPS backend out of memory")
-        return predicted[: len(images)]
+        return [predicted[int(image[0, 0, 0]) - 100] for image in images]
 
     engine = mvo.MultiViewObjectFusion(predictor, fuse_on="scene")
     for path in paths:
         engine.add_frame(path)
     assert len(engine.finish().triangles) > 0
-    assert seen == [12, 6]
-    assert len(engine.placed_poses) == 6
+    assert seen == [12, 8, 8]
+    assert len(engine.placed_poses) == 12
 
 
 def test_no_object_in_any_view_is_an_empty_result(tmp_path):
@@ -158,3 +159,21 @@ def test_a_view_whose_mask_missed_the_object_carves_nothing(tmp_path):
         engine.add_frame(path)
     assert len(engine.finish().triangles) > 0
     assert len(engine._views) == 3  # the empty mask is not a silhouette
+
+
+def test_more_frames_than_one_pass_are_spread_to_the_view_cap(tmp_path):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    paths, predicted = _plane_views(tmp_path, count=20)
+    seen: list[int] = []
+
+    def predictor(images):
+        seen.append(len(images))
+        return [predicted[int(image[0, 0, 0]) - 100] for image in images]
+
+    engine = mvo.MultiViewObjectFusion(predictor, fuse_on="scene")
+    for path in paths:
+        engine.add_frame(path)
+    engine.finish()
+    assert seen == [mvo.MAX_VIEWS]
+    assert sorted(engine.placed_poses) == mvo.pick_views(20)
