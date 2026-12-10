@@ -197,6 +197,13 @@ export interface ReconstructParams extends JobParams {
   motion?: CaptureMotion
 }
 
+/**
+ * Something wrong with a result that still produced a file. `sparse`: very
+ * little surface fused, so the views did not agree (dim light, blur, or a
+ * subject that moved). Mirrors `monocle_sidecar/finishing/verdict.py`.
+ */
+export type ScanWarning = 'sparse'
+
 export interface ReconstructResult {
   /** Primary output file: the mesh (STL) for a mesh result, else the point
    * cloud / splat / COLMAP the output kind produced. */
@@ -218,6 +225,8 @@ export interface ReconstructResult {
   boundingBoxMm?: { x: number; y: number; z: number }
   /** Best file for the 3D viewer: the GLB when color exists, else the STL. */
   previewPath?: string
+  /** Problems with the result worth telling the user about. */
+  warnings?: ScanWarning[]
   /** Every format the backend wrote, keyed by a short name. */
   artifacts?: {
     stl?: string

@@ -5,6 +5,7 @@ import Icon from './Icon.vue'
 import { useElapsed } from '../composables/useElapsed'
 import { estimateRemainingMs, formatDuration } from '../lib/duration'
 import { outputPreview } from '../lib/outputPreview'
+import { warningText } from '../lib/resultWarnings'
 import type { SidecarStatus } from '../../../shared/ipc'
 
 const props = defineProps<{
@@ -177,6 +178,13 @@ function onSave(): void {
       </div>
 
       <div v-if="result" class="result">
+        <div v-for="warning in result.warnings ?? []" :key="warning" class="warning" role="status">
+          <Icon name="alert" :size="15" />
+          <div>
+            <strong>{{ warningText(warning).title }}</strong>
+            <p>{{ warningText(warning).advice }}</p>
+          </div>
+        </div>
         <p v-if="result.output && result.output !== 'mesh'" class="kind">
           <Icon name="wireframe" :size="13" />
           <span>{{ preview.label }}</span>
@@ -321,6 +329,24 @@ function onSave(): void {
 }
 .hint {
   font-size: var(--text-xs);
+}
+.warning {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--stroke-1) solid var(--warn-line);
+  border-radius: var(--r-md);
+  background: var(--warn-tint);
+  color: var(--ink-hi);
+  font-size: var(--text-xs);
+}
+.warning :deep(svg) {
+  flex: none;
+  color: var(--warn);
+}
+.warning p {
+  margin: var(--space-1) 0 0;
+  color: var(--ink);
 }
 .error {
   display: flex;

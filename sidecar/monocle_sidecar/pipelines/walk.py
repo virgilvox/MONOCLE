@@ -39,11 +39,13 @@ from .scan_engine import DEFAULT_MOTION, build_final_engine
 # Bump when a stage's output changes for the same inputs.
 # 2: a moving camera runs the object engine with ISNet masks (finding 5).
 FUSE_VERSION = 2
-FINISH_VERSION = 2
+FINISH_VERSION = 3
 
 FUSED_MESH = "fused.ply"
 PLACED_POSES = "placed.json"
 FINISHED_MESH = "finished.ply"
+# The finish stage's verdict on the fused mesh (finishing/verdict.py).
+VERDICT = "verdict.json"
 
 EngineFactory = Callable[[Path], Any]
 
@@ -87,6 +89,9 @@ def run_walk_recipe(
 
         notify("progress", {"stage": "write", "ratio": 0.95, "message": "writing outputs"})
         result = export_fused_mesh(_read_mesh(finished / FINISHED_MESH), out_dir, want_color)
+        warnings = json.loads((finished / VERDICT).read_text(encoding="utf-8"))["warnings"]
+        if warnings:
+            result["warnings"] = warnings
         notify("progress", {"stage": "write", "ratio": 1.0, "message": "done"})
         return result
 
@@ -196,8 +201,11 @@ def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
     from ..finishing.isolate import isolate_object
     from ..fusion.tsdf_volume import require_open3d
 
+    from ..finishing.verdict import assess
+
     o3d = require_open3d()
     mesh = _read_mesh(fused / FUSED_MESH)
+    (folder / VERDICT).write_text(json.dumps({"warnings": assess(mesh)}), encoding="utf-8")
     poses = [np.asarray(pose, dtype=np.float64) for pose in read_placed_poses(fused).values()]
     isolation = isolate_object(mesh, poses)
     if len(mesh.triangles) == 0:

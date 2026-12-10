@@ -23,6 +23,7 @@ export type {
   ReconstructParams,
   ReconstructQuality,
   ReconstructResult,
+  ScanWarning,
   ReconstructDevice,
   ReconstructOutput,
   PrepareMediaParams,
