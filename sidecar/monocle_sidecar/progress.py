@@ -45,12 +45,23 @@ class Progress:
         return report
 
 
-def call_finish(finish: Callable[..., Any], report: StageProgress) -> Any:
+def call_finish(
+    finish: Callable[..., Any],
+    report: StageProgress,
+    should_cancel: Callable[[], bool] | None = None,
+) -> Any:
     """Call an engine's ``finish``, handing it ``report`` when it takes a
-    ``progress`` argument. Engines that fuse frame by frame have little left
-    to do there and need not take one."""
+    ``progress`` argument and ``should_cancel`` when it takes one of that
+    name. Engines that fuse frame by frame have little left to do there and
+    need neither; an engine that does all its work there (Depth Anything 3)
+    takes both, so Cancel stops it between views instead of after them."""
     try:
-        takes_progress = "progress" in inspect.signature(finish).parameters
+        parameters = inspect.signature(finish).parameters
     except (TypeError, ValueError):
-        takes_progress = False
-    return finish(progress=report) if takes_progress else finish()
+        parameters = {}
+    kwargs: dict[str, Any] = {}
+    if "progress" in parameters:
+        kwargs["progress"] = report
+    if should_cancel is not None and "should_cancel" in parameters:
+        kwargs["should_cancel"] = should_cancel
+    return finish(**kwargs)

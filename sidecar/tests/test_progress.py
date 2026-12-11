@@ -44,3 +44,20 @@ def test_finish_gets_the_reporter_only_when_it_takes_one():
     assert call_finish(Reports().finish, lambda r, m: seen.append((r, m))) == "mesh"
     assert call_finish(Silent().finish, lambda r, m: seen.append((r, m))) == "mesh"
     assert seen == [(0.5, "halfway")]
+
+
+def test_finish_gets_the_cancel_check_only_when_it_takes_one():
+    def stop() -> bool:
+        return True
+
+    class Cancellable:
+        def finish(self, progress=None, should_cancel=None):
+            return "stopped" if should_cancel and should_cancel() else "mesh"
+
+    class Reports:
+        def finish(self, progress=None):
+            return "mesh"
+
+    assert call_finish(Cancellable().finish, lambda r, m: None, stop) == "stopped"
+    assert call_finish(Cancellable().finish, lambda r, m: None) == "mesh"
+    assert call_finish(Reports().finish, lambda r, m: None, stop) == "mesh"

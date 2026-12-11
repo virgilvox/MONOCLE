@@ -91,3 +91,42 @@ def test_progress_rises_through_finish_and_ends_once(tmp_path):
     # Adding frames is a tenth of fusing: the bar is low when finish starts.
     assert ratios[len(paths) - 1] <= 0.1 * FUSE_END + 1e-9
     assert ratios.count(1.0) == 1 and ratios[-1] == 1.0
+
+
+class _CancellableEngine(_DeferringEngine):
+    """Does all its work in finish and stops there when asked to."""
+
+    def finish(self, progress=None, should_cancel=None):
+        from monocle_sidecar.backends.base import Cancelled
+
+        if should_cancel():
+            raise Cancelled()
+        return super().finish()
+
+
+def test_cancel_reaches_an_engine_that_works_in_finish(tmp_path):
+    o3d = pytest.importorskip("open3d")
+    from monocle_sidecar.backends.base import Cancelled
+    from monocle_sidecar.pipelines.walk import run_walk_recipe
+
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    paths = []
+    for i in range(3):
+        path = frames / f"frame_{i:05d}.png"
+        path.write_bytes(bytes([i]))
+        paths.append(path)
+    engines: list[_CancellableEngine] = []
+
+    def factory(_frames_dir: Path) -> _CancellableEngine:
+        engines.append(_CancellableEngine(o3d))
+        return engines[-1]
+
+    # Cancel is pressed once every frame is in, while finish runs.
+    with pytest.raises(Cancelled):
+        run_walk_recipe(
+            paths, frames, tmp_path / "out", "fast", False, lambda *_: None,
+            lambda: len(engines) == 1 and len(engines[0].added) == len(paths),
+            engine_factory=factory,
+        )
+    assert not engines[0].finished

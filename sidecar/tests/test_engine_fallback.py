@@ -51,6 +51,38 @@ def test_out_of_memory_replays_every_frame_into_the_fallback():
     assert engine.placed_poses is fallback.placed_poses
 
 
+def test_cancel_stops_the_replay_into_the_fallback():
+    from monocle_sidecar.backends.base import Cancelled
+
+    stop = {"now": False}
+
+    class _Slow(_Engine):
+        def add_frame(self, path: Path) -> None:
+            super().add_frame(path)
+            stop["now"] = True  # the user pressed Cancel during the first frame
+
+    fallback = _Slow()
+    engine = FallbackOnMemory(_Engine(OutOfMemory("no room")), lambda: fallback)
+    for name in ("a.png", "b.png", "c.png"):
+        engine.add_frame(Path(name))
+    with pytest.raises(Cancelled):
+        engine.finish(should_cancel=lambda: stop["now"])
+    assert fallback.seen == ["a.png"]
+
+
+def test_the_cancel_check_reaches_a_primary_that_takes_it():
+    asked: list[bool] = []
+
+    class _Cancellable(_Engine):
+        def finish(self, progress=None, should_cancel=None):
+            asked.append(should_cancel())
+            return "mesh"
+
+    engine = FallbackOnMemory(_Cancellable(), lambda: pytest.fail("no fallback"))
+    assert engine.finish(should_cancel=lambda: False) == "mesh"
+    assert asked == [False]
+
+
 def test_other_failures_are_not_hidden():
     engine = FallbackOnMemory(_Engine(EmptyResult("nothing")), lambda: pytest.fail("no fallback"))
     engine.add_frame(Path("a.png"))

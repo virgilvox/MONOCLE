@@ -129,6 +129,56 @@ def test_a_pass_out_of_memory_is_retried_in_smaller_windows(tmp_path):
     assert len(engine.placed_poses) == 12
 
 
+def test_cancel_stops_between_depth_anything_3_attempts(tmp_path):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    from monocle_sidecar.backends.base import Cancelled
+
+    paths, predicted = _plane_views(tmp_path, count=12)
+    seen: list[int] = []
+    stop = {"now": False}
+
+    def predictor(images):
+        seen.append(len(images))
+        stop["now"] = True  # Cancel pressed while this pass ran
+        raise RuntimeError("MPS backend out of memory")
+
+    engine = mvo.MultiViewObjectFusion(predictor, fuse_on="scene")
+    for path in paths:
+        engine.add_frame(path)
+    with pytest.raises(Cancelled):
+        engine.finish(should_cancel=lambda: stop["now"])
+    assert seen == [12]  # no retry in smaller windows
+
+
+def test_cancel_stops_between_views(tmp_path):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    from monocle_sidecar.backends.base import Cancelled
+
+    paths, predicted = _plane_views(tmp_path, count=4)
+    masked: list[str] = []
+
+    def masks(path, rgb):
+        masked.append(path.name)
+        return np.ones(rgb.shape[:2], bool)
+
+    engine = mvo.MultiViewObjectFusion(lambda images: pytest.fail("no DA3 pass after Cancel"), masks)
+    for path in paths:
+        engine.add_frame(path)
+    with pytest.raises(Cancelled):
+        engine.finish(should_cancel=lambda: len(masked) >= 2)
+    assert len(masked) == 2
+
+    # And while fusing: the views placed before Cancel stay, no more.
+    engine = mvo.MultiViewObjectFusion(lambda images: predicted, fuse_on="scene")
+    for path in paths:
+        engine.add_frame(path)
+    with pytest.raises(Cancelled):
+        engine.finish(should_cancel=lambda: len(engine.placed_poses) >= 1)
+    assert len(engine.placed_poses) == 1
+
+
 def test_no_object_in_any_view_is_an_empty_result(tmp_path):
     pytest.importorskip("open3d")
     pytest.importorskip("cv2")

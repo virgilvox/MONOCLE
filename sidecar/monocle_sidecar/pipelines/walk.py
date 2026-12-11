@@ -202,10 +202,15 @@ def _fuse(
         report(frames_end * (index + 1) / len(frame_paths), f"frame {index + 1} of {len(frame_paths)}")
     # An engine that defers fusion (ObjectScanFusion) fuses its last frames
     # here; its add_frame returns no mesh. Depth Anything 3 does all its work
-    # here and reports how far it is.
+    # here, reports how far it is, and checks for Cancel as it goes.
     finish = getattr(engine, "finish", None)
     if finish is not None:
-        mesh = call_finish(finish, lambda ratio, message: report(frames_end + share * ratio, message))
+        mesh = call_finish(
+            finish,
+            lambda ratio, message: report(frames_end + share * ratio, message),
+            should_cancel,
+        )
+        _check(should_cancel)
     if mesh is None or len(mesh.triangles) == 0:
         raise EmptyResult(
             "walk-around fusion produced an empty mesh: the frames may not track "

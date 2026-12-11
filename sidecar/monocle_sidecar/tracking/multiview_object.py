@@ -28,6 +28,7 @@ from typing import Any
 
 import numpy as np
 
+from ..backends.base import Cancelled
 from ..errors import EmptyResult
 from ..fusion.frames import PosedDepthFrame
 from ..models.depth import da3_windows
@@ -138,32 +139,50 @@ class MultiViewObjectFusion:
             return None
         return keep_inside_silhouettes(self._volume.extract(), self._views)
 
-    def finish(self, progress: Callable[[float, str], None] | None = None) -> Any:
+    def finish(
+        self,
+        progress: Callable[[float, str], None] | None = None,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> Any:
+        """Run the whole scan. ``should_cancel`` is polled between views and
+        before every Depth Anything 3 pass (each window, each retry after
+        running out of memory); it raises Cancelled when set."""
         if not self._finished:
-            self._fuse_all(progress or (lambda ratio, message: None))
+            self._fuse_all(progress or (lambda ratio, message: None), should_cancel or (lambda: False))
             self._finished = True
         return keep_inside_silhouettes(self._volume.extract(), self._views)
 
-    def _fuse_all(self, progress: Callable[[float, str], None]) -> None:
+    def _fuse_all(self, progress: Callable[[float, str], None], should_cancel: Callable[[], bool]) -> None:
         import cv2
         from PIL import Image
+
+        def check() -> None:
+            if should_cancel():
+                raise Cancelled()
 
         chosen = pick_views(len(self._paths), self._max_views)
         images = []
         for index in chosen:
+            check()
             with Image.open(self._paths[index]) as handle:
                 images.append(np.asarray(handle.convert("RGB"), dtype=np.uint8))
         masks = []
         for count, (i, image) in enumerate(zip(chosen, images), start=1):
+            check()
             progress(MASKS_END * count / len(chosen), f"finding the object in view {count} of {len(chosen)}")
             masks.append(self._full_mask(self._paths[i], image))
         progress(MASKS_END, f"Depth Anything 3 on {len(chosen)} views")
+
+        def run(indices: list[int]) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+            check()
+            return self._predict_views([images[i] for i in indices], [masks[i] for i in indices], check)
+
         # Passes of at most one window each, smaller when one runs out of GPU
         # memory; views of a window that lost its poses are left out.
         by_view = da3_windows.predict_within_memory(
             len(images),
             self._window,
-            lambda idx: self._predict_views([images[i] for i in idx], [masks[i] for i in idx]),
+            run,
             getattr(self._predict, "release", lambda: None),
         )
         kept = sorted(by_view)
@@ -183,15 +202,19 @@ class MultiViewObjectFusion:
         for count, (index, image, grid, (depth, k, cfw)) in enumerate(
             zip(chosen, images, grids, predicted), start=1
         ):
+            check()
             self._fuse_view(cv2, index, image, grid, depth * np.float32(scale), k, scaled_pose(cfw, scale))
             progress(PREDICT_END + (1.0 - PREDICT_END) * count / len(chosen), f"fused view {count} of {len(chosen)}")
 
     def _predict_views(
-        self, images: list[np.ndarray], masks: list[np.ndarray | None]
+        self,
+        images: list[np.ndarray],
+        masks: list[np.ndarray | None],
+        check: Callable[[], None] = lambda: None,
     ) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
         """Depth and poses for every view. A turned object is posed from images
         with the background blanked: the still room would otherwise tell the
-        model the camera never moved."""
+        model the camera never moved. ``check`` runs between model passes."""
         if not self._blank_background or any(mask is None for mask in masks):
             return self._checked(self._predict(images), len(images))
         blanked = [np.where(mask[..., None], image, BLANK_GRAY).astype(np.uint8) for image, mask in zip(images, masks)]
@@ -200,6 +223,7 @@ class MultiViewObjectFusion:
             return posed
         # Depth from the whole image, brought to the blanked pass's scale view
         # by view over the object.
+        check()
         full = self._checked(self._predict(images), len(images))
         out = []
         for (depth_b, k, cfw), (depth_f, _, _), mask in zip(posed, full, masks):

@@ -15,6 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ..backends.base import Cancelled
 from ..errors import OutOfMemory
 from ..progress import call_finish
 
@@ -53,17 +54,29 @@ class FallbackOnMemory:
         """How much of the scan happens in finish, as the primary engine says."""
         return float(getattr(self._primary, "finish_share", 0.0))
 
-    def finish(self, progress: Callable[[float, str], None] | None = None) -> Any:
+    def finish(
+        self,
+        progress: Callable[[float, str], None] | None = None,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> Any:
+        """The primary engine's result, or on running out of memory the
+        fallback's after replaying every frame into it. ``should_cancel`` goes
+        to whichever engine takes it and is polled between replayed frames."""
         report = progress or (lambda ratio, message: None)
+        cancelled = should_cancel or (lambda: False)
         try:
-            return call_finish(self._primary.finish, report)
+            return call_finish(self._primary.finish, report, cancelled)
         except OutOfMemory as error:
             log.warning("%s; scanning with the object engine instead", error)
         self.fell_back = True
         self._active = self._make_fallback()
         for count, path in enumerate(self._paths, start=1):
+            if cancelled():
+                raise Cancelled()
             self._active.add_frame(path)
             report(count / len(self._paths), f"out of GPU memory: object engine, frame {count} of {len(self._paths)}")
+        if cancelled():
+            raise Cancelled()
         finish = getattr(self._active, "finish", None)
-        return call_finish(finish, report) if finish is not None else self._active.mesh()
+        return call_finish(finish, report, cancelled) if finish is not None else self._active.mesh()
 
