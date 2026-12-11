@@ -97,6 +97,16 @@ Open decisions for the owner (plan section 11): macOS floor (12 or 14), release
 grouping (suggested 1.1.2, 1.2, 2.0), and whether a printable ChArUco sheet is
 part of the product. Nothing has been pushed or released from this branch.
 
+### Full review (2026-12-10)
+
+One independent reviewer read the whole app at `ede645a`:
+[research/full-review-2026-12-10.md](research/full-review-2026-12-10.md),
+4 high, 19 medium, 21 low, each with `path:line` and a confidence. Fixed so
+far: R1 (the Ciclop driver sent `G4P0`, which Horus refuses, so every move
+failed; `4efd69d`). The rest is untriaged. Also fixed the same day, from the
+owner: the live depth picker was covered by the error overlay after DA3
+failed to load, so V2 could not be picked again (`f2985be`).
+
 ### Owner's bug report (2026-12-10)
 
 The owner reported six problems; all are fixed and committed:
@@ -179,15 +189,26 @@ real scanner:
 
 ### Depth cameras: next step (2026-12-10)
 
-No live depth camera is in this build and none was available to test.
+The owner has an **Orbbec Astra Pro** plugged into this Mac: the depth
+sensor is USB `2bc5:0403` (OpenNI2; Orbbec SDK v2 does not list it) and the
+color is a separate UVC webcam, "Astra Pro HD Camera" (`2bc5:0501`), which
+macOS lists like any camera. The owner wants classical measured-depth
+scanning for it (and Kinect later), and OpenNI2 is acceptable. OpenNI2 has no
+Homebrew formula; it has to be built for arm64. Research notes are in
+`docs/research/notes/MONOCLE depth cameras/`. Checked locally: OpenCV's
+`cv2.kinfu` is nonfree and refuses to start in the pip wheel;
+`cv2.rgbd.FastICPOdometry` works (56 ms a frame pair); Open3D 0.19's
+`RaycastingScene` renders a model view in about 30 ms, so frame-to-model
+tracking is possible without the tensor pipeline.
+
+No live depth camera is in this build yet.
 Recordings import today (Stray Scanner, TUM, ETH3D folders; see "Depth
 cameras" below). A live sensor fits the same contract with no new engine:
 a capture source writes `frame_*.png`, registered 16-bit `depth_*.png`, and
 `rgbd.json` into the session folder, and `RgbdScanFusion` already fuses
-that. The likely first source is an Orbbec Gemini 2 or 335 through
-`pyorbbecsdk2` running in the sidecar (it has macOS 11 wheels; whether it
-needs root on macOS 12 is unknown), with frames streamed to the renderer for
-preview. A turned object on a depth camera needs a depth mask against the
+that. The first source is the owner's Astra Pro through OpenNI2 in the
+sidecar, with color from the renderer's camera paired by time; newer Orbbec
+models would use `pyorbbecsdk2`. A turned object on a depth camera needs a depth mask against the
 empty scene first (comment in `build_rgbd_engine`). Setup lists the
 hardware, and its method card says live capture is not in this build.
 
@@ -766,9 +787,11 @@ monocle-scan-*/frames` for reproducing a scan without a webcam.
 ## Testing, CI, release
 
 - `pnpm typecheck` / `pnpm test` / `pnpm exec prettier --check .` across the
-  workspace. Sidecar fast tier from `sidecar/`:
-  `.venv/bin/python -m pytest -q -m "not walk and not slow"`. The `walk` and
-  `slow` tiers run real models; run one heavy job at a time on this machine.
+  workspace. Sidecar from `sidecar/`:
+  `.venv/bin/python -m pytest -q -m "not walk and not slow"`. There is no
+  `slow` marker, and unmarked tests still load Depth Anything V2 and ISNet
+  (Core ML compiles), so this tier is not light: run it alone, never next to
+  another model job or a big build on this machine.
   As of 2026-12-10: desktop 289 tests, protocol 11, sidecar fast tier 449.
 - `.github/workflows/ci.yml` runs typecheck/test/format/build on push and PR.
 - `.github/workflows/release.yml` builds installers for macOS (Apple Silicon
