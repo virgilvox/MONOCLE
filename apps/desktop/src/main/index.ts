@@ -54,12 +54,15 @@ const modelsDir = app.isPackaged
   ? join(process.resourcesPath, 'models')
   : join(app.getAppPath(), 'resources', 'models')
 const da2Model = join(modelsDir, 'depth-anything-v2-small.onnx')
+const isnetModel = join(modelsDir, 'isnet.onnx')
 const da3Ckpt = join(modelsDir, 'da3-base')
 const sidecarEnv: NodeJS.ProcessEnv = {}
 if (existsSync(da2Model)) sidecarEnv.MONOCLE_DA2_ONNX = da2Model
+// The object mask model, for the same reason: the default scan masks every frame.
+if (existsSync(isnetModel)) sidecarEnv.MONOCLE_ISNET_ONNX = isnetModel
 // The DA3 multi-view checkpoint is a directory (config.json + model.safetensors)
 // that from_pretrained loads locally; only wire it when actually bundled (the
-// lean default installer does not bundle it — the DA3 pack supplies it instead).
+// lean default installer does not bundle it; the DA3 pack supplies it instead).
 if (existsSync(join(da3Ckpt, 'model.safetensors'))) sidecarEnv.MONOCLE_DA3_CKPT = da3Ckpt
 
 // The optional Depth Anything 3 pack lives in writable app-data, installed on

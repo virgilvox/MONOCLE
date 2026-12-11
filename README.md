@@ -15,7 +15,7 @@ a live depth preview that runs a depth model in the browser in real time.
 
 Working, actively developed. Signed and notarized installers are published by CI
 on a version tag: macOS (Apple Silicon), Windows, and Linux AppImage
-(x64 and arm64/Raspberry Pi). The bundled interpreter runs on macOS 11+ (it ships
+(x64 and arm64/Raspberry Pi). The bundled interpreter runs on macOS 12+ (it ships
 the OpenBLAS build of numpy/scipy, not the macOS-14-only Accelerate one). What is
 in place:
 
@@ -23,16 +23,18 @@ in place:
 - Single-view monocular depth to a colored mesh (Depth Anything V2, onnxruntime).
 - The default Object scan, moving the camera or turning the object (ORB
   tracking against a map + Depth Anything V2 depth + Open3D TSDF fusion, with
-  object masks from an empty-scene picture or the ISNet model). This ships
-  in the lean ~680 MB installer and runs fully offline.
+  object masks from an empty-scene picture or the ISNet model). Both models
+  ship in the installer, so it runs offline.
 - A slower, higher-quality multi-view path (Depth Anything 3) offered as an
   optional download in Advanced. The ~3 GB PyTorch + DA3 pack installs on demand
-  into app-data, where the platform supports it (Apple Silicon macOS 14+, x64
+  into app-data, where the platform supports it (Apple Silicon macOS 12.3+, x64
   Windows, x64 Linux).
 - A bq Ciclop laser scanner (or clone) over USB: classic laser scans with
-  calibration, or its turntable and camera feeding Depth Anything.
-- Import of depth camera recordings (iPhone LiDAR via Stray Scanner, TUM,
-  ETH3D), fused from measured depth with no model.
+  calibration, or turntable scans carved from the object's outline at each
+  known angle.
+- Depth cameras: live scans from an Orbbec Astra Pro (OpenNI2, built
+  separately for now) and imports of recordings (iPhone LiDAR via Stray
+  Scanner, TUM, ETH3D), fused from measured depth with no model.
 - Color capture and export to GLB, PLY, and 3MF (for color printing), plus STL.
 - A guided capture flow, a real 3D viewer, and a supervised Python sidecar.
 
@@ -61,7 +63,7 @@ and the known issues at the end of that file.
   leaving the chosen preset.
 - **A considered interface.** A centralized design system gives MONOCLE a
   precision-optics identity: graphite surfaces, an optical-cyan accent, a brass
-  signature, IBM Plex and Space Grotesk with tabular figures, a self-hosted icon
+  signature, IBM Plex and Space Mono with tabular figures, a self-hosted icon
   set with bespoke optical glyphs, and instrument framing on the camera and 3D
   surfaces. It is documented in [docs/DESIGN.md](docs/DESIGN.md).
 - **Color and print-ready export.** Vertex color is captured from the frame. The
@@ -256,8 +258,10 @@ scripts/build-signed.sh                            # signed (env-driven), see do
 Code is MIT. Model weights carry their own licenses, which differ from the code
 and from each other; the sidecar records each backend's weight license and a
 commercial-use flag so a shippable build can exclude non-commercial weights.
-Depth Anything V2 Small is Apache-2.0. Re-check any weight license at the version
-you pin.
+Depth Anything V2 Small is Apache-2.0. The ISNet object mask model the default
+scan bundles is the `onnx-community/ISNet-ONNX` conversion, labelled AGPL-3.0;
+it runs as a separate model file, unmodified. Re-check any weight license at
+the version you pin.
 
 The Ciclop support contains no code from Horus (GPL-2.0). It speaks the
 firmware's serial protocol and reimplements the published scanning and

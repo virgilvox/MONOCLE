@@ -25,7 +25,7 @@ def test_the_cache_is_tried_offline_before_the_network(monkeypatch):
     monkeypatch.delenv(da2_onnx.ENV_MODEL_PATH, raising=False)
     calls = []
 
-    def fake_download(repo, filename, local_files_only=False):
+    def fake_download(repo, filename, revision=None, local_files_only=False):
         calls.append(local_files_only)
         if local_files_only:
             raise OSError("not cached")
@@ -74,7 +74,7 @@ def test_a_failed_download_is_a_missing_model(monkeypatch):
     hub = pytest.importorskip("huggingface_hub")
     monkeypatch.delenv(da2_onnx.ENV_MODEL_PATH, raising=False)
 
-    def offline(repo, filename, local_files_only=False):
+    def offline(repo, filename, revision=None, local_files_only=False):
         raise OSError("connection timed out")
 
     monkeypatch.setattr(hub, "hf_hub_download", offline)

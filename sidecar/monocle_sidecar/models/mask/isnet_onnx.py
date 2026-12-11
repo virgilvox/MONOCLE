@@ -28,7 +28,11 @@ INPUT_SIZE = 1024
 # The conversion's preprocessor: (pixel - 128) / 256 per channel, no rescale.
 PIXEL_MEAN = 128.0
 PIXEL_STD = 256.0
-WEIGHTS = Weights("onnx-community/ISNet-ONNX", "onnx/model.onnx", "MONOCLE_ISNET_ONNX", "object mask model")
+# The commit the installer bundles (apps/desktop/scripts/bundle-python.mjs).
+ISNET_REVISION = "3fe6e3db3e32c69aadde61fe388ddb1a0574440c"
+WEIGHTS = Weights(
+    "onnx-community/ISNet-ONNX", "onnx/model.onnx", "MONOCLE_ISNET_ONNX", "object mask model", ISNET_REVISION
+)
 
 
 def to_input(rgb: np.ndarray) -> np.ndarray:

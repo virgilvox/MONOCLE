@@ -225,6 +225,18 @@ jobs:
           PYEOF
           fi
 
+      - name: Check the bundle can run a scan
+        # Imports what the default scan imports, checks the bundled models are
+        # there at their pinned sizes, and starts the engine the way the app
+        # does through one health call (scripts/check-bundle.py). Same platforms
+        # as the interpreter gate above.
+        if: ${{ !(runner.os == 'Linux' && contains(matrix.builder, 'arm64')) }}
+        shell: bash
+        run: |
+          PY=apps/desktop/resources/python/bin/python3
+          [ -f "$PY" ] || PY=apps/desktop/resources/python/python.exe
+          "$PY" -s apps/desktop/scripts/check-bundle.py apps/desktop/resources/models
+
       - name: Package and publish
         shell: bash
         run: |

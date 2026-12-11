@@ -34,7 +34,7 @@ const RECONSTRUCT_GUIDANCE: Record<string, string> = {
   'missing-component':
     'This method needs components that are not installed in this build. Try the default method.',
   'missing-model':
-    'The depth model is not available. Reinstall the app, or check the Diagnostics log.',
+    'A model the scan needs is not on this computer and could not be downloaded. Connect to the internet and try again.',
   'bad-media': 'That video or folder could not be read. Try another file, or export it as MP4.',
   'out-of-memory':
     'The scan needed more memory than the GPU had free. Close other apps and try again, or pick a lighter method in Advanced.',
@@ -63,6 +63,10 @@ export interface ErrorContext {
  */
 export function humanReconstructError(raw: string, context: ErrorContext = {}): string {
   const { kind, detail } = readErrorTag(unwrapIpcError(raw))
+  // The sidecar names the in-app fix for a missing pack ("Download it in
+  // Settings"); that beats the generic line, which would point at the very
+  // method that failed.
+  if (kind === 'missing-component' && /\bin Settings\b/.test(detail)) return detail
   const guidance = kind
     ? ((context.onTurntable ? TURNTABLE_GUIDANCE[kind] : undefined) ?? RECONSTRUCT_GUIDANCE[kind])
     : undefined

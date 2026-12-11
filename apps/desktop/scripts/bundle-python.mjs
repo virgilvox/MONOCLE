@@ -51,6 +51,20 @@ const DA2_MODEL_PIN = {
   sha256: 'afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c',
 }
 
+// ISNet finds the object in every frame of the default Object scan (and of
+// imports, and of a turned object scanned without its empty scene). Without
+// it bundled, the first such scan downloads ~176 MB with no progress and fails
+// offline. The revision matches ISNET_REVISION in
+// sidecar/monocle_sidecar/models/mask/isnet_onnx.py. The ONNX conversion is
+// AGPL-3.0 (see README, Licensing).
+const isnetModelPath = join(modelsDir, 'isnet.onnx')
+const ISNET_MODEL_REVISION = '3fe6e3db3e32c69aadde61fe388ddb1a0574440c'
+const ISNET_MODEL_URL = `https://huggingface.co/onnx-community/ISNet-ONNX/resolve/${ISNET_MODEL_REVISION}/onnx/model.onnx`
+const ISNET_MODEL_PIN = {
+  sizeBytes: 176114856,
+  sha256: '8bc7e049e30cdda79a47e111673d3620096993b7c751ca2cb474591c23bfe4b5',
+}
+
 // Depth Anything 3 (BASE, Apache-2.0, ~517 MB) for the multi-view path. Bundled
 // only when the multiview stack is in --extras, since without torch the weights
 // are dead weight. from_pretrained loads a local directory, so the app points
@@ -248,6 +262,12 @@ async function main() {
   console.log(`bundled ${version} at ${interpreter}`)
 
   await bundleDa2Model()
+  await bundlePinnedModel(
+    'ISNet object mask ONNX (~176 MB)',
+    ISNET_MODEL_URL,
+    isnetModelPath,
+    ISNET_MODEL_PIN,
+  )
 
   if (wantMultiview) {
     try {
@@ -278,8 +298,8 @@ async function main() {
  * built on the macos-14 runner, where pip prefers the Accelerate wheel; the
  * shipped interpreter then crashes on macOS 11-13 with "Symbol not found:
  * _cblas_caxpy$NEWLAPACK$ILP64" the moment numpy is imported (so every scan
- * fails, not just DA3). Re-download each package for a macOS 12 target -- which
- * resolves to the portable OpenBLAS wheel -- and force-reinstall it, keeping the
+ * fails, not just DA3). Re-download each package for a macOS 12 target (which
+ * resolves to the portable OpenBLAS wheel) and force-reinstall it, keeping the
  * exact installed version so nothing built against that numpy ABI breaks.
  */
 function pinMacosPortableBlas() {
@@ -355,8 +375,9 @@ function installedVersion(pkg) {
 
 async function bundleDa2Model() {
   mkdirSync(modelsDir, { recursive: true })
-  // A committed .gitkeep keeps resources/models (gitignored otherwise) in the
-  // repo so electron-builder always finds the directory, even before a bundle.
+  // A placeholder file keeps resources/models non-empty, so electron-builder
+  // finds the directory even when a build skipped the models. The folder is
+  // gitignored; this script creates it.
   writeFileSync(
     join(modelsDir, '.gitkeep'),
     '# Placeholder so electron-builder always finds resources/models.\n' +
@@ -372,6 +393,18 @@ async function bundleDa2Model() {
   console.log('downloading Depth Anything V2 (small) ONNX (~94 MB)')
   await downloadVerified(DA2_MODEL_URL, da2ModelPath, DA2_MODEL_PIN)
   console.log(`bundled DA2 model at ${da2ModelPath}`)
+}
+
+/** Download one pinned model file unless a copy of the pinned size is there. */
+async function bundlePinnedModel(label, url, outPath, pin) {
+  mkdirSync(modelsDir, { recursive: true })
+  if (fileSize(outPath) === pin.sizeBytes && !force) {
+    console.log(`${label} already present at ${outPath}`)
+    return
+  }
+  console.log(`downloading ${label}`)
+  await downloadVerified(url, outPath, pin)
+  console.log(`bundled ${outPath}`)
 }
 
 async function bundleDa3Model() {

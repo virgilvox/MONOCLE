@@ -91,8 +91,11 @@ linux:
   icon: build/icon.png
   category: Graphics
   synopsis: Webcam 3D scanning suite
-  # AppImage only, for both arches. It is the portable Linux format (runs on
-  # Debian/Ubuntu and Raspberry Pi alike) and builds cleanly on each runner.
+  # AppImage only. It is the portable Linux format (runs on Debian/Ubuntu and
+  # Raspberry Pi alike) and builds cleanly on each runner. No arch list, as
+  # for mac: a target's own list overrides the --x64 / --arm64 CLI flag, so
+  # each Linux job built both arches with its own runner's interpreter and the
+  # two jobs uploaded the same file names.
   # deb is intentionally omitted: electron-builder's bundled fpm ships an x86
   # Ruby that cannot execute on an arm64 runner, it does not honor the --arm64
   # CLI arch filter (so the arm64 job still attempts an amd64 deb), and it
@@ -100,8 +103,7 @@ linux:
   # writing into a nonexistent "@monoclejs/" directory. AppImage sidesteps all
   # three. Revisit deb only with a native fpm and a non-scoped artifact name.
   target:
-    - target: AppImage
-      arch: [x64, arm64]
+    - AppImage
 publish:
   provider: github
   # Explicit owner/repo so publishing does not depend on electron-builder

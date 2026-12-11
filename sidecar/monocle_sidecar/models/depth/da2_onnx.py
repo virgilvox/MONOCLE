@@ -27,7 +27,9 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 HF_REPO = "onnx-community/depth-anything-v2-small"
 HF_FILE = "onnx/model.onnx"
 ENV_MODEL_PATH = "MONOCLE_DA2_ONNX"
-WEIGHTS = Weights(HF_REPO, HF_FILE, ENV_MODEL_PATH, "depth model")
+# The commit the installer bundles (apps/desktop/scripts/bundle-python.mjs).
+HF_REVISION = "4472b7362082ad9968fee890ca0f1e5aca36b93d"
+WEIGHTS = Weights(HF_REPO, HF_FILE, ENV_MODEL_PATH, "depth model", HF_REVISION)
 
 EXTRA_HINT = (
     "Depth path unavailable: install the 'depth' extra "
