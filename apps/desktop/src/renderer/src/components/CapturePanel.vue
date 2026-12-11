@@ -16,6 +16,7 @@ import MethodLine from './MethodLine.vue'
 import MotionChoice from './MotionChoice.vue'
 import ScanPhases from './ScanPhases.vue'
 import type { useCamera } from '../composables/useCamera'
+import { injectDepthSensor } from '../composables/useDepthSensor'
 import { useScanSession } from '../composables/useScanSession'
 import { useCaptureStore } from '../stores/capture'
 import { useEngineStore } from '../stores/engine'
@@ -32,6 +33,7 @@ const capture = useCaptureStore()
 const engine = useEngineStore()
 const session = useScanSession()
 const setup = useSetupStore()
+const depth = injectDepthSensor()
 const ciclopMode = computed(() => setup.activeCiclopMode)
 
 const cameraActive = computed(() => props.camera.active.value)
@@ -47,6 +49,7 @@ const enough = computed(
 const captured = computed(() => !capture.scanning && capture.frameCount > 0)
 const scanTitle = computed(() => {
   if (ciclopMode.value === 'laser') return 'Laser scan'
+  if (setup.liveDepthCamera) return 'Scanning with the depth camera'
   return turning.value ? 'Turning the object' : 'Moving the camera'
 })
 </script>
@@ -71,7 +74,7 @@ const scanTitle = computed(() => {
         <CiclopScan :mode="ciclopMode" :camera-active="cameraActive" />
       </template>
 
-      <DepthSensorPanel v-else-if="setup.liveDepthCamera" />
+      <DepthSensorPanel v-else-if="setup.liveDepthCamera" :camera-active="cameraActive" />
 
       <section v-else class="panel">
         <h2>What moves</h2>
@@ -189,6 +192,9 @@ const scanTitle = computed(() => {
             </span>
           </div>
           <p class="faint hint">Sharp, well-spaced frames are kept on their own.</p>
+          <p v-if="setup.liveDepthCamera && depth.stageError.value" class="warn small" role="alert">
+            No depth for the last frame: {{ depth.stageError.value }}
+          </p>
           <button class="quiet" @click="session.captureFrame">
             <Icon name="focus-box" :size="14" />
             Keep this frame too
@@ -197,7 +203,7 @@ const scanTitle = computed(() => {
 
         <button :class="enough ? 'cta' : 'stop'" @click="session.toggleScan">
           <Icon name="stop" :size="14" />
-          {{ capture.frameCount > 0 ? 'Finish scan' : 'Stop scan' }}
+          {{ capture.hasCapture ? 'Finish scan' : 'Stop scan' }}
         </button>
       </div>
     </section>

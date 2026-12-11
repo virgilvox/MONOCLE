@@ -32,8 +32,22 @@ Done and committed:
   sensor, previews its depth (near is warm, far is blue, no reading is dark),
   reads out the nearest and middle distance, and says when the object is too
   near, too far or not reading. Development builds can simulate a sensor.
-  Checked in the app with the owner's Astra Pro. Capturing a scan from it is
-  not wired yet; the panel says so.
+  Checked in the app with the owner's Astra Pro.
+- Capture (step 3, the software side). `depthStage` writes the depth nearest
+  a staged color frame's grab time (or the median of a still window) as
+  `depth_NNNNN.png`, registered into the color camera's pixels
+  (`sensors/registration.py`, `sensors/stage.py`), and the first call writes
+  `rgbd.json` and the color intrinsics, which makes the folder an RGB-D
+  session for `RgbdScanFusion`. The renderer keeps one depth sensor for the
+  whole app (`useDepthSensor`, provided by `App.vue`) so the stream outlives
+  its panel; Start scan starts the stream if it is not running and waits for
+  its first frame, the capture loop calls `depth.stage` after each kept
+  frame (`useCaptureLoop`'s `onStaged`), the camera runs at 640x480 and the
+  sensor's own color camera is picked when none was, and the AI live mesh is
+  off for this method. Registration is the nominal one: the color camera's
+  intrinsics from the Astra Pro's published field of view and no baseline
+  between the cameras. Whether that lines up on the real sensor, or the
+  sensor's own registration does better, is the hardware check still to do.
 
 Measured on the owner's Astra Pro (firmware 5.8.22, ConstShift 200, plugged in
 through two Dell dock hubs and a USB 2.0 hub):
@@ -137,10 +151,10 @@ refuses to start.
    0.6, 1.0, and 1.5 m; registration against a chessboard; IR stream; emitter
    control; 20 minutes of warm-up drift on a wall; the latency between color
    and depth.
-2. **Sensor helper and preview.** Done (see above). `depthStage`, the third
-   method, moves to step 3 where staging needs it.
-3. **Registration** (sensor or calibrated) and staging into a session; the
-   first real hand-held Astra scan through `RgbdScanFusion`.
+2. **Sensor helper and preview.** Done (see above).
+3. **Registration and staging.** Staging is done with nominal registration.
+   Left: check it against a chessboard on the real sensor, and the first real
+   hand-held Astra scan through `RgbdScanFusion`.
 4. **Ciclop turntable with the Astra**, with axis calibration and the
    turntable engine.
 5. **Hand-turned mode** with the empty-scene depth mask.

@@ -1,17 +1,22 @@
 <script setup lang="ts">
 /**
- * A depth sensor plugged in: find it, start its preview, and frame the object
- * with the distances it reads. Capturing a scan from it comes in a later step;
- * this panel is where the user checks the sensor works and the object is in
- * range.
+ * A depth sensor plugged in: find it, start its preview, frame the object
+ * with the distances it reads, and start a scan. During the scan each kept
+ * color frame gets the sensor's depth beside it (useScanSession).
  */
 import { computed, ref, watch } from 'vue'
 import Icon from '../Icon.vue'
-import { useDepthSensor } from '../../composables/useDepthSensor'
+import { injectDepthSensor } from '../../composables/useDepthSensor'
+import { useScanSession } from '../../composables/useScanSession'
+import { useCaptureStore } from '../../stores/capture'
 import { decodeDepth, metres, paintDepth, rangeAdvice } from '../../lib/depthPreview'
 import { useEngineStore } from '../../stores/engine'
 
-const depth = useDepthSensor()
+const props = defineProps<{ cameraActive: boolean }>()
+const depth = injectDepthSensor()
+const session = useScanSession()
+const capture = useCaptureStore()
+const captured = computed(() => capture.frameCount > 0)
 const engine = useEngineStore()
 const engineReady = computed(() => engine.status === 'ready')
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -38,11 +43,18 @@ watch(
   { immediate: true },
 )
 
-watch(depth.sensors, (sensors) => {
-  if (!sensors.some((sensor) => sensor.uri === chosenUri.value)) {
-    chosenUri.value = sensors[0]?.uri ?? null
-  }
-})
+watch(
+  depth.sensors,
+  (sensors) => {
+    if (!sensors.some((sensor) => sensor.uri === chosenUri.value)) {
+      chosenUri.value = depth.uri.value ?? sensors[0]?.uri ?? null
+    }
+  },
+  { immediate: true },
+)
+
+// The canvas is new each time the panel mounts; paint the last frame into it.
+watch(canvas, () => paint(depth.frame.value))
 
 const running = computed(
   () => depth.status.value === 'starting' || depth.status.value === 'streaming',
@@ -69,7 +81,9 @@ const readout = computed(() => {
 })
 const advice = computed(() => (depth.frame.value ? rangeAdvice(depth.frame.value) : null))
 
-watch(depth.frame, (frame) => {
+watch(depth.frame, (frame) => paint(frame))
+
+function paint(frame: typeof depth.frame.value): void {
   const el = canvas.value
   if (!frame || !el) return
   el.width = frame.width
@@ -79,7 +93,7 @@ watch(depth.frame, (frame) => {
   const image = ctx.createImageData(frame.width, frame.height)
   paintDepth(decodeDepth(frame), image.data)
   ctx.putImageData(image, 0, 0)
-})
+}
 
 function start(): void {
   void depth.start('openni2', chosenUri.value ?? undefined)
@@ -146,8 +160,32 @@ function start(): void {
         Plug the sensor in by USB, give it a few seconds, then look again. Its color camera is a
         separate device: pick it under Camera.
       </p>
-      <p v-else class="faint small">
-        Preview only for now: capturing a scan from the sensor is the next step being built.
+      <p v-else-if="!props.cameraActive" class="faint small">
+        Start the sensor's color camera under Camera to scan. It is listed as its own device.
+      </p>
+
+      <template v-if="captured">
+        <button class="cta" :disabled="!session.canReconstruct.value" @click="session.reconstruct">
+          <Icon name="wireframe" :size="16" />
+          Build the 3D model from {{ capture.frameCount }} frames
+        </button>
+        <button class="quiet" :disabled="!props.cameraActive" @click="session.toggleScan">
+          <Icon name="play" :size="14" />
+          Scan again
+        </button>
+      </template>
+      <button
+        v-else
+        class="cta"
+        :disabled="!props.cameraActive || depth.supported.value === false || !engineReady"
+        @click="session.toggleScan"
+      >
+        <Icon name="play" :size="16" />
+        Start scan
+      </button>
+      <p v-if="captured && depth.framesWithoutDepth.value > 0" class="warn small">
+        {{ depth.framesWithoutDepth.value }} of {{ capture.frameCount }} frames got no depth. Those
+        are left out of the model.
       </p>
 
       <button

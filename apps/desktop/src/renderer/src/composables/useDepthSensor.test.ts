@@ -34,6 +34,11 @@ function installApi() {
             failStream = reject
           }),
       ),
+      stage: vi.fn((request: { index: number }) =>
+        api.stageResult instanceof Error
+          ? Promise.reject(api.stageResult)
+          : Promise.resolve({ ...(api.stageResult as object), index: request.index }),
+      ),
       onPreview: vi.fn((fn: (note: DepthPreviewNote) => void) => {
         listener = fn
         return () => {
@@ -41,6 +46,7 @@ function installApi() {
         }
       }),
     },
+    stageResult: { index: 0, validShare: 0.8, gapMs: 12 } as unknown,
     sidecar: {
       cancel: vi.fn(() => {
         endStream?.()
@@ -101,5 +107,50 @@ describe('useDepthSensor', () => {
     fake.emit({ jobId: 'depth-1', ...FRAME })
     expect(depth.error.value).toBe('No depth sensor is connected.')
     expect(depth.frame.value).toBeNull()
+  })
+
+  it('starts the last sensor for a scan and resolves once it streams', async () => {
+    const fake = installApi()
+    const depth = useDepthSensor()
+    depth.uri.value = 'u'
+    const ready = depth.ensureStreaming(1000)
+    expect(fake.api.depth.stream).toHaveBeenCalledWith({ sensor: 'openni2', uri: 'u' })
+    fake.emit({ jobId: 'depth-1', sensor: SENSOR })
+    await expect(ready).resolves.toBe(true)
+    // Already streaming: no second stream.
+    await expect(depth.ensureStreaming(1000)).resolves.toBe(true)
+    expect(fake.api.depth.stream).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives up on a sensor that sends nothing, and says so', async () => {
+    const fake = installApi()
+    const depth = useDepthSensor()
+    await expect(depth.ensureStreaming(5)).resolves.toBe(false)
+    expect(depth.error.value).toMatch(/sent no frames/)
+    expect(fake.api.sidecar.cancel).toHaveBeenCalledWith(['depth'])
+  })
+
+  it('stages depth by capture time in seconds and counts frames without it', async () => {
+    const fake = installApi()
+    const depth = useDepthSensor()
+    await depth.stageDepth('s', 3, 1_700_000_000_500, 640, 480)
+    expect(fake.api.depth.stage).toHaveBeenCalledWith({
+      sessionId: 's',
+      index: 3,
+      captureTime: 1_700_000_000.5,
+      colorWidth: 640,
+      colorHeight: 480,
+    })
+    expect(depth.framesWithoutDepth.value).toBe(0)
+    fake.api.stageResult = { validShare: 0, gapMs: null }
+    await depth.stageDepth('s', 4, 0, 640, 480)
+    expect(depth.framesWithoutDepth.value).toBe(1)
+    fake.api.stageResult = new Error('[device] The depth sensor is not streaming')
+    await depth.stageDepth('s', 5, 0, 640, 480)
+    expect(depth.framesWithoutDepth.value).toBe(2)
+    expect(depth.stageError.value).toBe('The depth sensor is not streaming.')
+    depth.resetScan()
+    expect(depth.framesWithoutDepth.value).toBe(0)
+    expect(depth.stageError.value).toBeNull()
   })
 })

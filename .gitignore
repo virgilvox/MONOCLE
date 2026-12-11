@@ -45,3 +45,4 @@ apps/desktop/resources/models/*
 
 # Evaluation harness fixtures and run outputs (sidecar/monocle_eval)
 sidecar/.eval/
+.claude/worktrees/

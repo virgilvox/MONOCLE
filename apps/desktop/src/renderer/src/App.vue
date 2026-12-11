@@ -18,6 +18,7 @@ import UpdateBanner from './components/UpdateBanner.vue'
 import WorkflowStepper from './components/WorkflowStepper.vue'
 import { useCamera } from './composables/useCamera'
 import { provideCiclopRun, useCiclopRun } from './composables/useCiclopRun'
+import { provideDepthSensor, useDepthSensor } from './composables/useDepthSensor'
 import { useEngineHealth } from './composables/useEngineHealth'
 import { useLiveReconstruction } from './composables/useLiveReconstruction'
 import { useMachineProfile } from './composables/useMachineProfile'
@@ -26,6 +27,7 @@ import { createScanSession, provideScanSession } from './composables/useScanSess
 import { useStageTabs } from './composables/useStageTabs'
 import { useWorkflowSteps } from './composables/useWorkflowSteps'
 import { objectScanDetail } from './lib/scanEngine'
+import { depthColorCamera, scannerCameraSize } from './lib/scannerCamera'
 import { useCaptureStore } from './stores/capture'
 import { useCiclopStore } from './stores/ciclop'
 import { useDa3Store } from './stores/da3'
@@ -51,6 +53,9 @@ const ciclop = useCiclopStore()
 const grab = async () => (await stage.value?.grab()) ?? null
 const ciclopRun = useCiclopRun({ grab })
 provideCiclopRun(ciclopRun)
+// The depth sensor's stream outlives its panel, which unmounts during a scan.
+const depthSensor = useDepthSensor()
+provideDepthSensor(depthSensor)
 
 const session = createScanSession({
   camera,
@@ -64,10 +69,32 @@ const session = createScanSession({
     run: ciclopRun,
     mode: () => setup.activeCiclopMode,
   },
-  // The Ciclop's C270 is calibrated at its full 1280 x 960.
-  cameraSize: () => (setup.scanner === 'ciclop' ? { width: 1280, height: 960 } : undefined),
+  cameraSize: () => scannerCameraSize(setup.scanner, setup.liveDepthCamera),
+  preferredCamera: () =>
+    setup.liveDepthCamera ? depthColorCamera(camera.devices.value) : undefined,
+  depth: { sensor: depthSensor, active: () => setup.liveDepthCamera },
 })
 provideScanSession(session)
+
+// A camera already running when the scanner changes keeps its old size, and
+// a Ciclop or depth camera then gets frames its geometry does not fit. Start
+// it again at the size the new scanner wants.
+watch(
+  () => scannerCameraSize(setup.scanner, setup.liveDepthCamera),
+  (size, was) => {
+    if (capture.scanning || !camera.active.value) return
+    if (size?.width === was?.width && size?.height === was?.height) return
+    void session.startCamera(camera.activeDeviceId.value ?? undefined)
+  },
+)
+
+// Leaving the live depth method stops the sensor's stream.
+watch(
+  () => setup.liveDepthCamera,
+  (live) => {
+    if (!live) void depthSensor.stop()
+  },
+)
 
 // A Ciclop's camera is mounted on its side; Horus turns it upright.
 const cameraRotation = computed(() => (setup.scanner === 'ciclop' ? ciclop.settings.rotation : 0))

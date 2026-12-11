@@ -172,9 +172,12 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
   scanner's camera is picked under Camera like any other. The panel turns
   the table, tests each laser, and says how the camera is mounted (on its
   side on a stock Ciclop). Two modes:
-  - **Turntable with AI depth**: the lasers stay off, the table turns the
-    object in 24, 36, or 48 exact steps with a frame at each, and Depth
-    Anything builds the model as for a turned object. No calibration needed.
+  - **Turntable**: the lasers stay off, the table turns the object in 24,
+    36, or 48 exact steps with a frame at each, and the shape is carved from
+    the object's outline in every view at its known angle. No model and no
+    calibration needed; the views correct the platform's geometry
+    themselves. Hollows a view cannot see into (the inside of a cup) come
+    back filled.
   - **Laser scan**: the classic method. At each step the camera sees each
     laser's line on the object, and the line is triangulated against the
     laser's plane. Sizes are in millimetres. Calibrate once from the panel,
@@ -183,13 +186,17 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
     are used and the result says so. Scan in a dim room.
 
   MONOCLE talks to the Horus firmware the board ships with (0.2, 115200
-  baud); nothing is flashed. So far it has been checked against a simulated
-  board and synthetic scans, not yet a real Ciclop.
+  baud); nothing is flashed. The turntable mode has scanned on a real Ciclop;
+  the laser mode has been checked against a simulated board and synthetic
+  scans only.
 
-- **Depth camera recording.** Import a Stray Scanner export (iPhone with
-  LiDAR) or a TUM or ETH3D RGB-D folder. Measured depth is fused directly,
-  so the scale is real. Live capture from a depth camera is not in this
-  build.
+- **Depth camera.** Import a Stray Scanner export (iPhone with LiDAR) or a
+  TUM or ETH3D RGB-D folder, or scan live with an Orbbec Astra Pro through
+  OpenNI2 (built from `sidecar/native/openni2/build.sh`; not bundled yet).
+  For a live scan, pick the sensor's color camera under Camera, check the
+  preview, and move the camera around the object; each kept color frame
+  gets the sensor's depth beside it. Measured depth is fused directly, so
+  the scale is real.
 
 Then preview in 3D and save. If very little surface fused (dim light, blur, or
 a subject that moved, which is what happens when you scan your own head), the

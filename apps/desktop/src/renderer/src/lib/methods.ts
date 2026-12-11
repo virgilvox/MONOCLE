@@ -98,9 +98,9 @@ export const METHODS: MethodInfo[] = [
   {
     id: 'ciclop-turntable',
     scanner: 'ciclop',
-    label: 'Turntable with AI depth',
+    label: 'Turntable',
     description:
-      'The turntable turns the object in exact steps and the camera takes a frame at each. Lasers stay off; no calibration.',
+      'The turntable turns the object in exact steps and the shape is carved from its outline at each. Lasers stay off; no calibration.',
     icon: 'orbit',
     needsDa3: false,
   },

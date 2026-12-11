@@ -17,11 +17,21 @@ const GRAB_INTERVAL_MS = 200
 const EMPTY_SCENE_FRAMES = 5
 const EMPTY_SCENE_GAP_MS = 150
 
+export interface StagedFrame {
+  index: number
+  grabbedAt: number
+  width: number
+  height: number
+}
+
 export function useCaptureLoop(options: {
   /** Grab one frame from the camera view; null when no camera is mounted. */
   grab: () => Promise<ImageBitmap | null>
   /** Ends the scan when a single-frame preset lands its frame. */
   onSingleFrameDone: () => Promise<void>
+  /** Called after each frame is staged, with its index, when it was grabbed
+   * (ms since the epoch) and its size. A depth camera writes its depth here. */
+  onStaged?: (frame: StagedFrame) => Promise<void>
 }) {
   const capture = useCaptureStore()
   const gate = useKeyframeGate()
@@ -60,6 +70,9 @@ export function useCaptureLoop(options: {
     if (grabbing || !capture.scanning) return
     grabbing = true
     try {
+      // Taken before the grab: the depth paired with this frame is the one
+      // nearest the moment the camera image was current.
+      const grabbedAt = Date.now()
       const bitmap = await options.grab()
       if (!bitmap) return
       try {
@@ -73,6 +86,14 @@ export function useCaptureLoop(options: {
         // throws "unknown session". Re-check before handing the frame over.
         if (!capture.scanning) return
         await capture.stageFrame(png)
+        if (options.onStaged && capture.scanning) {
+          await options.onStaged({
+            index: capture.frameCount - 1,
+            grabbedAt,
+            width: bitmap.width,
+            height: bitmap.height,
+          })
+        }
         // A single-frame preset is done as soon as one frame lands.
         if (capture.captureStrategy === 'single') await options.onSingleFrameDone()
       } finally {

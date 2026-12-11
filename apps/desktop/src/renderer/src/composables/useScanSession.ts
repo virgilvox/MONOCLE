@@ -10,6 +10,7 @@ import { computed, inject, provide, type InjectionKey, type Ref } from 'vue'
 import { useCamera } from './useCamera'
 import { useCaptureLoop } from './useCaptureLoop'
 import type { CiclopRun } from './useCiclopRun'
+import type { DepthSensor } from './useDepthSensor'
 import { useCaptureStore } from '../stores/capture'
 import { useEngineStore } from '../stores/engine'
 
@@ -27,13 +28,34 @@ export interface ScanSessionOptions {
   ciclop?: { run: CiclopRun; mode: () => 'turntable' | 'laser' | null }
   /** The capture size the scanner wants, when it is not the default. */
   cameraSize?: () => { width: number; height: number } | undefined
+  /** The camera the scanner should use when none was picked, if any. */
+  preferredCamera?: () => string | undefined
+  /** A depth sensor, and whether the chosen method scans with it. */
+  depth?: { sensor: DepthSensor; active: () => boolean }
 }
 
 export function createScanSession(options: ScanSessionOptions) {
   const capture = useCaptureStore()
   const engine = useEngineStore()
 
-  const loop = useCaptureLoop({ grab: options.grab, onSingleFrameDone: stopScan })
+  const depthActive = (): boolean => options.depth?.active() ?? false
+
+  const loop = useCaptureLoop({
+    grab: options.grab,
+    onSingleFrameDone: stopScan,
+    // A depth camera's depth for each kept color frame, paired by time.
+    onStaged: async (frame) => {
+      const sessionId = capture.sessionId
+      if (!depthActive() || !options.depth || !sessionId) return
+      await options.depth.sensor.stageDepth(
+        sessionId,
+        frame.index,
+        frame.grabbedAt,
+        frame.width,
+        frame.height,
+      )
+    },
+  })
 
   const canReconstruct = computed(
     () =>
@@ -46,7 +68,7 @@ export function createScanSession(options: ScanSessionOptions) {
 
   async function startCamera(deviceId: string | undefined): Promise<void> {
     await window.api.requestCameraAccess()
-    await options.camera.start(deviceId, options.cameraSize?.())
+    await options.camera.start(deviceId ?? options.preferredCamera?.(), options.cameraSize?.())
   }
 
   // True while a scan is starting or stopping. beginScan awaits the main
@@ -66,6 +88,12 @@ export function createScanSession(options: ScanSessionOptions) {
   }
 
   async function beginScan(): Promise<void> {
+    if (depthActive() && options.depth) {
+      // Depth comes from the sensor's stream: start it (or keep it) before
+      // any frame is kept. On failure the panel shows the sensor's error.
+      options.depth.sensor.resetScan()
+      if (!(await options.depth.sensor.ensureStreaming())) return
+    }
     loop.resetGate()
     options.showCamera()
     await capture.beginScan()
@@ -84,8 +112,9 @@ export function createScanSession(options: ScanSessionOptions) {
       void ciclopTurntable()
       return
     }
-    // The camera stays on screen with the live mesh as an inset over it.
-    if (options.liveEnabled.value && options.canLive.value) options.startLive()
+    // The camera stays on screen with the live mesh as an inset over it. A
+    // depth camera's scan has no live mesh: the preview is AI depth.
+    if (options.liveEnabled.value && options.canLive.value && !depthActive()) options.startLive()
     loop.startLoop()
   }
 
