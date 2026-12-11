@@ -41,75 +41,58 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
-### What's left (as of 2026-12-10)
+### Release 1.2.0 and what's left (2026-12-11)
 
-The branch `overhaul/phase-0` holds Phases 0 to 3 so far, committed and not
-pushed. Remaining work, in the order it should happen:
+The branch `overhaul/phase-0` (Phases 0 to 3, the Ciclop, depth cameras, and
+the full review's fixes) was merged into `main` and released as **v1.2.0**:
+the tag builds installers through `release.yml`, which lands as a draft on
+GitHub. The release notes are the draft's body.
 
-1. **A real Ciclop (needs the owner at the scanner).** Everything Ciclop was
-   built from the Horus sources and checked against a simulated board and
-   synthetic scans only; see "Ciclop scanner" below for the list to try.
-   After that, give the object engine the board's exact angles as poses for
-   a turntable scan (only the RGB-D engine takes known poses today, through
-   `sensor_poses.json`).
-2. **Real captures (needs the owner at the camera).** One webcam turntable
-   scan with "Turn the object", plus the three Phase 1 captures. Run the app
-   with `MONOCLE_KEEP_SESSIONS=1`, then `score-capture`. The empty-scene mask
-   and the turn gate (`MIN_TURN_CHANGE` 0.45 in `lib/frameChange.ts`) are
-   tuned on renders only.
-3. ~~Finding 5~~ and ~~ISNet~~: done 2026-12-09, see "Finding 5 and ISNet"
-   below. What they left: ISNet keeps the plate under the object, which stays
-   in the mesh when the support cut misses it (finding 8 in
-   [baseline/object-engine.md](baseline/object-engine.md)). ISNet's Core ML
-   compile and the depth model load now start with the live job
-   (`sidecar/monocle_sidecar/warmup.py`), while the user places the object:
-   the first live frame went from about 40 s to 1.4 s on an M1. The warm-up
-   itself takes about 50 s, so a quick placement still waits on part of it;
-   caching the compiled Core ML model would remove that once onnxruntime
-   can. Live depth runs at 364 px (`LIVE_INPUT_SIZE`), 1.2 s a frame against
-   1.9 s; the final scan keeps 518 px and computes its own depth.
-4. **Rest of Phase 3.** ChArUco board recipe and in-app board PDF (waits on
-   open decision 5), snapshot relief with a solid back, the finishing chain
-   after crop and floor removal (close, flat base, scale, orient, validate;
-   plan section 4.6), and the flip pass merge.
-5. **Phase 2 leftovers.** Snapshot and DA3 recipes onto the stage cache; live
-   as the walk recipe on a growing project instead of `_run_live`.
-6. **DA3 follow-ups** (see "DA3 on the GPU"): windows for captures past 16
-   views exist (`models/depth/da3_windows.py`, anchored to the first pass)
-   but are off by default: 36 views in windows were not reliably better than
-   16 in one pass (poses differ about 1 degree between passes; numbers in
-   `multiview_object.MAX_VIEWS`). They do keep all 16 views when one pass
-   runs out of memory. To make windows pay, align passes on geometry (ICP
-   between the anchors' depth) instead of on pose averages. Then turntables (pose DA3 from the object tracker's poses); a live
-   preview that keeps up (DA3-SMALL in small batches with tracker poses).
-7. **Phase 4 UX**: the two-step Scan / Result flow, Settings behind a header
-   button, and the result verdict are done (see "UI and scan verdict" below).
-   `docs/screenshots` are regenerated (`pnpm --filter @monoclejs/desktop
-screenshots` after a build). Left: Library, Review tools, Export
-   validation.
-   **Phase 5 acceleration and models**, **Phase 6 depth cameras**, as written
-   in the plan. Research for 5 and 6 (sensors, data
-   sets, speed) is summarized in "DA3 on the GPU".
-8. **Known issues** below: the broken dev fp32 wasm fallback model download,
-   live-depth range robustness, ASAR integrity in the fuses.
+Before tagging: desktop, protocol and the sidecar's fast and walk tiers pass,
+typecheck and Prettier are clean, the bundle check (`scripts/check-bundle.py`)
+passed on a local bundle with lib3mf added, and the owner's real Ciclop
+turntable capture rebuilt the same mesh after the merge (25,112 triangles
+against 25,145).
 
-Open decisions for the owner (plan section 11): macOS floor (12 or 14), release
-grouping (suggested 1.1.2, 1.2, 2.0), and whether a printable ChArUco sheet is
-part of the product. Nothing has been pushed or released from this branch.
+Left, in order:
+
+1. **Hardware checks (need the owner).** Astra Pro color to depth
+   registration uses nominal values (`sensors/registration.py`); one real live
+   depth scan confirms it. The laser scan needs a chessboard calibration on the
+   real Ciclop; the turntable fit found that Ciclop's axis about 9 degrees off
+   vertical, which the calibration will measure.
+2. **Real webcam captures.** One "Turn the object" scan plus the three Phase 1
+   captures, with `MONOCLE_KEEP_SESSIONS=1`, then `score-capture`. The
+   empty-scene mask and the turn gate are tuned on renders and one board
+   capture.
+3. **Unreachable code.** The two-pass walk-around (`pose/orb_pgo.py`,
+   `pose/pose_graph.py`, `pose/loop_closure.py`, the second half of
+   `backends/walkaround.py`, about 1,100 lines of tests) runs only when a test
+   injects it. Remove it or put it behind a method.
+4. **Review leftovers.** R41 (the DA3 pack may install CPU-only torch on
+   Windows, unchecked), R42 (DA3 Large and Giant download inside the scan),
+   R43's renderer items (progress notes carry no job id), and the review's
+   test gaps for Vue components (no component harness yet).
+5. **Earlier plan items still open.** ChArUco board, snapshot relief with a
+   solid back, the finishing chain after crop and floor removal, Library and
+   Review tools, DA3 windows aligned on geometry. See OVERHAUL-PLAN.md.
+
+Open decisions for the owner (plan section 11): whether a printable ChArUco
+sheet is part of the product.
 
 ### Full review (2026-12-10)
 
 One independent reviewer read the whole app at `ede645a`:
 [research/full-review-2026-12-10.md](research/full-review-2026-12-10.md),
-4 high, 19 medium, 21 low, each with `path:line` and a confidence. Fixed so
-far: R1 (the Ciclop driver sent `G4P0`, which Horus refuses, so every move
-failed; `4efd69d`). The rest is untriaged. Also fixed the same day, from the
-owner: the live depth picker was covered by the error overlay after DA3
-failed to load, so V2 could not be picked again (`f2985be`); and pressing
-Connect for the Ciclop crashed the app, because Web Serial's Bluetooth listing
-tripped macOS's privacy check (`144bb6d`). With that fixed, the owner's real
-Ciclop connected (Horus 0.2 over a CH340 adapter) and jogged 10 degrees and
-back: the first hardware check of the port pick, the handshake, and moves.
+4 high, 19 medium, 21 low. All of the high and medium findings are fixed, and
+most of the low ones, except R41 and R42 above. R31 (no 3MF from installers)
+is fixed by putting lib3mf in the walk extra wherever it has a wheel (every
+installer but arm64 Linux). The doc drift in section 6 is corrected, the large
+files in section 4 are split, and the test gaps in section 5 have tests except
+the Vue components. Two things the review did not catch were found on the way:
+`scripts/check-bundle.py` imported scipy, which installers do not ship, so the
+release gate would have failed everywhere; and an empty-platform calibration
+was trusted as measured by the turntable engine.
 
 ### Owner's bug report (2026-12-10)
 
@@ -822,7 +805,8 @@ monocle-scan-*/frames` for reproducing a scan without a webcam.
   loads real Depth Anything V2 or ISNet weights (see sidecar/README.md). Run
   any sidecar tier alone on this machine, never next to another model job or a
   big build.
-  As of 2026-12-10: desktop 289 tests, protocol 11, sidecar fast tier 449.
+  As of 2026-12-11: desktop 414 tests, protocol 13, sidecar fast tier 531,
+  walk tier 14.
 - `.github/workflows/ci.yml` runs typecheck/test/format/build on push and PR.
 - `.github/workflows/release.yml` builds installers for macOS (Apple Silicon
   only), Windows x64, and Linux AppImage (x64 + arm64) on a `v*.*.*` tag;
