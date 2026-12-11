@@ -156,6 +156,15 @@ export function isCancelError(raw: string): boolean {
 }
 
 /**
+ * What to show for a reconstruction or import that rejected: null for a user
+ * cancel, which is not a failure, else one plain sentence.
+ */
+export function reconstructFailure(cause: unknown, context: ErrorContext = {}): string | null {
+  const message = cause instanceof Error ? cause.message : String(cause)
+  return isCancelError(message) ? null : humanReconstructError(message, context)
+}
+
+/**
  * Turn a failed camera start into one sentence. getUserMedia rejects with a
  * DOMException whose name says what went wrong; its message is browser text
  * ("Permission denied", "Requested device not found") or empty.

@@ -6,6 +6,7 @@ import {
   humanDeviceError,
   humanReconstructError,
   isDa3CancelMessage,
+  reconstructFailure,
   unwrapIpcError,
 } from './errors'
 
@@ -185,5 +186,22 @@ describe('humanCameraError', () => {
     expect(humanCameraError({ name: 'NotFoundError' })).toMatch(/not connected/)
     expect(humanCameraError(new Error(''))).toBe('The camera did not start.')
     expect(humanCameraError(new Error('odd'))).toBe('The camera did not start: odd')
+  })
+})
+
+describe('reconstructFailure', () => {
+  it('reads a user cancel as no failure at all', () => {
+    expect(reconstructFailure(new Error('[cancelled] cancelled'))).toBeNull()
+  })
+
+  it('humanizes a typed failure, from an Error or a bare string', () => {
+    expect(reconstructFailure(new Error('[bad-media] unreadable'))).toMatch(/could not be read/)
+    expect(reconstructFailure('[no-frames] none')).toMatch(/No frames to reconstruct/)
+  })
+
+  it('passes the capture context through to the advice', () => {
+    expect(reconstructFailure(new Error('[too-few-frames] 2'), { onTurntable: true })).toMatch(
+      /Let the turntable finish/,
+    )
   })
 })
