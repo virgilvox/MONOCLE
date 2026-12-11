@@ -242,6 +242,7 @@ onBeforeUnmount(() => session.dispose())
             :camera="camera"
             :can-live="live.canLive.value"
             :live-enabled="live.liveEnabled.value"
+            :live-error="live.liveError.value"
             @update:live-enabled="live.liveEnabled.value = $event"
           />
         </section>

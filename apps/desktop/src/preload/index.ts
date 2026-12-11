@@ -44,7 +44,7 @@ const api: MonocleApi = {
     stageFrame: (request) => ipcRenderer.invoke(Channel.SessionStageFrame, request),
     end: (sessionId) => ipcRenderer.invoke(Channel.SessionEnd, sessionId),
   },
-  chooseMedia: () => ipcRenderer.invoke(Channel.ChooseMedia),
+  chooseMedia: (kind) => ipcRenderer.invoke(Channel.ChooseMedia, kind),
   saveFile: (request) => ipcRenderer.invoke(Channel.SaveFile, request),
   exportArtifact: (request) => ipcRenderer.invoke(Channel.ExportArtifact, request),
   readArtifact: (request) => ipcRenderer.invoke(Channel.ReadArtifact, request),

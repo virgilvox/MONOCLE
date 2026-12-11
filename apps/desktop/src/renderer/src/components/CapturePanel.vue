@@ -26,6 +26,8 @@ const props = defineProps<{
   camera: ReturnType<typeof useCamera>
   canLive: boolean
   liveEnabled: boolean
+  /** Why the live preview stopped mid-scan, if it did. */
+  liveError?: string | null
 }>()
 const emit = defineEmits<{ 'update:liveEnabled': [value: boolean] }>()
 
@@ -192,6 +194,10 @@ const scanTitle = computed(() => {
             </span>
           </div>
           <p class="faint hint">Sharp, well-spaced frames are kept on their own.</p>
+          <p v-if="props.liveError" class="warn small" role="status">
+            The live preview stopped ({{ props.liveError }}). The scan keeps going; build the model
+            when you finish.
+          </p>
           <p v-if="setup.liveDepthCamera && depth.stageError.value" class="warn small" role="alert">
             No depth for the last frame: {{ depth.stageError.value }}
           </p>

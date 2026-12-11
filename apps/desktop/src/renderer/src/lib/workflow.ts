@@ -30,11 +30,13 @@ export function stepsFor(usesCamera: boolean): StepKey[] {
 
 /**
  * Where the work is now. A camera preset starts on Capture. A scan in
- * progress stays there; a reconstruction, its result, or its failure moves to
- * Result. A failure used to fall back to Capture, where its message is not
- * shown, so a failed run looked like one that ended with nothing.
+ * progress stays there whatever else happened, since its controls are there;
+ * a reconstruction, its result, or its failure moves to Result. A failure
+ * used to fall back to Capture, where its message is not shown, so a failed
+ * run looked like one that ended with nothing.
  */
 export function currentStep(facts: WorkflowFacts): StepKey {
+  if (facts.scanning && facts.usesCamera) return 'capture'
   if (facts.reconstructing || facts.hasResult || facts.hasError) return 'result'
   if (facts.usesCamera) return 'capture'
   return 'result'

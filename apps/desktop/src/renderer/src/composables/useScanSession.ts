@@ -11,6 +11,7 @@ import { useCamera } from './useCamera'
 import { useCaptureLoop } from './useCaptureLoop'
 import type { CiclopRun } from './useCiclopRun'
 import type { DepthSensor } from './useDepthSensor'
+import type { MediaKind } from '../../../shared/ipc'
 import { useCaptureStore } from '../stores/capture'
 import { useEngineStore } from '../stores/engine'
 
@@ -171,9 +172,9 @@ export function createScanSession(options: ScanSessionOptions) {
     await capture.runSyntheticTest()
   }
 
-  async function importMedia(): Promise<void> {
+  async function importMedia(kind: MediaKind): Promise<void> {
     engine.resetProgress()
-    await capture.importMedia()
+    await capture.importMedia(kind)
   }
 
   async function cancelReconstruct(): Promise<void> {

@@ -73,9 +73,16 @@ export interface CiclopCalibrateRequest {
  * dialog-approved path, so a compromised renderer cannot point the sidecar at an
  * arbitrary file.
  */
+/** What the user imports: one video file, or a folder (photos or a depth recording). */
+export type MediaKind = 'video' | 'folder'
+
+export function isMediaKind(value: unknown): value is MediaKind {
+  return value === 'video' || value === 'folder'
+}
+
 export interface ChosenMedia {
   token: string
-  kind: 'video' | 'folder'
+  kind: MediaKind
 }
 
 /** Ingest a chosen video/folder (by token) into a fresh session's frames dir. */
@@ -249,7 +256,9 @@ export interface MonocleApi {
   }
 
   /** Open a picker for a video file or an image folder. Resolves null if cancelled. */
-  chooseMedia(): Promise<ChosenMedia | null>
+  /** Windows and Linux cannot offer files and folders in one dialog, so the
+   * user says which first. */
+  chooseMedia(kind: MediaKind): Promise<ChosenMedia | null>
   /** Prompt for a save location and write bytes. Resolves the path or null. */
   saveFile(request: SaveFileRequest): Promise<string | null>
   /** Copy a sidecar-written artifact to a user-chosen path. Resolves it or null. */

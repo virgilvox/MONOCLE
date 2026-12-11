@@ -370,8 +370,31 @@ describe('what moves during the scan', () => {
     try {
       const store = useCaptureStore()
       store.setMotion('object')
-      await store.importMedia()
+      await store.importMedia('video')
+      expect(window.api.chooseMedia).toHaveBeenCalledWith('video')
       expect(reconstruct).toHaveBeenCalledWith(expect.objectContaining({ motion: 'camera' }))
+    } finally {
+      dropApi()
+    }
+  })
+
+  it('keeps the earlier capture when an import fails or is cancelled', async () => {
+    fakeApi()
+    try {
+      const store = useCaptureStore()
+      await store.beginScan()
+      await store.stageFrame(new Uint8Array([1]))
+      await store.endScan()
+      const prepare = window.api.sidecar.prepareMedia as ReturnType<typeof vi.fn>
+      prepare.mockRejectedValueOnce(new Error('[bad-media] That video could not be read'))
+      expect(await store.importMedia('video')).toBe(false)
+      expect(store.frameCount).toBe(1)
+      expect(store.sessionId).toBe('/tmp/s')
+      expect(store.reconstructError).toMatch(/could not be read/)
+      prepare.mockRejectedValueOnce(new Error('[cancelled] cancelled'))
+      expect(await store.importMedia('folder')).toBe(false)
+      expect(store.reconstructError).toBeNull()
+      expect(store.frameCount).toBe(1)
     } finally {
       dropApi()
     }

@@ -39,13 +39,15 @@ describe('unwrapIpcError', () => {
 })
 
 describe('humanReconstructError', () => {
-  it('keeps the sidecar\'s in-app fix for a missing pack', () => {
+  it("keeps the sidecar's in-app fix for a missing pack", () => {
     expect(
       humanReconstructError(
         '[missing-component] Depth Anything 3 is not installed. Download it in Settings, or pick Depth Anything V2.',
       ),
     ).toBe('Depth Anything 3 is not installed. Download it in Settings, or pick Depth Anything V2.')
-    expect(humanReconstructError('[missing-component] pip install .[walk]')).toMatch(/not installed/)
+    expect(humanReconstructError('[missing-component] pip install .[walk]')).toMatch(
+      /not installed/,
+    )
   })
 
   it('picks guidance from a typed failure before matching words', () => {

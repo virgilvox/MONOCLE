@@ -148,3 +148,9 @@ export function humanDa3InstallError(raw: string): string {
   if (!detail) return 'The pack install failed.'
   return `The pack install failed: ${detail}`
 }
+
+/** True when a job failed because the user cancelled it (typed by the sidecar
+ * or main as `[cancelled]`), whatever its message says. */
+export function isCancelError(raw: string): boolean {
+  return readErrorTag(unwrapIpcError(raw)).kind === 'cancelled'
+}

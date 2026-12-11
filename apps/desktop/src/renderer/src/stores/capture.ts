@@ -7,14 +7,14 @@ import type {
 } from '@monoclejs/protocol'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { humanReconstructError, type ErrorContext } from '../lib/errors'
+import { humanReconstructError, isCancelError, type ErrorContext } from '../lib/errors'
 import { formatFromPath, type MeshFormat } from '../lib/meshFormat'
 import { coerceOutput, DA3_BACKEND, GAUSSIAN_CHECKPOINT } from '../lib/outputs'
 import { DEFAULT_PRESET, SCAN_PRESETS, type Quality } from '../lib/presets'
 import { resolveScanBackend } from '../lib/scanEngine'
 import { useCiclopStore } from './ciclop'
 import { useEngineStore } from './engine'
-import type { ReconstructRequest } from '../../../shared/ipc'
+import type { MediaKind, ReconstructRequest } from '../../../shared/ipc'
 
 /** The dependency-free backend the pipeline smoke test runs. */
 const SYNTHETIC_BACKEND = 'synthetic'
@@ -381,7 +381,7 @@ export const useCaptureStore = defineStore('capture', () => {
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause)
       // A user cancel is not a failure: clear the busy state without a red error.
-      reconstructError.value = /cancel/i.test(message)
+      reconstructError.value = isCancelError(message)
         ? null
         : humanReconstructError(message, context)
     } finally {
@@ -396,12 +396,27 @@ export const useCaptureStore = defineStore('capture', () => {
    * The keyframe budget follows the preset's target (one frame for the snapshot
    * preset, up to a multi-view cap otherwise). Resolves true when a run started.
    */
-  async function importMedia(maxFrames?: number): Promise<boolean> {
-    const chosen = await window.api.chooseMedia()
+  async function importMedia(kind: MediaKind, maxFrames?: number): Promise<boolean> {
+    const chosen = await window.api.chooseMedia(kind)
     if (!chosen) return false
 
     importing.value = true
-    frameCount.value = 0
+    reconstructError.value = null
+    let staged: { sessionId: string; frameCount: number }
+    try {
+      const budget = maxFrames ?? (targetFrames.value > 0 ? targetFrames.value : 40)
+      staged = await window.api.sidecar.prepareMedia({ token: chosen.token, maxFrames: budget })
+    } catch (cause) {
+      // The earlier capture is untouched, so it can still be rebuilt.
+      const message = cause instanceof Error ? cause.message : String(cause)
+      reconstructError.value = isCancelError(message) ? null : humanReconstructError(message)
+      return false
+    } finally {
+      importing.value = false
+    }
+
+    // Only a successful import replaces the earlier capture and result.
+    frameCount.value = staged.frameCount
     laserStepCount.value = 0
     backgroundCount.value = 0
     emptySceneSkipped.value = false
@@ -411,22 +426,7 @@ export const useCaptureStore = defineStore('capture', () => {
     meshData.value = null
     meshFormat.value = 'stl'
     savedPath.value = null
-    reconstructError.value = null
-    try {
-      const budget = maxFrames ?? (targetFrames.value > 0 ? targetFrames.value : 40)
-      const staged = await window.api.sidecar.prepareMedia({
-        token: chosen.token,
-        maxFrames: budget,
-      })
-      sessionId.value = staged.sessionId
-      frameCount.value = staged.frameCount
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : String(cause)
-      reconstructError.value = /cancel/i.test(message) ? null : humanReconstructError(message)
-      return false
-    } finally {
-      importing.value = false
-    }
+    sessionId.value = staged.sessionId
 
     await runReconstruction()
     return true

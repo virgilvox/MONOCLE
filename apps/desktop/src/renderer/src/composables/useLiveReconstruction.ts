@@ -6,7 +6,7 @@
  */
 
 import { computed, ref } from 'vue'
-import { humanReconstructError } from '../lib/errors'
+import { humanReconstructError, isCancelError } from '../lib/errors'
 import { useCaptureStore } from '../stores/capture'
 
 export function useLiveReconstruction() {
@@ -14,6 +14,9 @@ export function useLiveReconstruction() {
 
   const liveEnabled = ref(false)
   const liveActive = ref(false)
+  /** Why the live preview stopped during the scan. The scan itself goes on, so
+   * this is a notice on the Scan step, not a failed reconstruction. */
+  const liveError = ref<string | null>(null)
   const liveMeshData = ref<Uint8Array | null>(null)
   const liveFrameCount = ref(0)
   let unsubMesh: (() => void) | null = null
@@ -45,6 +48,7 @@ export function useLiveReconstruction() {
     if (!sessionId) return
     const session = ++liveSession
     liveActive.value = true
+    liveError.value = null
     liveMeshData.value = null
     liveFrameCount.value = 0
     newestShown = 0
@@ -69,7 +73,7 @@ export function useLiveReconstruction() {
           unsubMesh = null
         }
         liveActive.value = false
-        if (!/cancel/i.test(message)) capture.reconstructError = humanReconstructError(message)
+        if (!isCancelError(message)) liveError.value = humanReconstructError(message)
       })
   }
 
@@ -108,6 +112,7 @@ export function useLiveReconstruction() {
   return {
     liveEnabled,
     liveActive,
+    liveError,
     liveMeshData,
     liveFrameCount,
     canLive,

@@ -250,8 +250,7 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
     try {
       return await withTimeout(request, RECONSTRUCT_TIMEOUT_MS)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (message.includes('timed out')) {
+      if (error instanceof JobTimeout) {
         this.emit('log', {
           level: 'error',
           message: `${label} timed out; restarting the inference engine`,
@@ -467,9 +466,12 @@ export function childTransport(
   }
 }
 
+/** Our own timeout, told apart by type: a sidecar error may also say "timed out". */
+class JobTimeout extends Error {}
+
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms)
+    const timer = setTimeout(() => reject(new JobTimeout(`timed out after ${ms}ms`)), ms)
     promise.then(
       (value) => {
         clearTimeout(timer)

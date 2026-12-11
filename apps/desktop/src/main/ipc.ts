@@ -7,6 +7,7 @@ import {
   type ExportArtifactRequest,
   type ImportMediaRequest,
   type ImportMediaResult,
+  isMediaKind,
   type CiclopCalibrateRequest,
   type LiveReconstructRequest,
   type ReadArtifactRequest,
@@ -110,20 +111,23 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     })
   })
 
-  handleTrusted(Channel.ChooseMedia, async (): Promise<ChosenMedia | null> => {
-    // One picker for both a video file and an image folder. macOS allows the two
-    // properties together; elsewhere the user picks a file. The kind is decided
-    // from the chosen path, not the dialog, so it is always correct.
-    const { canceled, filePaths } = await dialog.showOpenDialog({
-      title: 'Choose a video or image folder',
-      properties: ['openFile', 'openDirectory'],
-      filters: [
-        {
-          name: 'Video or images',
-          extensions: ['mp4', 'mov', 'mkv', 'avi', 'webm', 'png', 'jpg', 'jpeg', 'webp', 'bmp'],
-        },
-      ],
-    })
+  handleTrusted(Channel.ChooseMedia, async (event, kind: unknown): Promise<ChosenMedia | null> => {
+    // The renderer says which it wants: Windows and Linux cannot show one
+    // dialog that picks both a file and a folder (they show a folder picker).
+    // The kind returned is still read from the chosen path, so it is correct.
+    if (!isMediaKind(kind)) throw new Error('chooseMedia expects "video" or "folder"')
+    const options: Electron.OpenDialogOptions =
+      kind === 'video'
+        ? {
+            title: 'Choose a video',
+            properties: ['openFile'],
+            filters: [{ name: 'Video', extensions: ['mp4', 'mov', 'mkv', 'avi', 'webm'] }],
+          }
+        : {
+            title: 'Choose a folder of photos, or a depth recording',
+            properties: ['openDirectory'],
+          }
+    const { canceled, filePaths } = await openDialog(event, options)
     const chosen = canceled ? undefined : filePaths[0]
     if (!chosen) return null
     const path = await realpath(chosen)
@@ -189,23 +193,19 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     return supervisor.cancel(kinds)
   })
 
-  handleTrusted(Channel.SaveFile, async (_event, request: SaveFileRequest) => {
-    const { canceled, filePath } = await dialog.showSaveDialog({
-      defaultPath: request.defaultName,
-    })
+  handleTrusted(Channel.SaveFile, async (event, request: SaveFileRequest) => {
+    const { canceled, filePath } = await saveDialog(event, { defaultPath: request.defaultName })
     if (canceled || !filePath) return null
     await writeFile(filePath, request.data)
     savedPaths.add(filePath)
     return filePath
   })
 
-  handleTrusted(Channel.ExportArtifact, async (_event, request: ExportArtifactRequest) => {
+  handleTrusted(Channel.ExportArtifact, async (event, request: ExportArtifactRequest) => {
     // Guard the source path the same way ReadArtifact does: the renderer must
     // not be able to copy arbitrary files off disk to a user-chosen location.
     const source = await assertUnderTmp(request.sourcePath)
-    const { canceled, filePath } = await dialog.showSaveDialog({
-      defaultPath: request.defaultName,
-    })
+    const { canceled, filePath } = await saveDialog(event, { defaultPath: request.defaultName })
     if (canceled || !filePath) return null
     // The COLMAP output is a directory, not a file; copy it recursively. Every
     // other artifact is a single file.
@@ -264,4 +264,22 @@ function broadcast(channel: string, payload: unknown): void {
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(channel, payload)
   }
+}
+
+// Dialogs are attached to the window that asked, so it cannot be used (and a
+// scan cannot be started) while one is open.
+function openDialog(
+  event: Electron.IpcMainInvokeEvent,
+  options: Electron.OpenDialogOptions,
+): Promise<Electron.OpenDialogReturnValue> {
+  const window = BrowserWindow.fromWebContents(event.sender)
+  return window ? dialog.showOpenDialog(window, options) : dialog.showOpenDialog(options)
+}
+
+function saveDialog(
+  event: Electron.IpcMainInvokeEvent,
+  options: Electron.SaveDialogOptions,
+): Promise<Electron.SaveDialogReturnValue> {
+  const window = BrowserWindow.fromWebContents(event.sender)
+  return window ? dialog.showSaveDialog(window, options) : dialog.showSaveDialog(options)
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Icon from './Icon.vue'
+import type { MediaKind } from '../../../shared/ipc'
 
 defineProps<{
   /** True while the sidecar is decoding and selecting keyframes. */
@@ -11,7 +12,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-  import: []
+  import: [kind: MediaKind]
   cancel: []
 }>()
 </script>
@@ -20,15 +21,20 @@ const emit = defineEmits<{
   <section class="panel import">
     <h2>Or import</h2>
     <div class="stack">
-      <button
-        v-if="!importing"
-        :disabled="!ready || reconstructing"
-        title="A video, a folder of photos, or a Stray Scanner or TUM depth recording"
-        @click="emit('import')"
-      >
-        <Icon name="import" :size="15" />
-        Video, photos, or depth recording
-      </button>
+      <template v-if="!importing">
+        <button :disabled="!ready || reconstructing" @click="emit('import', 'video')">
+          <Icon name="import" :size="15" />
+          A video
+        </button>
+        <button
+          :disabled="!ready || reconstructing"
+          title="A folder of photos, or a Stray Scanner, TUM or ETH3D depth recording"
+          @click="emit('import', 'folder')"
+        >
+          <Icon name="import" :size="15" />
+          A folder of photos or a depth recording
+        </button>
+      </template>
       <template v-else>
         <!-- Decoding and keyframe selection can take a while on a long video, so
              show a live busy state, not just a relabeled button. -->

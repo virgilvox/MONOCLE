@@ -27,6 +27,8 @@ describe('workflow', () => {
 
   it('stays on the result step after a failed run, where its message is shown', () => {
     expect(currentStep({ ...idle, frameCount: 30, hasError: true })).toBe('result')
+    // A scan in progress keeps its controls on screen, even with an old error.
+    expect(currentStep({ ...idle, scanning: true, hasError: true })).toBe('capture')
   })
 
   it('sends a preset without the camera straight to the result step', () => {
