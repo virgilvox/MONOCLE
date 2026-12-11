@@ -239,8 +239,30 @@ def _resolve_checkpoint(checkpoint: str | None) -> str:
     """
     request = checkpoint or os.environ.get("MONOCLE_DA3_CKPT")
     if not request:
-        return _DEFAULT_DA3_CHECKPOINT
-    return _DA3_CHECKPOINTS.get(request.lower(), request)
+        return _local_copy(_DEFAULT_DA3_CHECKPOINT)
+    return _local_copy(_DA3_CHECKPOINTS.get(request.lower(), request))
+
+
+def _local_copy(repo_id: str) -> str:
+    """The local weights folder in MONOCLE_DA3_CKPT when it holds ``repo_id``.
+
+    The app always asks for a size ("base"), and the app's DA3 pack puts the
+    DA3-BASE weights in a local folder named by MONOCLE_DA3_CKPT. Without this
+    the size won, the pack's weights sat unused, and a machine without a Hub
+    cache downloaded 540 MB at scan time. The folder's config.json names the
+    model ("da3-base"), which is how a folder is matched to a repo id.
+    """
+    import json
+
+    folder = os.environ.get("MONOCLE_DA3_CKPT")
+    if not folder:
+        return repo_id
+    config = Path(folder) / "config.json"
+    try:
+        name = str(json.loads(config.read_text(encoding="utf-8")).get("model_name", ""))
+    except (OSError, ValueError):
+        return repo_id
+    return folder if name and f"depth-anything/{name.upper()}" == repo_id else repo_id
 
 
 def _load_da3_model(torch: Any, device: str, dtype: str, checkpoint: str | None = None) -> Any:

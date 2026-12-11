@@ -28,7 +28,11 @@ depth = [
 reconstruct = [
   "numpy>=1.26",
   "torch>=2.3",
-  "open3d>=0.18",
+  # Below 0.20: Open3D 0.20.0's ScalableTSDFVolume fuses nothing on macOS 12
+  # (a flat plane at 1 m gives 0 triangles where 0.19 gives 16k), so every scan
+  # came out empty once a DA3 pack had pulled it in. Raise only after the TSDF
+  # tests pass on the new version.
+  "open3d>=0.18,<0.20",
   "trimesh>=4.5",
   "lib3mf>=2.5",
 ]
@@ -47,7 +51,8 @@ walk = [
   # macosx_11 wheel, not a macosx_13-only opencv 4.11+/5.0 wheel.
   "opencv-contrib-python>=4.10,<4.11",
   "huggingface_hub>=0.24",
-  "open3d>=0.18",
+  # See the note in `reconstruct`: Open3D 0.20 fuses nothing on macOS 12.
+  "open3d>=0.18,<0.20",
   "trimesh>=4.5",
 ]
 # Colored 3MF export for 3D printing. Kept out of the base `depth`/`walk` extras
@@ -75,7 +80,8 @@ multiview = [
   "numpy>=1.26",
   "torch>=2.3",
   "torchvision>=0.18",
-  "open3d>=0.18",
+  # See the note in `reconstruct`: Open3D 0.20 fuses nothing on macOS 12.
+  "open3d>=0.18,<0.20",
   "trimesh>=4.5",
   "lib3mf>=2.5",
   "opencv-contrib-python>=4.10,<4.11",

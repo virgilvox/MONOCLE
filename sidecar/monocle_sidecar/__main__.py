@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import sys
 
+from .extra_site import add_extra_site
 from .rpc import FramedStream
 from .server import build_server
 
@@ -26,6 +27,9 @@ def main() -> None:
     # the entry point before the first heavy import, protects every path uniformly.
     os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
     os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+    # The DA3 pack goes after the interpreter's own packages, before anything
+    # heavy is imported (see extra_site).
+    add_extra_site()
 
     saved_stdout_fd = os.dup(1)
     writer = os.fdopen(saved_stdout_fd, "wb")

@@ -69,7 +69,7 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
     // Extra environment for the child, merged over process.env. Points the sidecar
     // at bundled assets (e.g. MONOCLE_DA2_ONNX) without a global env. A function is
     // re-evaluated at every launch, so an on-demand pack installed after startup
-    // (the DA3 stack under PYTHONPATH) takes effect on the next restart.
+    // (the DA3 stack on MONOCLE_EXTRA_SITE) takes effect on the next restart.
     private readonly extraEnv: NodeJS.ProcessEnv | (() => NodeJS.ProcessEnv) = {},
   ) {
     super()
@@ -146,7 +146,7 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
   /**
    * Stop and start the sidecar so it respawns with a freshly-evaluated
    * environment. Used after the DA3 pack installs, so the new process sees the
-   * pack's torch on PYTHONPATH.
+   * pack's torch on its import path.
    */
   async restart(): Promise<void> {
     await this.stop()

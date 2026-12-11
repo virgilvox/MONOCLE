@@ -69,3 +69,24 @@ def test_resolve_checkpoint_maps_sizes_and_passes_through(monkeypatch):
     assert _resolve_checkpoint(None) == "depth-anything/DA3-LARGE"
     # An explicit request wins over the env var.
     assert _resolve_checkpoint("base") == "depth-anything/DA3-BASE"
+
+
+def test_a_size_resolves_to_the_local_pack_holding_it(monkeypatch, tmp_path):
+    import json
+
+    from monocle_sidecar.backends.multiview import _resolve_checkpoint
+
+    (tmp_path / "config.json").write_text(json.dumps({"model_name": "da3-base"}))
+    monkeypatch.setenv("MONOCLE_DA3_CKPT", str(tmp_path))
+    # The app asks for "base"; the pack's local copy answers it.
+    assert _resolve_checkpoint("base") == str(tmp_path)
+    assert _resolve_checkpoint(None) == str(tmp_path)
+    # Another size still comes from the Hub.
+    assert _resolve_checkpoint("large") == "depth-anything/DA3-LARGE"
+
+
+def test_a_local_folder_without_a_readable_config_is_not_used_for_a_size(monkeypatch, tmp_path):
+    from monocle_sidecar.backends.multiview import _resolve_checkpoint
+
+    monkeypatch.setenv("MONOCLE_DA3_CKPT", str(tmp_path))
+    assert _resolve_checkpoint("base") == "depth-anything/DA3-BASE"

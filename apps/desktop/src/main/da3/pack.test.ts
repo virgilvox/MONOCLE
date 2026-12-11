@@ -112,15 +112,20 @@ describe('Da3Pack.env', () => {
     expect(pack(fsFor({})).env()).toEqual({})
   })
 
-  it('adds the pack to PYTHONPATH and points MONOCLE_DA3_CKPT at the weights', () => {
+  it('names the pack as an extra site and points MONOCLE_DA3_CKPT at the weights', () => {
     const env = pack(fsFor(installedEntries())).env()
-    expect(env.PYTHONPATH).toBe(pkgs)
+    expect(env.MONOCLE_EXTRA_SITE).toBe(pkgs)
     expect(env.MONOCLE_DA3_CKPT).toBe(modelDir)
   })
 
-  it('prepends the pack to an inherited PYTHONPATH so its torch wins', () => {
+  it('never puts the pack on PYTHONPATH, where its copies would shadow the interpreter', () => {
     const env = pack(fsFor(installedEntries())).env({ PYTHONPATH: '/other' })
-    expect(env.PYTHONPATH).toBe(`${pkgs}${delimiter}/other`)
+    expect(env.PYTHONPATH).toBeUndefined()
+  })
+
+  it('appends the pack to an inherited extra site', () => {
+    const env = pack(fsFor(installedEntries())).env({ MONOCLE_EXTRA_SITE: '/other' })
+    expect(env.MONOCLE_EXTRA_SITE).toBe(`/other${delimiter}${pkgs}`)
   })
 })
 

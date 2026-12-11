@@ -53,7 +53,7 @@ if (existsSync(da2Model)) sidecarEnv.MONOCLE_DA2_ONNX = da2Model
 if (existsSync(join(da3Ckpt, 'model.safetensors'))) sidecarEnv.MONOCLE_DA3_CKPT = da3Ckpt
 
 // The optional Depth Anything 3 pack lives in writable app-data, installed on
-// demand. When present it adds torch to PYTHONPATH and points MONOCLE_DA3_CKPT at
+// demand. When present the sidecar appends it to its import path and MONOCLE_DA3_CKPT points at
 // its weights; when absent it contributes nothing.
 const da3Pack = new Da3Pack(join(app.getPath('userData'), 'da3'), python.path, sidecarDir, {
   platform: process.platform,

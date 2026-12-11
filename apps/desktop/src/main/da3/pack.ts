@@ -26,9 +26,9 @@ import {
  * bundle itself is read-only and, on macOS, signed). Two pieces land there: the
  * multi-view Python packages under `site-packages/` (installed with the bundled
  * interpreter's pip, so the wheels match this exact platform and arch), and the
- * DA3-BASE weights under `models/da3-base/`. When both are present the app adds
- * the pack to the sidecar's PYTHONPATH and points MONOCLE_DA3_CKPT at the weights,
- * so DA3 runs with no change to the shipped interpreter.
+ * DA3-BASE weights under `models/da3-base/`. When both are present the sidecar
+ * appends the pack to its import path (see env) and MONOCLE_DA3_CKPT points at
+ * the weights, so DA3 runs with no change to the shipped interpreter.
  *
  * Downloads are pinned and verified: the weights come from a fixed DA3-BASE
  * revision, each file's sha256 is checked while it streams, and the install
@@ -161,13 +161,19 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
   /**
    * Environment additions that make the pack visible to the sidecar. Empty when
    * the pack is not installed, so the sidecar env is untouched until DA3 exists.
-   * PYTHONPATH is prepended to any inherited value so the pack's torch wins.
+   *
+   * The pack goes on MONOCLE_EXTRA_SITE, not PYTHONPATH: the sidecar appends it
+   * after the interpreter's own packages (monocle_sidecar/extra_site.py). pip
+   * --target installs every dependency into the pack again, and on PYTHONPATH
+   * those copies replaced the tested ones; the pack's Open3D 0.20 fused every
+   * scan to an empty mesh. Appended, the pack only adds what is missing (torch,
+   * the DA3 runtime).
    */
   env(inherited: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
     if (!this.isInstalled()) return {}
-    const existing = inherited.PYTHONPATH
+    const existing = inherited.MONOCLE_EXTRA_SITE
     return {
-      PYTHONPATH: existing ? `${this.pkgsDir}${delimiter}${existing}` : this.pkgsDir,
+      MONOCLE_EXTRA_SITE: existing ? `${existing}${delimiter}${this.pkgsDir}` : this.pkgsDir,
       MONOCLE_DA3_CKPT: this.modelDir,
     }
   }
