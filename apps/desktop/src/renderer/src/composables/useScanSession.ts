@@ -68,6 +68,8 @@ export function createScanSession(options: ScanSessionOptions) {
   const ciclopMode = (): 'turntable' | 'laser' | null => options.ciclop?.mode() ?? null
 
   async function startCamera(deviceId: string | undefined): Promise<void> {
+    // A denial needs no check here: start then fails with NotAllowedError,
+    // which the camera turns into the privacy settings message.
     await window.api.requestCameraAccess()
     await options.camera.start(deviceId ?? options.preferredCamera?.(), options.cameraSize?.())
   }

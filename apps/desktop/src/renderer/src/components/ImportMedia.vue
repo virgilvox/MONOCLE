@@ -9,6 +9,8 @@ defineProps<{
   reconstructing: boolean
   /** True when the inference engine is ready to accept a job. */
   ready: boolean
+  /** The depth recording scanner: the import is the whole capture step. */
+  recordingOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -19,9 +21,19 @@ const emit = defineEmits<{
 
 <template>
   <section class="panel import">
-    <h2>Or import</h2>
+    <h2>{{ recordingOnly ? 'Import a recording' : 'Or import' }}</h2>
     <div class="stack">
-      <template v-if="!importing">
+      <template v-if="!importing && recordingOnly">
+        <button class="cta" :disabled="!ready || reconstructing" @click="emit('import', 'folder')">
+          <Icon name="import" :size="15" />
+          Choose the recording folder
+        </button>
+        <p class="faint hint">
+          A Stray Scanner export from an iPhone with LiDAR, or a TUM or ETH3D RGB-D folder. The
+          model is built as soon as it is read.
+        </p>
+      </template>
+      <template v-else-if="!importing">
         <button :disabled="!ready || reconstructing" @click="emit('import', 'video')">
           <Icon name="import" :size="15" />
           A video

@@ -15,6 +15,8 @@ import type { MachineProfile } from '../lib/capability'
 import { useDa3Store } from '../stores/da3'
 import { DA3_BACKEND, DA3_SIZES } from '../lib/outputs'
 import { QUALITY_TIERS, type Quality } from '../lib/presets'
+import { backendSettings } from '../lib/scanEngine'
+import { computed } from 'vue'
 
 // The DA3 backend needs the on-demand pack; annotate its option until it is
 // installed so picking it is never a silent dead end.
@@ -41,6 +43,8 @@ const props = defineProps<{
   hasOverrides: boolean
   locked: boolean
 }>()
+
+const reads = computed(() => backendSettings(props.effectiveBackend))
 
 const emit = defineEmits<{
   'backend-override': [id: string | null]
@@ -96,7 +100,7 @@ function onCheckpointChange(event: Event): void {
       </select>
     </label>
 
-    <label class="field">
+    <label v-if="reads.quality" class="field">
       <span class="faint">Quality</span>
       <select :value="quality" :disabled="locked" @change="onQualityChange">
         <option v-for="tier in QUALITY_TIERS" :key="tier.id" :value="tier.id">
@@ -106,6 +110,7 @@ function onCheckpointChange(event: Event): void {
     </label>
 
     <ComputeDeviceSelect
+      v-if="reads.device"
       :device="device"
       :profile="profile"
       :locked="locked"

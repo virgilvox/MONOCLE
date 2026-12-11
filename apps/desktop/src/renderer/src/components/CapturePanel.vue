@@ -37,6 +37,8 @@ const session = useScanSession()
 const setup = useSetupStore()
 const depth = injectDepthSensor()
 const ciclopMode = computed(() => setup.activeCiclopMode)
+// A recorded depth capture needs no camera and no scan: only the import.
+const depthImport = computed(() => setup.method === 'depth-import')
 
 const cameraActive = computed(() => props.camera.active.value)
 const turning = computed(
@@ -62,6 +64,7 @@ const scanTitle = computed(() => {
     <template v-if="!capture.scanning">
       <MethodLine />
       <DeviceSelect
+        v-if="!depthImport"
         :devices="camera.devices.value"
         :active-device-id="camera.activeDeviceId.value"
         :active="cameraActive"
@@ -78,7 +81,7 @@ const scanTitle = computed(() => {
 
       <DepthSensorPanel v-else-if="setup.liveDepthCamera" :camera-active="cameraActive" />
 
-      <section v-else class="panel">
+      <section v-else-if="!depthImport" class="panel">
         <h2>What moves</h2>
         <div class="stack">
           <MotionChoice
@@ -123,6 +126,7 @@ const scanTitle = computed(() => {
         :importing="capture.importing"
         :reconstructing="capture.reconstructing"
         :ready="engine.status === 'ready'"
+        :recording-only="depthImport"
         @import="session.importMedia"
         @cancel="session.cancelReconstruct"
       />

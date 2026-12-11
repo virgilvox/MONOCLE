@@ -33,11 +33,12 @@ function onPointSize(event: Event): void {
   <div class="toolbar">
     <!-- Everything sits right: the stage's view switch floats over the left. -->
     <div class="spacer"></div>
-    <div class="group modes">
+    <div class="group modes" role="group" aria-label="Display mode">
       <button
         v-for="m in MODES"
         :key="m.id"
         :class="{ active: m.id === props.mode }"
+        :aria-pressed="m.id === props.mode"
         @click="emit('update:mode', m.id)"
       >
         <Icon :name="m.icon" :size="14" />

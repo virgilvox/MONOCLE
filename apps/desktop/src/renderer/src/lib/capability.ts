@@ -71,29 +71,35 @@ const DEVICE_LABEL: Record<ComputeDevice, string> = {
  * Depth Anything 3 is the quality anchor but is only pleasant on a GPU; on CPU
  * the Depth Anything V2 walk-around is the faster path. The single-view snapshot
  * is always fast. Gaussian output needs the giant DA3 weights and real GPU
- * muscle, so it is unavailable off CUDA.
+ * muscle, so it is unavailable off CUDA. Depth Anything 3 is an optional
+ * download: until it is installed, no note promises it.
  */
-export function assessMethods(profile: MachineProfile): MethodCapability[] {
+export function assessMethods(profile: MachineProfile, da3Installed = true): MethodCapability[] {
   const device = profile.torchDevice
   const speed = SPEED_BY_DEVICE[device]
+  const walkNote =
+    speed.da3 === 'slow'
+      ? 'Masks the object and fuses it, with Depth Anything V2 on the CPU.'
+      : da3Installed
+        ? 'Masks the object and fuses it. Uses Depth Anything 3 on the GPU when the camera moves.'
+        : 'Masks the object and fuses it. Installing Depth Anything 3 (Advanced) improves scans where the camera moves.'
+  const da3Note = !da3Installed
+    ? 'The whole scene in one pass. Needs the Depth Anything 3 download in Advanced.'
+    : speed.da3 === 'slow'
+      ? 'The whole scene in one pass. Slow on this machine; expect minutes per scan.'
+      : 'The whole scene in one pass, with point cloud, splat, and COLMAP outputs.'
   return [
     {
       backend: 'depth-anything-v2-walk',
       label: 'Object scan',
       speed: speed.walk,
-      note:
-        speed.da3 === 'slow'
-          ? 'Masks the object and fuses it, with Depth Anything V2 on the CPU.'
-          : 'Masks the object and fuses it. Uses Depth Anything 3 on the GPU when the camera moves.',
+      note: walkNote,
     },
     {
       backend: 'depth-anything-3',
       label: 'Depth Anything 3 (whole scene)',
       speed: speed.da3,
-      note:
-        speed.da3 === 'slow'
-          ? 'The whole scene in one pass. Slow on this machine; expect minutes per scan.'
-          : 'The whole scene in one pass, with point cloud, splat, and COLMAP outputs.',
+      note: da3Note,
     },
     {
       backend: 'depth-anything-v2-small',

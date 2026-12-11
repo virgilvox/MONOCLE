@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RECOMMENDED_BACKEND } from './capability'
-import { engineLabel, objectScanDetail, resolveScanBackend } from './scanEngine'
+import { backendSettings, engineLabel, objectScanDetail, resolveScanBackend } from './scanEngine'
 
 // The preset cards and the capture store both call resolveScanBackend, so these
 // tests pin the one rule that decides which engine actually runs.
@@ -72,5 +72,13 @@ describe('objectScanDetail', () => {
     expect(objectScanDetail(true, true)).toMatch(/Depth Anything 3 on your GPU/)
     expect(objectScanDetail(true, false)).toBe('Depth Anything V2')
     expect(objectScanDetail(false, true)).toBe('Depth Anything V2')
+  })
+})
+
+describe('backendSettings', () => {
+  it('offers only the settings a backend reads', () => {
+    expect(backendSettings('depth-anything-v2-walk')).toEqual({ quality: false, device: false })
+    expect(backendSettings('depth-anything-3')).toEqual({ quality: true, device: true })
+    expect(backendSettings('ciclop-laser')).toEqual({ quality: true, device: false })
   })
 })

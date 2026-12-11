@@ -66,3 +66,16 @@ export function objectScanDetail(gpu: boolean, da3Installed: boolean): string {
     ? 'Depth Anything 3 on your GPU when the camera moves; Depth Anything V2 when the object turns'
     : 'Depth Anything V2'
 }
+
+/**
+ * Which Advanced settings a backend reads. The Object scan (and the turntable
+ * and depth camera scans it runs) sizes its own fusion grid and never reaches
+ * the triangle caps the quality tiers set, and only standalone Depth Anything 3
+ * picks a compute device; a control that changes nothing is hidden.
+ */
+export function backendSettings(backend: string): { quality: boolean; device: boolean } {
+  return {
+    quality: backend !== TURNED_OBJECT_BACKEND,
+    device: backend === 'depth-anything-3',
+  }
+}

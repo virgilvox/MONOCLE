@@ -113,6 +113,7 @@ function onDismiss(): void {
       <div
         class="progress"
         role="progressbar"
+        aria-label="Update download"
         :aria-valuenow="percent"
         aria-valuemin="0"
         aria-valuemax="100"

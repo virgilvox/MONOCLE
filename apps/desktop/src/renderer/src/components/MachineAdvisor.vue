@@ -7,6 +7,7 @@ import {
   type MachineProfile,
   type SpeedTier,
 } from '../lib/capability'
+import { useDa3Store } from '../stores/da3'
 
 const props = defineProps<{
   profile: MachineProfile
@@ -15,7 +16,8 @@ const props = defineProps<{
 }>()
 
 const summary = computed(() => describeMachine(props.profile))
-const methods = computed(() => assessMethods(props.profile))
+const da3 = useDa3Store()
+const methods = computed(() => assessMethods(props.profile, da3.installed))
 const live = computed(() => livePreviewSupport(props.profile))
 
 const SPEED_LABEL: Record<SpeedTier, string> = {

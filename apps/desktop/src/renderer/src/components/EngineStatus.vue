@@ -51,8 +51,8 @@ const dotState = computed<Status>(
         </button>
       </div>
       <p class="faint hint">
-        The Python sidecar runs Depth Anything and fusion. It needs its dependencies installed; see
-        sidecar/README.
+        The engine turns captured frames into a model. If it stays stopped after Start, reinstalling
+        MONOCLE restores it.
       </p>
       <div v-if="logs.length" class="log mono">
         <div v-for="(line, index) in logs.slice(-6)" :key="index" :class="line.level">

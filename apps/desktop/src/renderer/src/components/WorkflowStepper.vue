@@ -3,7 +3,8 @@
  * The scan workflow as a row of steps that is also the sidebar's navigation:
  * the shown step's controls are the only ones on screen. Completed steps carry
  * a check and the step where the work is wears the accent, so the row reads
- * as progress as well as tabs.
+ * as progress as well as navigation. It is a nav of buttons, not tabs: there
+ * are no tab panels, and aria-current marks the step on screen.
  */
 import Icon from './Icon.vue'
 import type { IconName } from './icons/registry'
@@ -19,18 +20,25 @@ export interface Step {
 
 defineProps<{ steps: Step[]; shown: string }>()
 const emit = defineEmits<{ show: [key: string] }>()
+
+// Read out with each step, since the check and accent are only visual.
+const STATE_LABEL: Record<StepState, string> = {
+  done: 'done',
+  active: 'in progress',
+  upcoming: 'not started',
+}
 </script>
 
 <template>
-  <div class="stepper" role="tablist" aria-label="Scan workflow">
+  <nav class="stepper" aria-label="Scan workflow">
     <button
       v-for="(step, index) in steps"
       :key="step.key"
       type="button"
-      role="tab"
       class="step"
       :class="[`is-${step.state}`, { 'is-shown': step.key === shown }]"
-      :aria-selected="step.key === shown"
+      :aria-current="step.key === shown ? 'step' : undefined"
+      :aria-label="`${step.label}, ${STATE_LABEL[step.state]}`"
       @click="emit('show', step.key)"
     >
       <span class="node" aria-hidden="true">
@@ -42,7 +50,7 @@ const emit = defineEmits<{ show: [key: string] }>()
         >{{ step.label }}</span
       >
     </button>
-  </div>
+  </nav>
 </template>
 
 <style scoped>

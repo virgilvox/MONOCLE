@@ -110,14 +110,15 @@ export const LIVE_DEPTH_MODELS: readonly LiveDepthModelConfig[] = [V2, V3]
 
 /**
  * What the preview says when a model's files are missing. Installers ship both
- * models, so this is a development checkout that has not fetched them; the
- * other model may still work, and the picker stays usable to go back.
+ * models, so a damaged install is the likely cause (a development checkout
+ * fetches them with `pnpm fetch:models`, see the README); the other model may
+ * still work, and the picker stays usable to go back.
  */
 export function missingModelMessage(model: LiveDepthModel): string {
   const missing = liveDepthModelConfig(model)
   const other = LIVE_DEPTH_MODELS.find((config) => config.id !== missing.id)
-  const back = other ? `Switch back to ${other.label}, or run` : 'Run'
-  return `${missing.label} is not installed here. ${back} pnpm fetch:models to download it.`
+  const back = other ? ` Switch back to ${other.label}.` : ''
+  return `${missing.label} is not installed in this copy of MONOCLE.${back} Reinstalling MONOCLE restores it.`
 }
 
 /**

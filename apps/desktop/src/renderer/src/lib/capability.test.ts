@@ -52,6 +52,14 @@ describe('RECOMMENDED_BACKEND', () => {
 })
 
 describe('assessMethods', () => {
+  it('does not promise Depth Anything 3 before it is installed', () => {
+    const methods = assessMethods(cudaBox, false)
+    const walk = methods.find((m) => m.backend === 'depth-anything-v2-walk')!
+    const da3 = methods.find((m) => m.backend === 'depth-anything-3')!
+    expect(walk.note).not.toContain('Uses Depth Anything 3')
+    expect(da3.note).toContain('Needs the Depth Anything 3 download')
+  })
+
   it('rates DA3 slow on CPU and fast on CUDA, with a heads-up note', () => {
     const cpu = assessMethods(cpuBox).find((m) => m.backend === 'depth-anything-3')!
     expect(cpu.speed).toBe('slow')
