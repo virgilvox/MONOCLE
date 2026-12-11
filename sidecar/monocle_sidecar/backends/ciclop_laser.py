@@ -127,17 +127,20 @@ def mesh_cloud(cloud: ScanCloud, quality: str, want_color: bool, points_path: Pa
     pcd.points = o3d.utility.Vector3dVector(cloud.points / 1000.0)
     if want_color and cloud.colors is not None:
         pcd.colors = o3d.utility.Vector3dVector(cloud.colors.astype(np.float64) / 255.0)
+    # Each point's direction to the camera that saw it rides in the normals
+    # slot through the downsample (which averages it per voxel) and the
+    # outlier pass, so it still matches each point afterwards.
+    pcd.normals = o3d.utility.Vector3dVector(cloud.views())
     pcd = pcd.voxel_down_sample(VOXEL_M)
     pcd, _ = pcd.remove_statistical_outlier(nb_neighbors=20, std_ratio=2.0)
+    views = np.asarray(pcd.normals).copy()
 
-    # Normals point away from the turntable axis: the scanner only sees outer
-    # surfaces, so outward from the axis is outward from the object.
+    # Normals face the camera that saw each point: the camera only sees
+    # surface that faces it. Away from the axis would leave a flat top's
+    # vertical normals to chance, and Poisson doubles the surface there.
     pcd.estimate_normals(o3d.geometry.KDTreeSearchParamHybrid(radius=NORMAL_RADIUS_M, max_nn=30))
-    points = np.asarray(pcd.points)
     normals = np.asarray(pcd.normals)
-    radial = points.copy()
-    radial[:, 2] = 0.0
-    flip = np.einsum("ij,ij->i", normals, radial) < 0
+    flip = np.einsum("ij,ij->i", normals, views) < 0
     normals[flip] *= -1.0
     pcd.normals = o3d.utility.Vector3dVector(normals)
 

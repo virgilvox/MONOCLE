@@ -126,3 +126,38 @@ def test_only_the_chosen_lasers_are_used() -> None:
     cal = nominal(960, 1280)
     cloud = scan_points(synthetic_scan(cal, Cylinder(), steps=8), cal, lasers=(1,))
     assert set(np.unique(cloud.laser)) == {1}
+
+
+def test_a_low_wide_object_keeps_its_top_with_a_measured_platform() -> None:
+    # A 6 mm puck 120 mm across: its top holds more points than the ring of
+    # platform left around it, so a search up from the bottom of the cloud
+    # takes the top for the turntable. A chessboard calibration already puts
+    # the turntable at z = 0, and the search stays there.
+    cal = replace(nominal(960, 1280), source="chessboard")
+    puck = Cylinder(center=(5.0, 0.0), radius=60.0, height=6.0, capped=True)
+    cloud = scan_points(synthetic_scan(cal, puck, steps=36), cal)
+
+    assert cloud.platform_level == pytest.approx(0.0, abs=0.5)
+    top = np.abs(cloud.points[:, 2] - puck.height) < 0.01
+    assert top.sum() > 1000
+    assert cloud.points[:, 2].min() > 0.5
+
+
+def test_each_point_knows_the_camera_that_saw_it() -> None:
+    cal = nominal(960, 1280)
+    can = Cylinder(capped=True)
+    steps = synthetic_scan(cal, can, steps=12)
+    cloud = scan_points(steps, cal)
+
+    assert cloud.step.shape == (len(cloud.points),)
+    assert cloud.eyes.shape == (len(steps), 3)
+    # The camera sits about 90 mm above the platform and 300 mm away, so it
+    # looks down on the 60 mm top: every top point's view direction climbs.
+    views = cloud.views()
+    top = np.abs(cloud.points[:, 2] - can.height) < 0.01
+    assert top.sum() > 100
+    assert (views[top, 2] > 0.05).all()
+    # On the side, the view leaves the surface outward, toward the camera.
+    side = ~top
+    outward = cloud.points[side, :2] - np.array(can.center)
+    assert (np.einsum("ij,ij->i", views[side, :2], outward) > 0).all()

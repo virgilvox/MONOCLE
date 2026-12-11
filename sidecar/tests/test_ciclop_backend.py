@@ -97,6 +97,36 @@ def test_an_empty_platform_calibration_does_not_claim_a_measured_size(staged: Pa
     assert "warnings" not in result
 
 
+def test_a_flat_top_meshes_facing_up(tmp_path: Path) -> None:
+    import open3d as o3d
+
+    from monocle_sidecar.backends.ciclop_laser import mesh_cloud
+    from monocle_sidecar.ciclop.scan import scan_points
+
+    cal = nominal(960, 1280)
+    can = Cylinder(capped=True)
+    cloud = scan_points(synthetic_scan(cal, can, steps=72), cal)
+    mesh = mesh_cloud(cloud, "fast", False, tmp_path / "points.ply")
+
+    # Export frame: y up, meters. The top is the disc at 60 mm; stay clear of
+    # its rim, where the side's normals blend in.
+    def on_top(xyz: np.ndarray, below: float) -> np.ndarray:
+        clear = np.hypot(xyz[:, 0] - can.center[0] / 1000.0, xyz[:, 2]) < 0.015
+        return clear & (xyz[:, 1] > can.height / 1000.0 - below)
+
+    pcd = o3d.io.read_point_cloud(str(tmp_path / "points.ply"))
+    points, normals = np.asarray(pcd.points), np.asarray(pcd.normals)
+    top = on_top(points, 0.0005)
+    assert top.sum() > 50
+    assert (normals[top, 1] > 0.9).mean() > 0.98
+
+    mesh.compute_triangle_normals()
+    centers = np.asarray(mesh.vertices)[np.asarray(mesh.triangles)].mean(axis=1)
+    faces = on_top(centers, 0.0015)
+    assert faces.sum() > 100
+    assert (np.asarray(mesh.triangle_normals)[faces, 1] > 0.9).mean() > 0.95
+
+
 def test_nothing_captured_and_nothing_seen_are_told_apart(tmp_path: Path) -> None:
     (tmp_path / "frames").mkdir()
     with pytest.raises(NoFrames):

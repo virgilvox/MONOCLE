@@ -2,7 +2,8 @@
 detector would report for a known object on the turntable.
 
 The object is a vertical cylinder standing on the platform, off the axis so
-that a wrong turning direction smears it instead of hiding.
+that a wrong turning direction smears it instead of hiding. It can have a
+flat top (a can rather than a tube), which the camera sees from above.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ class Cylinder:
     center: tuple[float, float] = (25.0, 0.0)  # platform frame, mm, at angle 0
     radius: float = 20.0
     height: float = 60.0
+    capped: bool = False
 
 
 def project(points: np.ndarray, calibration: Calibration) -> tuple[np.ndarray, np.ndarray]:
@@ -65,10 +67,18 @@ def stripe_points(
         nearest = min(hits, key=lambda p: np.hypot(*(p - eye[:2])))
         points.append([nearest[0], nearest[1], z])
 
+    def line_at(z: float):
+        base = ((d - n[2] * z) / (n[0] ** 2 + n[1] ** 2)) * np.array([n[0], n[1]])
+        return (base + k * direction for k in np.linspace(-platform_radius, platform_radius, samples))
+
+    # The flat top, seen from above, where the line crosses it.
+    if cylinder.capped and eye[2] > cylinder.height:
+        for p in line_at(cylinder.height):
+            if np.hypot(*(p - center)) <= cylinder.radius:
+                points.append([p[0], p[1], cylinder.height])
+
     # The bare platform along the same line, where the cylinder does not hide it.
-    base = (d / (n[0] ** 2 + n[1] ** 2)) * np.array([n[0], n[1]])
-    for k in np.linspace(-platform_radius, platform_radius, samples):
-        p = base + k * direction
+    for p in line_at(0.0):
         if np.hypot(*p) > platform_radius or np.hypot(*(p - center)) < cylinder.radius + 2.0:
             continue
         points.append([p[0], p[1], 0.0])
