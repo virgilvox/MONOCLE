@@ -156,9 +156,9 @@ export class CiclopBoard {
   /** Turn to an absolute angle and return once the platform has stopped. */
   async moveTo(degrees: number): Promise<void> {
     await this.enableMotor()
+    // The firmware answers a move once the platform has stopped.
     await this.send(command.moveTo(degrees))
     this.position = degrees
-    await this.send(command.waitForMoves())
   }
 
   async moveBy(degrees: number): Promise<void> {

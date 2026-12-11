@@ -44,15 +44,24 @@ describe('CiclopBoard', () => {
     ).rejects.toThrow(/Not a Horus board/)
   })
 
-  it('moves, then waits for the platform to stop', async () => {
+  it('moves with only the words the firmware implements', async () => {
     const fake = new FakeHorus()
     const board = await CiclopBoard.connect(fake, FAST)
     await board.moveBy(10)
     await board.moveBy(10)
     expect(fake.angle).toBe(20)
     expect(board.position).toBe(20)
-    // The motor comes on once; every move is followed by the dwell.
-    expect(fake.sent.slice(1)).toEqual(['M17', 'G1X10', 'G4P0', 'G1X20', 'G4P0'])
+    // The motor comes on once. No dwell: Horus answers a move after it ends,
+    // and refuses G4.
+    expect(fake.sent.slice(1)).toEqual(['M17', 'G1X10', 'G1X20'])
+  })
+
+  it('has a fake that refuses what the real firmware refuses', async () => {
+    const fake = new FakeHorus()
+    const board = await CiclopBoard.connect(fake, FAST)
+    for (const word of ['G4P0', 'G28', 'M3']) {
+      await expect(board.send(word)).rejects.toMatchObject({ kind: 'refused' })
+    }
   })
 
   it('switches lasers and parks safely', async () => {

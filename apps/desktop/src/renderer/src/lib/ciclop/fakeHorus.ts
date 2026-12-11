@@ -75,7 +75,7 @@ export class FakeHorus implements LineTransport {
     else if (line === 'M18') this.motor = false
     else if ((match = /^M7([01])T([12])$/.exec(line)))
       this.lasers[Number(match[2]) - 1] = match[1] === '1'
-    else if (!/^(G1F[\d.]+|\$120=[\d.]+|G4P0)$/.test(line)) return 'error:Unsupported command'
+    else if (!/^(G1F[\d.]+|\$120=[\d.]+)$/.test(line)) return 'error:Unsupported command'
     return 'ok'
   }
 }

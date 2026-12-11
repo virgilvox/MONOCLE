@@ -7,10 +7,11 @@
  *   G1 F<deg/s>   turntable speed        $120=<deg/s2>  acceleration
  *   G1 X<deg>     move to an angle       G50            this angle is zero
  *   M17 / M18     motor on / off         M71 T<n> / M70 T<n>  laser n on / off
- *   G4 P0         dwell: its "ok" waits until every queued move has finished
  *
- * GRBL answers "ok" for a move once it is queued, not done, so a frame taken
- * right after would catch the platform turning; moves are followed by G4 P0.
+ * Nothing else is implemented: the firmware refuses every other G word,
+ * G4 included (horus-fw gcode.c). Unlike stock GRBL, its "ok" for a move
+ * comes after the platform has stopped: every line ends in laser_run(),
+ * which first waits for the motion buffer to empty (laser_control.c).
  */
 
 export const BAUD_RATE = 115200
@@ -55,7 +56,6 @@ export const command = {
   motorOff: () => 'M18',
   resetOrigin: () => 'G50',
   moveTo: (degrees: number) => `G1X${num(degrees)}`,
-  waitForMoves: () => 'G4P0',
   laserOn: (laser: LaserIndex) => `M71T${laser + 1}`,
   laserOff: (laser: LaserIndex) => `M70T${laser + 1}`,
 }
