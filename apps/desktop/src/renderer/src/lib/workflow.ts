@@ -18,6 +18,8 @@ export interface WorkflowFacts {
   frameCount: number
   reconstructing: boolean
   hasResult: boolean
+  /** The last reconstruction failed; its message is on the Result step. */
+  hasError?: boolean
 }
 
 /** The steps a preset goes through. A preset without the camera has no
@@ -28,10 +30,12 @@ export function stepsFor(usesCamera: boolean): StepKey[] {
 
 /**
  * Where the work is now. A camera preset starts on Capture. A scan in
- * progress stays there; a reconstruction or its result moves to Result.
+ * progress stays there; a reconstruction, its result, or its failure moves to
+ * Result. A failure used to fall back to Capture, where its message is not
+ * shown, so a failed run looked like one that ended with nothing.
  */
 export function currentStep(facts: WorkflowFacts): StepKey {
-  if (facts.reconstructing || facts.hasResult) return 'result'
+  if (facts.reconstructing || facts.hasResult || facts.hasError) return 'result'
   if (facts.usesCamera) return 'capture'
   return 'result'
 }

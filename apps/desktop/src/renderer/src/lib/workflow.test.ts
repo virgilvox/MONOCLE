@@ -25,6 +25,10 @@ describe('workflow', () => {
     expect(currentStep({ ...idle, hasResult: true })).toBe('result')
   })
 
+  it('stays on the result step after a failed run, where its message is shown', () => {
+    expect(currentStep({ ...idle, frameCount: 30, hasError: true })).toBe('result')
+  })
+
   it('sends a preset without the camera straight to the result step', () => {
     expect(currentStep({ ...idle, usesCamera: false })).toBe('result')
   })

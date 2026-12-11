@@ -26,6 +26,7 @@ export function useWorkflowSteps() {
       frameCount: capture.frameCount,
       reconstructing: capture.reconstructing,
       hasResult: capture.result !== null,
+      hasError: capture.reconstructError !== null,
     }),
   )
   const steps = computed(() => stepsFor(capture.usesCamera))
