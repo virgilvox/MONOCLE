@@ -9,9 +9,9 @@
  * sidecar's failure kind as `[kind] ` and the renderer reads it back here.
  */
 
-export type JobKind = 'reconstruct' | 'import' | 'live' | 'calibrate'
+export type JobKind = 'reconstruct' | 'import' | 'live' | 'calibrate' | 'depth'
 
-export const JOB_KINDS: readonly JobKind[] = ['reconstruct', 'import', 'live', 'calibrate']
+export const JOB_KINDS: readonly JobKind[] = ['reconstruct', 'import', 'live', 'calibrate', 'depth']
 
 const TAG = /^\[([a-z][a-z-]*)\]\s*/
 

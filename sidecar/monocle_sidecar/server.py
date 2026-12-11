@@ -92,6 +92,27 @@ def build_server(stream: FramedStream, registry: Registry | None = None) -> RpcS
 
         return jobs.start(request_id, params, work)
 
+    @server.method("depthSensors")
+    def depth_sensors(params: dict[str, Any], request_id: Any) -> Any:
+        # Whether depth camera support is built and which sensors are plugged
+        # in. A job, because listing starts a short-lived sensor helper.
+        def work(_should_cancel: Any) -> Any:
+            from .sensors.live import sensors_status
+
+            return sensors_status()
+
+        return jobs.start(request_id, params, work)
+
+    @server.method("depthStream")
+    def depth_stream(params: dict[str, Any], request_id: Any) -> Any:
+        # Stream one depth sensor's previews until the app cancels this job.
+        def work(should_cancel: Any) -> Any:
+            from .sensors.live import run_depth_stream
+
+            return run_depth_stream(params, server.notify, should_cancel)
+
+        return jobs.start(request_id, params, work)
+
     @server.method("cancel")
     def cancel(params: Any, _request_id: Any) -> dict[str, Any]:
         # With a jobId, stop only that job; without one, stop everything.

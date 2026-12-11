@@ -169,6 +169,23 @@ describe('SidecarSupervisor jobs', () => {
     expect(shown).toEqual([{ ...note, jobId: secondId, frameCount: 1 }, note])
   })
 
+  it('drops a depth preview from a stream that has ended', async () => {
+    const { supervisor, requests, pending } = readySupervisor()
+    const shown: unknown[] = []
+    supervisor.on('depthPreview', (note) => shown.push(note))
+    const first = supervisor.depthStream({ sensor: 'fake' })
+    const firstId = requests[0]!.params.jobId!
+    expect(firstId).toMatch(/^depth-/)
+    pending[0]!.resolve({ previews: 3 })
+    await first
+    void supervisor.depthStream({ sensor: 'fake' })
+    const secondId = requests[1]!.params.jobId!
+    const sensor = { name: 'Fake', uri: 'fake://depth', width: 640, height: 480, k: [] }
+    supervisor.handleDepthPreview({ jobId: firstId, sensor })
+    supervisor.handleDepthPreview({ jobId: secondId, sensor })
+    expect(shown).toEqual([{ jobId: secondId, sensor }])
+  })
+
   it('remembers a cancel that lands before the job starts', async () => {
     const { supervisor } = readySupervisor()
     const liveStopped = supervisor.watchCancel('live')

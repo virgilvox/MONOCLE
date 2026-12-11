@@ -8,6 +8,9 @@ import {
   type BackendInfo,
   type CiclopCalibrateParams,
   type CiclopCalibration,
+  type DepthPreviewNote,
+  type DepthSensorsResult,
+  type DepthStreamParams,
   type HealthResult,
   type LiveReconstructParams,
   type LogNote,
@@ -29,6 +32,7 @@ interface SupervisorEvents extends Record<string, unknown> {
   progress: ProgressNote
   log: LogNote
   meshUpdate: MeshUpdateNote
+  depthPreview: DepthPreviewNote
 }
 
 const HEALTH_TIMEOUT_MS = 15_000
@@ -118,6 +122,9 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
       this.client.onNotification<LogNote>(SidecarNotification.Log, (note) => this.emit('log', note))
       this.client.onNotification<MeshUpdateNote>(SidecarNotification.MeshUpdate, (note) =>
         this.handleMeshUpdate(note),
+      )
+      this.client.onNotification<DepthPreviewNote>(SidecarNotification.DepthPreview, (note) =>
+        this.handleDepthPreview(note),
       )
 
       const health = await withTimeout(
@@ -265,6 +272,26 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
     )
   }
 
+  /** Whether depth camera support is built and which sensors are plugged in. */
+  async depthSensors(): Promise<DepthSensorsResult> {
+    return this.runJob('depth', (jobId) =>
+      this.requestOrRecover(
+        this.requireClient().request<DepthSensorsResult>(SidecarMethod.DepthSensors, { jobId }),
+        'depth sensor listing',
+      ),
+    )
+  }
+
+  /**
+   * Stream a depth sensor's previews (`depthPreview` events). Resolves when the
+   * app cancels the `depth` kind; like live, it runs as long as the user wants.
+   */
+  async depthStream(params: DepthStreamParams): Promise<unknown> {
+    return this.runJob('depth', (jobId) =>
+      this.requireClient().request(SidecarMethod.DepthStream, { ...params, jobId }),
+    )
+  }
+
   /**
    * Stop the running jobs of the given kinds, leaving the others alone: ending
    * a live scan must not abort an import. Fire-and-forget; each stopped request
@@ -292,6 +319,12 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
   handleMeshUpdate(note: MeshUpdateNote): void {
     if (note.jobId && !this.jobs.get('live')?.has(note.jobId)) return
     this.emit('meshUpdate', note)
+  }
+
+  /** Forward a depth preview unless its stream has ended (same reason as above). */
+  handleDepthPreview(note: DepthPreviewNote): void {
+    if (note.jobId && !this.jobs.get('depth')?.has(note.jobId)) return
+    this.emit('depthPreview', note)
   }
 
   /**

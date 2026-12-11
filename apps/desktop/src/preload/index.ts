@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { LogNote, MeshUpdateNote, ProgressNote } from '@monoclejs/protocol'
+import type { DepthPreviewNote, LogNote, MeshUpdateNote, ProgressNote } from '@monoclejs/protocol'
 import {
   Channel,
   type Da3Progress,
@@ -59,6 +59,11 @@ const api: MonocleApi = {
   },
   ciclop: {
     calibrate: (request) => ipcRenderer.invoke(Channel.CiclopCalibrate, request),
+  },
+  depth: {
+    sensors: () => ipcRenderer.invoke(Channel.DepthSensors),
+    stream: (request) => ipcRenderer.invoke(Channel.DepthStream, request),
+    onPreview: (listener) => subscribe<DepthPreviewNote>(Channel.EventDepthPreview, listener),
   },
   serial: {
     choose: (portId) => ipcRenderer.invoke(Channel.SerialChoose, portId),

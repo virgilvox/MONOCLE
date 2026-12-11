@@ -21,6 +21,10 @@ export const SidecarMethod = {
   /** Calibrate a Ciclop scanner from a staged chessboard sweep or empty-platform
    * laser lines; answers the CiclopCalibration the app keeps. */
   CiclopCalibrate: 'ciclopCalibrate',
+  /** Whether depth camera support is built and which sensors are plugged in. */
+  DepthSensors: 'depthSensors',
+  /** Stream one depth sensor's previews (`depthPreview`) until cancelled. */
+  DepthStream: 'depthStream',
   /** Stop one job (`CancelParams.jobId`) or, with no params, every job. */
   Cancel: 'cancel',
 } as const
@@ -55,6 +59,8 @@ export type ErrorKind =
   | 'missing-model'
   | 'bad-media'
   | 'out-of-memory'
+  /** A scanner device could not be opened or stopped; the message says what to check. */
+  | 'device'
   | 'cancelled'
   | 'timeout'
 
@@ -83,7 +89,66 @@ export const SidecarNotification = {
   Log: 'log',
   /** A refreshed live-reconstruction mesh is ready to preview. */
   MeshUpdate: 'meshUpdate',
+  /** The opened depth sensor, then a small depth image a few times a second. */
+  DepthPreview: 'depthPreview',
 } as const
+
+/** Which driver a depth stream reads: OpenNI2, or the built-in simulation. */
+export type DepthSensorSource = 'openni2' | 'fake'
+
+/** A depth sensor plugged in, as OpenNI2 lists it. */
+export interface DepthSensorInfo {
+  uri: string
+  /** A friendly name, e.g. "Orbbec Astra Pro". */
+  name: string
+  usbVendorId: number
+  usbProductId: number
+}
+
+export interface DepthSensorsResult {
+  /** `not-built`: the OpenNI2 runtime is missing (sidecar/native/openni2/build.sh). */
+  runtime: 'ready' | 'not-built'
+  sensors: DepthSensorInfo[]
+  /** Why listing failed, when it did. */
+  error?: string
+}
+
+export interface DepthStreamParams extends JobParams {
+  sensor: DepthSensorSource
+  /** Which sensor; the first one listed when omitted. */
+  uri?: string
+}
+
+/** The sensor a depth stream opened. */
+export interface DepthSensorMeta {
+  name: string
+  uri: string
+  width: number
+  height: number
+  /** The depth camera's 3x3 pinhole, in pixels. */
+  k: number[][]
+}
+
+/** One preview: a quarter-size depth image (nearest reading per block). */
+export interface DepthPreviewFrame {
+  width: number
+  height: number
+  /** Base64 of `width * height` little-endian uint16 millimetres, 0 = no reading. */
+  depthMm: string
+  /** Share of the full frame's pixels with a reading. */
+  validShare: number
+  /** 5th percentile and median of the readings, in millimetres; null when none. */
+  nearMm: number | null
+  medianMm: number | null
+  index: number
+  /** Wall clock in seconds when the frame was read. */
+  hostTime: number
+}
+
+/** A `depthPreview` note: first the opened sensor, then frames. */
+export type DepthPreviewNote = { jobId?: string } & (
+  { sensor: DepthSensorMeta } | DepthPreviewFrame
+)
 
 /**
  * What moved during an Object scan, as the user said when starting it.

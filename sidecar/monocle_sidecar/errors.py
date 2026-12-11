@@ -63,6 +63,13 @@ class OutOfMemory(ScanError):
     kind = "out-of-memory"
 
 
+class DeviceUnavailable(ScanError):
+    """A scanner device (a depth sensor) could not be opened or stopped
+    streaming. The message says what to check, so the app shows it as is."""
+
+    kind = "device"
+
+
 KINDS = (
     "internal",
     "invalid-params",
@@ -73,6 +80,7 @@ KINDS = (
     "missing-model",
     "bad-media",
     "out-of-memory",
+    "device",
     "cancelled",
 )
 

@@ -16,6 +16,7 @@ import {
 } from '../shared/ipc'
 import { isJobKindList, tagError } from '../shared/jobs'
 import type { Da3Pack } from './da3/pack'
+import { depthStreamParams } from './depthParams'
 import { handleTrusted } from './ipcGuard'
 import { assertUnderTmp } from './paths'
 import { requestCameraAccess } from './permissions'
@@ -169,6 +170,12 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     })
   })
 
+  handleTrusted(Channel.DepthSensors, () => supervisor.depthSensors())
+
+  handleTrusted(Channel.DepthStream, async (_event, request: unknown) => {
+    await supervisor.depthStream(depthStreamParams(request))
+  })
+
   handleTrusted(Channel.SidecarCancel, (_event, kinds: unknown) => {
     if (!isJobKindList(kinds)) throw new Error('cancel expects a list of job kinds')
     return supervisor.cancel(kinds)
@@ -237,6 +244,7 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
   supervisor.on('progress', (note) => broadcast(Channel.EventSidecarProgress, note))
   supervisor.on('log', (note) => broadcast(Channel.EventSidecarLog, note))
   supervisor.on('meshUpdate', (note) => broadcast(Channel.EventSidecarMeshUpdate, note))
+  supervisor.on('depthPreview', (note) => broadcast(Channel.EventDepthPreview, note))
 
   da3Pack.on('state', (status) => broadcast(Channel.EventDa3State, status))
   da3Pack.on('progress', (progress) => broadcast(Channel.EventDa3Progress, progress))

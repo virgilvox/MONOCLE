@@ -2,6 +2,9 @@ import type {
   BackendInfo,
   CaptureMotion,
   CiclopCalibration,
+  DepthPreviewNote,
+  DepthSensorsResult,
+  DepthStreamParams,
   CiclopPattern,
   CiclopScanOptions,
   DepthModel,
@@ -264,6 +267,15 @@ export interface MonocleApi {
     calibrate(request: CiclopCalibrateRequest): Promise<CiclopCalibration>
   }
 
+  /** Live depth sensors (Orbbec Astra and other OpenNI2 devices). */
+  depth: {
+    /** Whether support is built and which sensors are plugged in. */
+    sensors(): Promise<DepthSensorsResult>
+    /** Stream previews until `sidecar.cancel(['depth'])`; then resolves. */
+    stream(request: DepthStreamParams): Promise<void>
+    onPreview(listener: (note: DepthPreviewNote) => void): () => void
+  }
+
   /**
    * The Ciclop board's port choice. The board itself is driven from the
    * renderer with Web Serial; main only answers which port a
@@ -331,11 +343,14 @@ export const Channel = {
   Da3Remove: 'da3:remove',
   SerialChoose: 'serial:choose',
   CiclopCalibrate: 'ciclop:calibrate',
+  DepthSensors: 'depth:sensors',
+  DepthStream: 'depth:stream',
   // main -> renderer streams
   EventSidecarStatus: 'sidecar:event:status',
   EventSidecarProgress: 'sidecar:event:progress',
   EventSidecarLog: 'sidecar:event:log',
   EventSidecarMeshUpdate: 'sidecar:event:meshUpdate',
+  EventDepthPreview: 'depth:event:preview',
   EventUpdateAvailable: 'update:event:available',
   EventUpdateProgress: 'update:event:progress',
   EventUpdateDownloaded: 'update:event:downloaded',
