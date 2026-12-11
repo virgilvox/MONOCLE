@@ -2,8 +2,9 @@
 intrinsics, and camera pose out, all in one frame and at one scale.
 
 The model loads on first use and stays loaded. Loading, device choice, and the
-torch 2.4 patches that put it on the GPU on macOS 12 live in the multi-view
-backend (:mod:`monocle_sidecar.backends.multiview`); this wraps them in the
+torch 2.4 patches that put it on the GPU on macOS 12 live in
+:mod:`monocle_sidecar.models.depth.da3_runtime`, shared with the multi-view
+backend; this wraps them in the
 ``Predictor`` shape :class:`~monocle_sidecar.tracking.multiview_object.MultiViewObjectFusion`
 takes.
 """
@@ -32,26 +33,26 @@ class Da3Predictor:
         self._torch: Any = None
 
     def __call__(self, images: list[np.ndarray]) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
-        from ...backends import multiview
+        from . import da3_runtime
 
         if self._model is None:
-            self._torch = multiview._require_torch()
-            self._model = multiview._load_da3_model(self._torch, self._device, "fp32", self._checkpoint)
+            self._torch = da3_runtime.require_torch()
+            self._model = da3_runtime.load_da3_model(self._torch, self._device, "fp32", self._checkpoint)
         torch = self._torch
         try:
             with torch.no_grad():
                 prediction = self._model.inference(images)
         finally:
-            if multiview._mps_available(torch):
+            if da3_runtime.mps_available(torch):
                 torch.mps.empty_cache()
         return [
             (depth, k_matrix(intr), pose)
-            for depth, intr, pose in multiview._prediction_to_views(prediction, images)
+            for depth, intr, pose in da3_runtime.prediction_to_views(prediction, images)
         ]
 
     def release(self) -> None:
         """Return the GPU's cached memory, e.g. after a pass ran out of it."""
         if self._torch is not None:
-            from ...backends import multiview
+            from . import da3_runtime
 
-            multiview.release_gpu_memory(self._torch)
+            da3_runtime.release_gpu_memory(self._torch)

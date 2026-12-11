@@ -62,6 +62,7 @@ monocle_sidecar/
     weights.py       find a model's ONNX weights: override, cache, download
     depth/da2_onnx.py  Depth Anything V2: weights, preprocessing, one shared session
     depth/da3_multiview.py  Depth Anything 3 as a multi-view depth and pose predictor
+    depth/da3_runtime.py  Depth Anything 3 at run time: torch, checkpoint, device, views
     mps_compat.py    patches that run DA3 on the GPU with torch 2.4 (macOS 12)
     mask/background_diff.py  object masks for a still camera from an empty-scene frame
     mask/isnet_onnx.py ISNet salient-object model (AGPL conversion), one shared session
@@ -97,7 +98,7 @@ monocle_sidecar/
     depth_anything_v2.py  the quick depth snapshot: one frame to a mesh
     walkaround.py    the Object scan, and the turntable and depth camera scans
     ciclop_laser.py  the Ciclop laser scan
-    multiview.py     Depth Anything 3: inference, device, mesh fusion
+    multiview.py     Depth Anything 3 whole scene: frames, inference, mesh fusion
     da3_outputs.py   native DA3 exports (point cloud, COLMAP, Gaussian splat)
     synthetic.py     a parametric sphere with no dependencies, for diagnostics
   pose/

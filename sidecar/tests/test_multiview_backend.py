@@ -41,7 +41,7 @@ def test_registry_lists_depth_anything_3_multiview() -> None:
 
 def test_pad_extrinsic_promotes_3x4_to_4x4() -> None:
     np = pytest.importorskip("numpy")
-    from monocle_sidecar.backends.multiview import _pad_extrinsic
+    from monocle_sidecar.models.depth.da3_runtime import pad_extrinsic as _pad_extrinsic
 
     # DA3 hands back a (3, 4) [R | t] world->camera matrix.
     pose_3x4 = np.arange(12, dtype=np.float64).reshape(3, 4)
@@ -55,7 +55,7 @@ def test_pad_extrinsic_promotes_3x4_to_4x4() -> None:
 
 def test_pad_extrinsic_passes_4x4_through() -> None:
     np = pytest.importorskip("numpy")
-    from monocle_sidecar.backends.multiview import _pad_extrinsic
+    from monocle_sidecar.models.depth.da3_runtime import pad_extrinsic as _pad_extrinsic
 
     pose = np.eye(4, dtype=np.float64)
     assert np.array_equal(_pad_extrinsic(pose), pose)
@@ -63,7 +63,7 @@ def test_pad_extrinsic_passes_4x4_through() -> None:
 
 def test_pad_extrinsic_rejects_unexpected_shape() -> None:
     np = pytest.importorskip("numpy")
-    from monocle_sidecar.backends.multiview import _pad_extrinsic
+    from monocle_sidecar.models.depth.da3_runtime import pad_extrinsic as _pad_extrinsic
 
     with pytest.raises(RuntimeError, match="unexpected shape"):
         _pad_extrinsic(np.zeros((2, 2), dtype=np.float64))
