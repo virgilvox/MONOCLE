@@ -44,9 +44,26 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
 ### Release 1.2.0 and what's left (2026-12-11)
 
 The branch `overhaul/phase-0` (Phases 0 to 3, the Ciclop, depth cameras, and
-the full review's fixes) was merged into `main` and released as **v1.2.0**:
-the tag builds installers through `release.yml`, which lands as a draft on
-GitHub. The release notes are the draft's body.
+the full review's fixes) was fast-forwarded into `main` and tagged **v1.2.0**
+(`33b8bd7`). All four installer builds passed (macOS arm64, Windows x64, Linux
+x64 and arm64) and CI is green on `main` (`608b36a`). The GitHub release is
+still a **draft**, with the release notes as its body, until the owner has
+tested the app locally. To publish:
+`gh release edit v1.2.0 --draft=false`.
+
+Three things happened on the way out:
+
+- Before the first push, git-filter-repo's `--replace-text` rewrote the branch
+  history over `main..overhaul/phase-0` to remove the
+  owner's home folder path and scratch folder paths (they came from
+  `docs/baseline/object-engine-runs.json` and research notes). The harness now
+  writes run folders relative (`monocle_eval/report.py`). A local tag,
+  `backup/pre-scrub-phase-0`, keeps the old history and must never be pushed.
+- GitHub stopped accepting `macos-14` jobs, so the Mac build moved to
+  `macos-15`. The wheel-tag gate in `release.yml` still fails any bundled
+  wheel built for macOS 13 or later.
+- The bare CI sidecar job (no Open3D) caught a test that only runs there
+  (`test_fusion_contract.py`); fixed in `608b36a`.
 
 Before tagging: desktop, protocol and the sidecar's fast and walk tiers pass,
 typecheck and Prettier are clean, the bundle check (`scripts/check-bundle.py`)
