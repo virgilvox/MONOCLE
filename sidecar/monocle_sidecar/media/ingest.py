@@ -92,8 +92,14 @@ def _natural_key(path: Path) -> list[object]:
 def _ingest_directory(
     src: Path, out: Path, max_frames: int | None, should_cancel: ShouldCancel
 ) -> int:
-    """Copy a directory's images out as RGB ``frame_%05d.png``, in natural order."""
+    """Copy a directory's images out as RGB ``frame_%05d.png``, in natural order.
+
+    Each image is turned upright by its EXIF orientation first. A phone stores
+    a portrait shot as landscape pixels plus a tag; the PNG keeps no tag, so
+    without this the frame is sideways, and a folder mixing portrait and
+    landscape shots comes out turned 90 degrees between them."""
     Image = _require_pillow()
+    from PIL import ImageOps
 
     paths = sorted(
         (p for p in src.iterdir() if p.is_file() and p.suffix.lower() in _IMAGE_EXTENSIONS),
@@ -110,6 +116,7 @@ def _ingest_directory(
         try:
             image = Image.open(path)
             image.load()
+            image = ImageOps.exif_transpose(image)
         except Exception as error:
             raise BadMedia(f"unreadable image: {path}") from error
         image.convert("RGB").save(_frame_path(out, index), format="PNG")

@@ -45,6 +45,28 @@ def test_directory_ingest_writes_rgb_frame_sequence(tmp_path: Path) -> None:
     assert Image.open(frames / "frame_00000.png").getpixel((0, 0)) == (40, 50, 60)
 
 
+def test_directory_ingest_turns_a_portrait_phone_photo_upright(tmp_path: Path) -> None:
+    # A phone's portrait shot: 640 x 480 landscape pixels tagged Orientation 6
+    # (turn 90 degrees clockwise to view), which displays as 480 x 640.
+    src = tmp_path / "src"
+    src.mkdir()
+    pixels = Image.new("RGB", (640, 480), (0, 0, 255))
+    pixels.paste((255, 0, 0), (0, 0, 64, 480))  # a red band down the stored left edge
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    pixels.save(src / "1_portrait.jpg", exif=exif.tobytes(), quality=95)
+    _write_image(src / "2_landscape.jpg", (10, 20, 30), size=(640, 480))
+
+    ingest_media(src, tmp_path / "frames")
+
+    portrait = Image.open(tmp_path / "frames" / "frame_00000.png")
+    assert portrait.size == (480, 640)
+    # Turned clockwise, the stored left edge is now the top.
+    red, green, blue = portrait.getpixel((240, 10))
+    assert red > 200 and blue < 60
+    assert Image.open(tmp_path / "frames" / "frame_00001.png").size == (640, 480)
+
+
 def test_directory_ingest_samples_evenly(tmp_path: Path) -> None:
     src = tmp_path / "src"
     src.mkdir()
