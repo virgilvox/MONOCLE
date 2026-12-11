@@ -56,31 +56,56 @@ def visual_hull(
     masks: Sequence[np.ndarray | None], angles: Sequence[float], geometry: Geometry, voxel_mm: float = HULL_VOXEL_MM
 ) -> tuple[np.ndarray, Grid]:
     """Occupancy of the hull on a grid, keeping only its largest connected piece."""
-    from scipy import ndimage
-
     grid = Grid(voxel_mm)
     points = grid.centers()
     reach = np.hypot(points[:, 0], points[:, 1]) <= REACH_RADIUS_MM
     inside = np.zeros(len(points), dtype=bool)
     views = sum(mask is not None for mask in masks)
     inside[reach] = carve(points[reach], masks, angles, geometry, misses=allowed_misses(views))
-    occupancy = inside.reshape(grid.shape)
-    labels, count = ndimage.label(occupancy)
-    if count > 1:
-        sizes = ndimage.sum(occupancy, labels, range(1, count + 1))
-        occupancy = labels == 1 + int(np.argmax(sizes))
-    return occupancy, grid
+    return largest_component(inside.reshape(grid.shape)), grid
+
+
+def largest_component(occupancy: np.ndarray) -> np.ndarray:
+    """The largest face-connected piece of a 3D occupancy grid. Open3D's
+    DBSCAN with a radius just over one voxel and one point per cluster is
+    exactly face connectivity, and the shipped engine has Open3D (not scipy)."""
+    import open3d as o3d
+
+    index = np.argwhere(occupancy)
+    if len(index) < 2:
+        return occupancy
+    cloud = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(index.astype(np.float64)))
+    labels = np.asarray(cloud.cluster_dbscan(eps=1.01, min_points=1))
+    biggest = np.argmax(np.bincount(labels[labels >= 0]))
+    kept = np.zeros_like(occupancy)
+    kept[tuple(index[labels == biggest].T)] = True
+    return kept
+
+
+def gaussian_blur(field: np.ndarray, sigma: float) -> np.ndarray:
+    """A separable Gaussian blur of a 3D array, zero outside it."""
+    radius = int(np.ceil(3 * sigma))
+    offsets = np.arange(-radius, radius + 1)
+    weights = np.exp(-0.5 * (offsets / sigma) ** 2)
+    weights /= weights.sum()
+    out = field.astype(np.float32)
+    for axis in range(out.ndim):
+        padded = np.pad(out, [(radius, radius) if a == axis else (0, 0) for a in range(out.ndim)])
+        length = out.shape[axis]
+        out = sum(
+            w * np.take(padded, np.arange(i, i + length), axis=axis) for i, w in enumerate(weights)
+        ).astype(np.float32)
+    return out
 
 
 def hull_surface(occupancy: np.ndarray, grid: Grid) -> Any:
     """A closed Open3D mesh (mm) around the occupied voxels, or None if empty."""
     import open3d as o3d
-    from scipy import ndimage
 
     if not occupancy.any():
         return None
     # Pad so the hull's top and sides close even where it touches the grid edge.
-    field = ndimage.gaussian_filter(np.pad(occupancy, 2).astype(np.float32), 1.0)
+    field = gaussian_blur(np.pad(occupancy, 2), 1.0)
     gx, gy, gz = np.gradient(field)
     shell = (field > 0.3) & (field < 0.7)
     index = np.argwhere(shell) - 2

@@ -14,6 +14,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+# The carve and the fit draw with OpenCV; the surface and components use Open3D.
+pytest.importorskip("cv2")
+pytest.importorskip("open3d")
+
 from monocle_sidecar.ciclop.calibration import nominal, to_json
 from monocle_sidecar.ciclop.hull import allowed_misses, hull_surface, visual_hull
 from monocle_sidecar.ciclop.silhouette_fit import adjusted, carve, fit_geometry
