@@ -48,6 +48,10 @@ MAX_VIEWS = 16
 # and time grow faster than the count; more views run as anchored windows
 # (``models/depth/da3_windows.py``).
 WINDOW = 16
+# Where finish's steps end within its own progress: object masks (ISNet,
+# about 1 s a view), the DA3 pass (most of the time), then fusing each view.
+MASKS_END = 0.25
+PREDICT_END = 0.9
 # A view's mask must cover this share of the image to count as a silhouette.
 MIN_MASK_SHARE = 0.01
 
@@ -117,6 +121,9 @@ class MultiViewObjectFusion:
         # Placement happens in one pass at the end; until then nothing is lost.
         self.tracking = "tracking"
 
+    # All the work happens in finish: add_frame only remembers the path.
+    finish_share = 0.95
+
     @property
     def placed_poses(self) -> dict[int, np.ndarray]:
         return self._placed
@@ -131,13 +138,13 @@ class MultiViewObjectFusion:
             return None
         return keep_inside_silhouettes(self._volume.extract(), self._views)
 
-    def finish(self) -> Any:
+    def finish(self, progress: Callable[[float, str], None] | None = None) -> Any:
         if not self._finished:
-            self._fuse_all()
+            self._fuse_all(progress or (lambda ratio, message: None))
             self._finished = True
         return keep_inside_silhouettes(self._volume.extract(), self._views)
 
-    def _fuse_all(self) -> None:
+    def _fuse_all(self, progress: Callable[[float, str], None]) -> None:
         import cv2
         from PIL import Image
 
@@ -146,7 +153,11 @@ class MultiViewObjectFusion:
         for index in chosen:
             with Image.open(self._paths[index]) as handle:
                 images.append(np.asarray(handle.convert("RGB"), dtype=np.uint8))
-        masks = [self._full_mask(self._paths[i], image) for i, image in zip(chosen, images)]
+        masks = []
+        for count, (i, image) in enumerate(zip(chosen, images), start=1):
+            progress(MASKS_END * count / len(chosen), f"finding the object in view {count} of {len(chosen)}")
+            masks.append(self._full_mask(self._paths[i], image))
+        progress(MASKS_END, f"Depth Anything 3 on {len(chosen)} views")
         # Passes of at most one window each, smaller when one runs out of GPU
         # memory; views of a window that lost its poses are left out.
         by_view = da3_windows.predict_within_memory(
@@ -168,8 +179,12 @@ class MultiViewObjectFusion:
             raise EmptyResult(
                 "the object was not found in any view: frame it larger, with more light"
             ) from error
-        for index, image, grid, (depth, k, cfw) in zip(chosen, images, grids, predicted):
+        progress(PREDICT_END, "fusing the views")
+        for count, (index, image, grid, (depth, k, cfw)) in enumerate(
+            zip(chosen, images, grids, predicted), start=1
+        ):
             self._fuse_view(cv2, index, image, grid, depth * np.float32(scale), k, scaled_pose(cfw, scale))
+            progress(PREDICT_END + (1.0 - PREDICT_END) * count / len(chosen), f"fused view {count} of {len(chosen)}")
 
     def _predict_views(
         self, images: list[np.ndarray], masks: list[np.ndarray | None]

@@ -5,6 +5,7 @@ import Icon from './Icon.vue'
 import { useElapsed } from '../composables/useElapsed'
 import { estimateRemainingMs, formatDuration } from '../lib/duration'
 import { outputPreview } from '../lib/outputPreview'
+import { displayPercent, stageLabel } from '../lib/progressDisplay'
 import { warningText } from '../lib/resultWarnings'
 import type { SidecarStatus } from '../../../shared/ipc'
 
@@ -42,7 +43,7 @@ const showVertexCount = computed(
 const showTriangleCount = computed(() => preview.value.hasTriangles)
 
 const ready = computed(() => props.status === 'ready')
-const percent = computed(() => Math.round((props.progress?.ratio ?? 0) * 100))
+const percent = computed(() => displayPercent(props.progress?.ratio, props.reconstructing))
 
 // A ticking clock so a multi-minute CPU run visibly advances. ETA appears once
 // there is enough progress for the linear estimate to be meaningful.
@@ -160,11 +161,11 @@ function onSave(): void {
           aria-valuemin="0"
           aria-valuemax="100"
         >
-          <div class="bar" :style="{ width: `${percent}%` }"></div>
+          <div class="bar busy" :style="{ width: `${Math.max(percent, 2)}%` }"></div>
         </div>
         <div class="row">
           <span class="faint stage numeric" aria-live="polite"
-            >{{ progress?.stage ?? 'working' }} {{ percent }}%</span
+            >{{ stageLabel(progress?.stage) }} {{ percent }}%</span
           >
           <span class="spacer"></span>
           <button @click="emit('cancel')"><Icon name="cancel" :size="14" />Cancel</button>
@@ -263,6 +264,33 @@ function onSave(): void {
   height: 100%;
   background: var(--accent);
   transition: width var(--dur) var(--ease);
+}
+/* A model pass reports nothing for a minute at a time: a moving sheen shows the
+   work is alive while the width holds. */
+.bar.busy {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.28) 50%,
+    transparent 100%
+  );
+  background-size: 60px 100%;
+  background-repeat: no-repeat;
+  background-color: var(--accent);
+  animation: sheen 1.4s linear infinite;
+}
+@keyframes sheen {
+  from {
+    background-position: -60px 0;
+  }
+  to {
+    background-position: calc(100% + 60px) 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar.busy {
+    animation: none;
+  }
 }
 .stage {
   font-size: var(--text-2xs);

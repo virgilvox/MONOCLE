@@ -11,6 +11,7 @@ import { formatFromPath, type MeshFormat } from '../lib/meshFormat'
 import { coerceOutput, DA3_BACKEND, GAUSSIAN_CHECKPOINT } from '../lib/outputs'
 import { DEFAULT_PRESET, SCAN_PRESETS, type Quality } from '../lib/presets'
 import { resolveScanBackend } from '../lib/scanEngine'
+import { useEngineStore } from './engine'
 import type { ReconstructRequest } from '../../../shared/ipc'
 
 /** The dependency-free backend the pipeline smoke test runs. */
@@ -289,6 +290,9 @@ export const useCaptureStore = defineStore('capture', () => {
   }
 
   async function reconstructWith(request: ReconstructRequest): Promise<void> {
+    // Every run starts its bar from empty: an import that just finished left
+    // its own 100% behind, and so does the previous run.
+    useEngineStore().resetProgress()
     reconstructing.value = true
     reconstructError.value = null
     result.value = null

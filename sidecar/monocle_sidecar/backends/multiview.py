@@ -41,6 +41,7 @@ from ..params import require_params
 from ..models import mps_compat
 from ..models.depth import da3_budget
 from . import da3_outputs
+from ..progress import Progress, StageProgress
 from .base import Backend, Cancelled, Notify, ShouldCancel
 
 _log = logging.getLogger(__name__)
@@ -67,6 +68,13 @@ _DA3_CHECKPOINTS = {
     "giant": "depth-anything/DA3-GIANT",
 }
 _DEFAULT_DA3_CHECKPOINT = "depth-anything/DA3-BASE"
+
+# Where each step ends on the job's progress bar. The model pass is most of the
+# time and reports nothing while it runs.
+LOAD_END = 0.05
+INFER_END = 0.7
+FUSE_END = 0.85
+MESH_END = 0.95
 
 
 
@@ -104,12 +112,13 @@ class MultiViewBackend(Backend):
         if output == "gaussian":
             da3_outputs.require_gaussian_capable(_resolve_checkpoint(checkpoint))
 
-        notify("progress", {"stage": "load", "ratio": 0.0, "message": "loading frames"})
+        progress = Progress(notify)
+        progress.at("load", 0.0, "loading frames")
         frame_paths = _select_frame_paths(frames_dir)
-        images = _load_images(frame_paths, notify, should_cancel)
+        images = _load_images(frame_paths, progress.band("load", 0.0, LOAD_END), should_cancel)
         _check_cancel(should_cancel)
 
-        notify("progress", {"stage": "infer", "ratio": 0.0, "message": "running Depth Anything 3"})
+        progress.at("infer", LOAD_END, f"running Depth Anything 3 on {len(images)} views")
         # One pass holds every view; start from what the device can take and
         # retry on fewer views if it still runs out of memory.
         kept, prediction = da3_budget.run_within_memory(
@@ -130,16 +139,16 @@ class MultiViewBackend(Backend):
         _check_cancel(should_cancel)
 
         if output != "mesh":
-            return _export_native(output, prediction, out_dir, frame_paths, notify)
+            return _export_native(output, prediction, out_dir, frame_paths, progress)
 
-        notify("progress", {"stage": "fuse", "ratio": 0.0, "message": "fusing depth frames"})
+        progress.at("fuse", INFER_END, "fusing depth frames")
         views = _prediction_to_views(prediction, images)
         posed = _to_posed_frames(images, views, want_color)
         _check_cancel(should_cancel)
         mesh = _fuse(posed)
         _check_cancel(should_cancel)
 
-        notify("progress", {"stage": "mesh", "ratio": 0.5, "message": "cleaning mesh"})
+        progress.at("mesh", FUSE_END, "cleaning mesh")
         mesh = finish_fused_mesh(mesh, quality)
         _check_cancel(should_cancel)
         if _is_empty(mesh):
@@ -148,10 +157,9 @@ class MultiViewBackend(Backend):
                 "overlap and the subject sits within the depth range"
             )
 
-        notify("progress", {"stage": "mesh", "ratio": 1.0, "message": "extracted mesh"})
-        notify("progress", {"stage": "write", "ratio": 0.0, "message": "writing outputs"})
+        progress.at("write", MESH_END, "writing outputs")
         result = export_fused_mesh(mesh, out_dir, want_color)
-        notify("progress", {"stage": "write", "ratio": 1.0, "message": "done"})
+        progress.at("write", 1.0, "done")
         return result
 
 
@@ -165,7 +173,7 @@ def _export_native(
     prediction: Any,
     out_dir: Path,
     frame_paths: list[Path],
-    notify: Notify,
+    progress: Progress,
 ) -> dict[str, Any]:
     """Write a non-mesh DA3 output (point cloud, COLMAP, or Gaussian splat).
 
@@ -173,7 +181,7 @@ def _export_native(
     only routes the requested kind and brackets it with progress notes. The output
     kind was validated in reconstruct, so a miss here is a programming error.
     """
-    notify("progress", {"stage": "write", "ratio": 0.0, "message": f"writing {output}"})
+    progress.at("write", INFER_END, f"writing {output}")
     if output == "pointCloud":
         result = da3_outputs.export_point_cloud(prediction, out_dir)
     elif output == "colmap":
@@ -182,7 +190,7 @@ def _export_native(
         result = da3_outputs.export_gaussian(prediction, out_dir)
     else:  # pragma: no cover - reconstruct validates output before this is reached
         raise RuntimeError(f"unsupported native output '{output}'")
-    notify("progress", {"stage": "write", "ratio": 1.0, "message": "done"})
+    progress.at("write", 1.0, "done")
     return result
 
 
@@ -212,7 +220,7 @@ def _select_frame_paths(frames_dir: Path) -> list[Path]:
 
 
 def _load_images(
-    paths: list[Path], notify: Notify, should_cancel: ShouldCancel
+    paths: list[Path], report: StageProgress, should_cancel: ShouldCancel
 ) -> list[Any]:
     """Read each keyframe into an (H, W, 3) uint8 array, dropping any alpha."""
     try:
@@ -226,7 +234,7 @@ def _load_images(
         _check_cancel(should_cancel)
         with Image.open(path) as handle:
             images.append(np.asarray(handle.convert("RGB"), dtype=np.uint8))
-        notify("progress", {"stage": "load", "ratio": (i + 1) / len(paths), "message": path.name})
+        report((i + 1) / len(paths), path.name)
     return images
 
 

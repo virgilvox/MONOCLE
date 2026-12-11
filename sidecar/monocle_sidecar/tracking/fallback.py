@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import OutOfMemory
+from ..progress import call_finish
 
 log = logging.getLogger(__name__)
 
@@ -47,14 +48,22 @@ class FallbackOnMemory:
     def mesh(self) -> Any:
         return self._active.mesh()
 
-    def finish(self) -> Any:
+    @property
+    def finish_share(self) -> float:
+        """How much of the scan happens in finish, as the primary engine says."""
+        return float(getattr(self._primary, "finish_share", 0.0))
+
+    def finish(self, progress: Callable[[float, str], None] | None = None) -> Any:
+        report = progress or (lambda ratio, message: None)
         try:
-            return self._primary.finish()
+            return call_finish(self._primary.finish, report)
         except OutOfMemory as error:
             log.warning("%s; scanning with the object engine instead", error)
         self.fell_back = True
         self._active = self._make_fallback()
-        for path in self._paths:
+        for count, path in enumerate(self._paths, start=1):
             self._active.add_frame(path)
+            report(count / len(self._paths), f"out of GPU memory: object engine, frame {count} of {len(self._paths)}")
         finish = getattr(self._active, "finish", None)
-        return finish() if finish is not None else self._active.mesh()
+        return call_finish(finish, report) if finish is not None else self._active.mesh()
+

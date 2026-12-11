@@ -33,6 +33,7 @@ from ..core.project import INTRINSICS_FILE
 from ..errors import EmptyResult
 from ..core.project import list_background
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
+from ..progress import Progress, StageProgress, call_finish
 from .cache import StageCache, hash_file, stage_key
 from .scan_engine import DEFAULT_MOTION, build_final_engine
 
@@ -48,6 +49,12 @@ FINISHED_MESH = "finished.ply"
 VERDICT = "verdict.json"
 
 EngineFactory = Callable[[Path], Any]
+
+# Where each stage ends on the job's progress bar. Fusing is nearly all of the
+# time; within it, an engine says how much its ``finish`` takes (``finish_share``):
+# Depth Anything 3 does all its work there, the frame-by-frame engines little.
+FUSE_END = 0.85
+FINISH_END = 0.95
 
 
 def run_walk_recipe(
@@ -69,6 +76,7 @@ def run_walk_recipe(
     ``engine_factory`` replaces that choice.
     """
     persistent = cache_dir if engine_factory is None else None
+    progress = Progress(notify)
     with _cache_root(persistent) as root:
         cache = StageCache(root)
         factory = engine_factory or _default_engine(Path(root) if persistent else None, motion)
@@ -78,21 +86,23 @@ def run_walk_recipe(
         params = {"engine": "injected"} if engine_factory is not None else _fuse_params(motion, frames_dir)
         fuse_key = stage_key("fuse", FUSE_VERSION, params, _input_hashes(frame_paths, frames_dir))
         fused = cache.get_or_build(
-            "fuse", fuse_key, lambda folder: _fuse(folder, factory, frame_paths, frames_dir, notify, should_cancel)
+            "fuse",
+            fuse_key,
+            lambda folder: _fuse(folder, factory, frame_paths, frames_dir, progress.band("fuse", 0.0, FUSE_END), should_cancel),
         )
         _check(should_cancel)
 
-        notify("progress", {"stage": "mesh", "ratio": 0.9, "message": "cleaning mesh"})
+        progress.at("mesh", FUSE_END, "cleaning mesh")
         finish_key = stage_key("finish", FINISH_VERSION, {"quality": quality}, [fuse_key])
         finished = cache.get_or_build("finish", finish_key, lambda folder: _finish(fused, folder, quality))
         _check(should_cancel)
 
-        notify("progress", {"stage": "write", "ratio": 0.95, "message": "writing outputs"})
+        progress.at("write", FINISH_END, "writing outputs")
         result = export_fused_mesh(_read_mesh(finished / FINISHED_MESH), out_dir, want_color)
         warnings = json.loads((finished / VERDICT).read_text(encoding="utf-8"))["warnings"]
         if warnings:
             result["warnings"] = warnings
-        notify("progress", {"stage": "write", "ratio": 1.0, "message": "done"})
+        progress.at("write", 1.0, "done")
         return result
 
 
@@ -167,23 +177,26 @@ def _fuse(
     factory: EngineFactory,
     frame_paths: list[Path],
     frames_dir: Path,
-    notify: Notify,
+    report: StageProgress,
     should_cancel: ShouldCancel,
 ) -> dict[str, Any]:
     from ..fusion.tsdf_volume import require_open3d
 
     o3d = require_open3d()
     engine = factory(frames_dir)
+    share = min(1.0, max(0.0, float(getattr(engine, "finish_share", 0.0))))
+    frames_end = 1.0 - share
     mesh = None
     for index, path in enumerate(frame_paths):
         _check(should_cancel)
         mesh = engine.add_frame(path)
-        notify("progress", {"stage": "fuse", "ratio": (index + 1) / len(frame_paths), "message": path.name})
+        report(frames_end * (index + 1) / len(frame_paths), f"frame {index + 1} of {len(frame_paths)}")
     # An engine that defers fusion (ObjectScanFusion) fuses its last frames
-    # here; its add_frame returns no mesh.
+    # here; its add_frame returns no mesh. Depth Anything 3 does all its work
+    # here and reports how far it is.
     finish = getattr(engine, "finish", None)
     if finish is not None:
-        mesh = finish()
+        mesh = call_finish(finish, lambda ratio, message: report(frames_end + share * ratio, message))
     if mesh is None or len(mesh.triangles) == 0:
         raise EmptyResult(
             "walk-around fusion produced an empty mesh: the frames may not track "

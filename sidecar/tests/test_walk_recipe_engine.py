@@ -52,3 +52,42 @@ def test_an_engine_that_defers_fusion_is_finished(tmp_path):
     assert engines[0].added == [p.name for p in paths]
     assert engines[0].finished
     assert result["triangleCount"] > 0
+
+
+class _ReportingEngine(_DeferringEngine):
+    """Does all its work in finish, like Depth Anything 3, and says how far it is."""
+
+    finish_share = 0.9
+
+    def finish(self, progress=None):
+        for step in (0.25, 0.5, 1.0):
+            progress(step, f"step {step}")
+        return super().finish()
+
+
+def test_progress_rises_through_finish_and_ends_once(tmp_path):
+    o3d = pytest.importorskip("open3d")
+    pytest.importorskip("trimesh")
+    from monocle_sidecar.pipelines.walk import FUSE_END, run_walk_recipe
+
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    paths = []
+    for i in range(4):
+        path = frames / f"frame_{i:05d}.png"
+        path.write_bytes(bytes([i]))
+        paths.append(path)
+    ratios: list[float] = []
+
+    def notify(kind, payload):
+        if kind == "progress":
+            ratios.append(payload["ratio"])
+
+    run_walk_recipe(
+        paths, frames, tmp_path / "out", "fast", False, notify, lambda: False,
+        engine_factory=lambda _dir: _ReportingEngine(o3d),
+    )
+    assert ratios == sorted(ratios)
+    # Adding frames is a tenth of fusing: the bar is low when finish starts.
+    assert ratios[len(paths) - 1] <= 0.1 * FUSE_END + 1e-9
+    assert ratios.count(1.0) == 1 and ratios[-1] == 1.0
