@@ -28,9 +28,10 @@ export function estimateRemainingMs(elapsedMs: number, ratio: number): number | 
 }
 
 /** A rough duration in words, for an estimate before a run: "under a
- * minute", "a minute", "5 minutes". */
+ * minute", "about a minute", "about 5 minutes". It carries its own "about",
+ * so a sentence never reads "about under a minute". */
 export function roughDuration(seconds: number): string {
   if (seconds < 60) return 'under a minute'
   const minutes = Math.round(seconds / 60)
-  return minutes === 1 ? 'a minute' : `${minutes} minutes`
+  return minutes === 1 ? 'about a minute' : `about ${minutes} minutes`
 }

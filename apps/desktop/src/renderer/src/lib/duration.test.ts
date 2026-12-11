@@ -50,7 +50,7 @@ describe('estimateRemainingMs', () => {
 describe('roughDuration', () => {
   it('rounds to whole minutes in words', () => {
     expect(roughDuration(29)).toBe('under a minute')
-    expect(roughDuration(80)).toBe('a minute')
-    expect(roughDuration(290)).toBe('5 minutes')
+    expect(roughDuration(80)).toBe('about a minute')
+    expect(roughDuration(290)).toBe('about 5 minutes')
   })
 })

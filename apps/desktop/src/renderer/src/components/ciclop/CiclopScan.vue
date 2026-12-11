@@ -78,7 +78,7 @@ const blocker = computed(() => {
           />
         </div>
         <p class="faint small">
-          One frame every {{ Math.round(360 / ciclop.settings.views) }}°, about
+          One frame every {{ Math.round(360 / ciclop.settings.views) }}°,
           {{ roughDuration(estimate) }}. The lasers stay off; Depth Anything builds the model. First
           the scan takes the empty platform, then you place the object.
         </p>
@@ -104,8 +104,8 @@ const blocker = computed(() => {
           />
         </div>
         <p class="faint small">
-          {{ Math.round(360 / ciclop.settings.laserStep) }} steps, about
-          {{ roughDuration(estimate) }}. Dim the room: the camera has to see the red lines.
+          {{ Math.round(360 / ciclop.settings.laserStep) }} steps, {{ roughDuration(estimate) }}.
+          Dim the room: the camera has to see the red lines.
         </p>
         <CiclopCalibrate :camera-active="cameraActive" />
       </template>
