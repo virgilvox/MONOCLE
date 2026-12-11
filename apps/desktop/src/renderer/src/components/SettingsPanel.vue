@@ -10,6 +10,7 @@ import Disclosure from './Disclosure.vue'
 import EngineStatus from './EngineStatus.vue'
 import Icon from './Icon.vue'
 import MachineAdvisor from './MachineAdvisor.vue'
+import MethodLine from './MethodLine.vue'
 import ScanPresetPicker from './ScanPresetPicker.vue'
 import type { GpuCapabilities } from '../composables/useGpu'
 import { useScanSession } from '../composables/useScanSession'
@@ -37,6 +38,7 @@ const session = useScanSession()
     <p v-if="capture.scanning" class="faint hint">
       A scan is running. Settings apply to the next one.
     </p>
+    <MethodLine />
     <ScanPresetPicker
       :selected="capture.presetId"
       :color="capture.color"

@@ -8,6 +8,7 @@ import { computed } from 'vue'
 import DeviceSelect from './DeviceSelect.vue'
 import Icon from './Icon.vue'
 import ImportMedia from './ImportMedia.vue'
+import MethodLine from './MethodLine.vue'
 import MotionChoice from './MotionChoice.vue'
 import ScanPhases from './ScanPhases.vue'
 import type { useCamera } from '../composables/useCamera'
@@ -27,7 +28,9 @@ const engine = useEngineStore()
 const session = useScanSession()
 
 const cameraActive = computed(() => props.camera.active.value)
-const turning = computed(() => capture.usesMotion && capture.sessionMotion === 'object')
+const turning = computed(
+  () => capture.captureStrategy === 'multi-view' && capture.sessionMotion === 'object',
+)
 const capturing = computed(
   () => capture.scanning && !capture.needsEmptyScene && !capture.needsPlacement,
 )
@@ -41,6 +44,7 @@ const captured = computed(() => !capture.scanning && capture.frameCount > 0)
   <div class="capture stack">
     <!-- Before a scan -->
     <template v-if="!capture.scanning">
+      <MethodLine />
       <DeviceSelect
         :devices="camera.devices.value"
         :active-device-id="camera.activeDeviceId.value"

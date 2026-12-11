@@ -1,0 +1,202 @@
+/**
+ * What the user scans with and how the model is built: the choices the setup
+ * asks for on first launch and the Scan step names at its top. Pure data and
+ * rules, no store or DOM, so the setup, the method line and the tests read one
+ * source.
+ *
+ * A method is never stored on its own. It is read back from the scan settings
+ * it sets (preset, model pin, depth model), so Settings and Advanced can
+ * change those and the name shown always matches what will run.
+ */
+
+import type { CaptureMotion, DepthModel } from '@monoclejs/protocol'
+import type { IconName } from '../components/icons/registry'
+import { DA3_BACKEND } from './outputs'
+
+/** The hardware frames come from. */
+export type ScannerKind = 'webcam' | 'ciclop' | 'depth-camera'
+
+/** The two ways a Ciclop scans. */
+export type CiclopMode = 'turntable' | 'laser'
+
+export type MethodId =
+  'object' | 'scene' | 'snapshot' | 'ciclop-turntable' | 'ciclop-laser' | 'depth-import'
+
+export interface ScannerInfo {
+  kind: ScannerKind
+  label: string
+  description: string
+  icon: IconName
+}
+
+export interface MethodInfo {
+  id: MethodId
+  scanner: ScannerKind
+  label: string
+  description: string
+  icon: IconName
+  /** Runs Depth Anything 3, which needs the optional download. */
+  needsDa3: boolean
+}
+
+export const SCANNERS: ScannerInfo[] = [
+  {
+    kind: 'webcam',
+    label: 'Webcam',
+    description: 'A built-in or USB camera. Move it around the object, or turn the object.',
+    icon: 'camera',
+  },
+  {
+    kind: 'ciclop',
+    label: 'Ciclop 3D scanner',
+    description: 'The bq Ciclop or a clone: a turntable, two lasers and a camera, over USB.',
+    icon: 'orbit',
+  },
+  {
+    kind: 'depth-camera',
+    label: 'Depth camera recording',
+    description: 'A recording from an iPhone with LiDAR (Stray Scanner), or a TUM or ETH3D folder.',
+    icon: 'lens',
+  },
+]
+
+export const METHODS: MethodInfo[] = [
+  {
+    id: 'object',
+    scanner: 'webcam',
+    label: 'Object scan',
+    description: 'One object on a table, from all around. The usual choice.',
+    icon: 'orbit',
+    needsDa3: false,
+  },
+  {
+    id: 'scene',
+    scanner: 'webcam',
+    label: 'Room or large scene',
+    description: 'Walk the camera through a room or around furniture. Uses Depth Anything 3.',
+    icon: 'wireframe',
+    needsDa3: true,
+  },
+  {
+    id: 'snapshot',
+    scanner: 'webcam',
+    label: 'Relief from one photo',
+    description: 'One frame becomes a depth relief. Fast, front side only.',
+    icon: 'lens',
+    needsDa3: false,
+  },
+  {
+    id: 'ciclop-turntable',
+    scanner: 'ciclop',
+    label: 'Turntable with AI depth',
+    description:
+      'The turntable turns the object in exact steps and the camera takes a frame at each. Lasers stay off; no calibration.',
+    icon: 'orbit',
+    needsDa3: false,
+  },
+  {
+    id: 'ciclop-laser',
+    scanner: 'ciclop',
+    label: 'Laser scan',
+    description:
+      'The classic Ciclop scan: the lasers trace the object as it turns. Precise; needs a one-time calibration.',
+    icon: 'focus-box',
+    needsDa3: false,
+  },
+  {
+    id: 'depth-import',
+    scanner: 'depth-camera',
+    label: 'Import a recording',
+    description:
+      'Measured depth, no model. Live Orbbec and OAK-D capture is not in this build yet.',
+    icon: 'reveal',
+    needsDa3: false,
+  },
+]
+
+export const DEPTH_MODELS: { id: DepthModel; label: string; description: string }[] = [
+  {
+    id: 'auto',
+    label: 'Automatic',
+    description: 'Depth Anything 3 when the camera moves and this machine has a GPU for it.',
+  },
+  { id: 'da2', label: 'Depth Anything V2', description: 'Runs on any machine. Smaller, faster.' },
+  {
+    id: 'da3',
+    label: 'Depth Anything 3',
+    description: 'Most accurate when the camera moves. Slow without a GPU.',
+  },
+]
+
+export function methodsFor(scanner: ScannerKind): MethodInfo[] {
+  return METHODS.filter((method) => method.scanner === scanner)
+}
+
+export function methodInfo(id: MethodId): MethodInfo {
+  return METHODS.find((method) => method.id === id)!
+}
+
+export function scannerInfo(kind: ScannerKind): ScannerInfo {
+  return SCANNERS.find((scanner) => scanner.kind === kind)!
+}
+
+/** The scan settings a method sets. `backendOverride: undefined` leaves the
+ * user's Advanced pin alone; null clears it. */
+export interface MethodSettings {
+  presetId: string
+  backendOverride: string | null | undefined
+  /** What moves, when the method decides it; null lets the user choose. */
+  motionLock: CaptureMotion | null
+}
+
+export function settingsFor(id: MethodId): MethodSettings {
+  switch (id) {
+    case 'scene':
+      return { presetId: 'object-scan', backendOverride: DA3_BACKEND, motionLock: 'camera' }
+    case 'snapshot':
+      return { presetId: 'quick-depth', backendOverride: null, motionLock: null }
+    case 'ciclop-turntable':
+      return { presetId: 'object-scan', backendOverride: null, motionLock: 'object' }
+    case 'ciclop-laser':
+      return { presetId: 'object-scan', backendOverride: null, motionLock: 'object' }
+    case 'depth-import':
+      return { presetId: 'object-scan', backendOverride: null, motionLock: 'camera' }
+    case 'object':
+    default:
+      return {
+        presetId: 'object-scan',
+        // Leaving the scene method clears its DA3 pin; any other pin stays.
+        backendOverride: null,
+        motionLock: null,
+      }
+  }
+}
+
+/** What the scan settings amount to, as a method. */
+export interface MethodFacts {
+  scanner: ScannerKind
+  ciclopMode: CiclopMode
+  presetId: string
+  effectiveBackend: string
+}
+
+export function currentMethod(facts: MethodFacts): MethodId {
+  if (facts.scanner === 'ciclop') {
+    return facts.ciclopMode === 'laser' ? 'ciclop-laser' : 'ciclop-turntable'
+  }
+  if (facts.scanner === 'depth-camera') return 'depth-import'
+  if (facts.presetId === 'quick-depth') return 'snapshot'
+  if (facts.effectiveBackend === DA3_BACKEND) return 'scene'
+  return 'object'
+}
+
+/** The parts of the line at the top of the Scan step: the scanner, the
+ * method, and for an object scan the depth model. */
+export function methodSummary(method: MethodId, depthModel: DepthModel): string[] {
+  const info = methodInfo(method)
+  const parts = [scannerInfo(info.scanner).label, info.label]
+  if (method === 'object') {
+    parts.push(DEPTH_MODELS.find((m) => m.id === depthModel)?.label ?? 'Automatic')
+  }
+  return parts
+}

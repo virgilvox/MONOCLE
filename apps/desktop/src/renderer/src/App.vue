@@ -11,6 +11,7 @@ import CapturePanel from './components/CapturePanel.vue'
 import EngineAlert from './components/EngineAlert.vue'
 import ResultPanel from './components/ResultPanel.vue'
 import SettingsPanel from './components/SettingsPanel.vue'
+import SetupPanel from './components/SetupPanel.vue'
 import StageView from './components/StageView.vue'
 import StatusBar from './components/StatusBar.vue'
 import UpdateBanner from './components/UpdateBanner.vue'
@@ -19,6 +20,7 @@ import { useCamera } from './composables/useCamera'
 import { useEngineHealth } from './composables/useEngineHealth'
 import { useLiveReconstruction } from './composables/useLiveReconstruction'
 import { useMachineProfile } from './composables/useMachineProfile'
+import { usePersistedSettings } from './composables/usePersistedSettings'
 import { createScanSession, provideScanSession } from './composables/useScanSession'
 import { useStageTabs } from './composables/useStageTabs'
 import { useWorkflowSteps } from './composables/useWorkflowSteps'
@@ -26,6 +28,7 @@ import { objectScanDetail } from './lib/scanEngine'
 import { useCaptureStore } from './stores/capture'
 import { useDa3Store } from './stores/da3'
 import { useEngineStore } from './stores/engine'
+import { useSetupStore } from './stores/setup'
 import type { AppInfo } from '../../shared/ipc'
 
 const camera = useCamera()
@@ -51,6 +54,31 @@ const session = createScanSession({
   stopLive: live.stopLive,
 })
 provideScanSession(session)
+
+const setup = useSetupStore()
+const { savedCameraDeviceId } = usePersistedSettings({
+  liveEnabled: live.liveEnabled,
+  cameraDeviceId: camera.activeDeviceId,
+})
+
+// Finishing the first-run setup for a webcam starts the camera: it is the
+// next thing the user would do.
+watch(
+  () => setup.setupDone,
+  (done, was) => {
+    if (done && !was && setup.scanner === 'webcam' && !camera.active.value) {
+      void session.startCamera(undefined)
+    }
+  },
+)
+
+// The setup opened from Settings replaces it, as Settings would hide it.
+watch(
+  () => setup.open,
+  (open) => {
+    if (open) settingsOpen.value = false
+  },
+)
 
 const {
   engineLabel,
@@ -90,6 +118,12 @@ onMounted(async () => {
   void da3.refresh()
   await detect()
   await camera.listDevices()
+  // After the first run, start the camera the user scanned with last time, if
+  // it is still plugged in.
+  const last = savedCameraDeviceId
+  if (setup.setupDone && last && camera.devices.value.some((d) => d.deviceId === last)) {
+    await session.startCamera(last)
+  }
 })
 
 onBeforeUnmount(() => session.dispose())
@@ -141,7 +175,7 @@ onBeforeUnmount(() => session.dispose())
             @restart="onRestartEngine"
           />
           <WorkflowStepper
-            v-if="!settingsOpen && workflowSteps.length > 1"
+            v-if="!settingsOpen && !setup.open && workflowSteps.length > 1"
             :steps="workflowSteps"
             :shown="shownStep"
             @show="showStep"
@@ -155,6 +189,9 @@ onBeforeUnmount(() => session.dispose())
             :engine-detail="engineDetail"
             @close="settingsOpen = false"
           />
+        </section>
+        <section v-else-if="setup.open" class="step-panel">
+          <SetupPanel :engine-detail="engineDetail" />
         </section>
         <section v-else-if="shownStep === 'capture'" class="step-panel" aria-label="Scan">
           <CapturePanel

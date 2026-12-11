@@ -3,7 +3,8 @@
 // no real webcam or model. Build first:
 //   pnpm build:libs && pnpm --filter @monoclejs/desktop build
 // then: pnpm --filter @monoclejs/desktop screenshots
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import electronPath from 'electron'
@@ -14,6 +15,9 @@ const appDir = join(here, '..')
 const root = join(appDir, '..', '..')
 const outDir = join(root, 'docs', 'screenshots')
 await mkdir(outDir, { recursive: true })
+// A fresh data folder: the run starts at the first-launch setup and leaves the
+// user's own settings alone (see MONOCLE_USER_DATA in src/main/index.ts).
+const userData = await mkdtemp(join(tmpdir(), 'monocle-shots-'))
 
 const app = await electron.launch({
   executablePath: electronPath,
@@ -23,7 +27,7 @@ const app = await electron.launch({
     '--use-fake-device-for-media-stream',
     '--enable-unsafe-webgpu',
   ],
-  env: { ...process.env, ELECTRON_RENDERER_URL: '' },
+  env: { ...process.env, ELECTRON_RENDERER_URL: '', MONOCLE_USER_DATA: userData },
 })
 
 const page = await app.firstWindow()
@@ -48,6 +52,12 @@ async function step(label, fn) {
 }
 
 const tab = (name) => page.getByRole('tab', { name, exact: false })
+
+// The first launch asks what the user scans with and how.
+await shot('00-setup.png')
+await step('finish setup', () =>
+  page.getByRole('button', { name: /start scanning/i }).click({ timeout: 6000 }),
+)
 
 await step('start camera', async () => {
   await page.getByRole('button', { name: /start camera/i }).click({ timeout: 6000 })
@@ -91,4 +101,5 @@ await step('open live depth tab', async () => {
 await shot('03-live-depth.png')
 
 await app.close()
+await rm(userData, { recursive: true, force: true })
 console.log('done')

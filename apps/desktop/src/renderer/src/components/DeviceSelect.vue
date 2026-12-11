@@ -32,6 +32,8 @@ function onChange(event: Event): void {
           @change="onChange"
         >
           <option v-if="devices.length === 0" value="">No cameras detected</option>
+          <!-- Before the first start no camera is chosen; the system default runs. -->
+          <option v-else-if="!activeDeviceId" value="">Default camera</option>
           <option v-for="device in devices" :key="device.deviceId" :value="device.deviceId">
             {{ device.label }}
           </option>

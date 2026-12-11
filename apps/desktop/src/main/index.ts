@@ -12,6 +12,13 @@ import { SidecarSupervisor } from './sidecar'
 import { registerUpdater } from './updater'
 import { APP_SCHEME, applyContentSecurityPolicy, createMainWindow } from './window'
 
+// Automated runs (screenshots, UI probes) pass their own data folder so they
+// start from a first launch and never touch the user's settings or DA3 pack.
+// Only honored in development: a shipped app always uses its own folder.
+if (!app.isPackaged && process.env.MONOCLE_USER_DATA) {
+  app.setPath('userData', process.env.MONOCLE_USER_DATA)
+}
+
 // Register the app:// scheme as a standard, secure, fetch-capable origin. This
 // must run before the app is ready. In a packaged build the renderer is served
 // from app:// so the live-depth worker's absolute fetches (/models/...) and ort

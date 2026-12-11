@@ -13,7 +13,7 @@ const emit = defineEmits<{ toggleSettings: [] }>()
       <BrandMark :size="26" />
       <span class="name">MONO<span class="name-accent">CLE</span></span>
     </div>
-    <span class="tagline faint">Webcam 3D scanning</span>
+    <span class="tagline faint">3D scanning</span>
     <span class="spacer"></span>
     <div class="engine-badge" :title="`Inference engine: ${engineLabel}`">
       <StatusIndicator :state="engineState" :label="`Engine ${engineLabel}`" />

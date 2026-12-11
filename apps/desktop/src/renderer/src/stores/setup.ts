@@ -1,0 +1,93 @@
+import type { DepthModel } from '@monoclejs/protocol'
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import {
+  currentMethod,
+  methodInfo,
+  settingsFor,
+  type CiclopMode,
+  type MethodId,
+  type ScannerKind,
+} from '../lib/methods'
+import { useCaptureStore } from './capture'
+
+/**
+ * What the user scans with and whether they have been through the first-run
+ * setup. The method itself is read back from the capture settings
+ * (lib/methods currentMethod), so it always names what will run.
+ */
+export const useSetupStore = defineStore('setup', () => {
+  const capture = useCaptureStore()
+
+  const scanner = ref<ScannerKind>('webcam')
+  const ciclopMode = ref<CiclopMode>('turntable')
+  /** The user has finished the first-run setup at least once. */
+  const setupDone = ref(false)
+  /** The setup panel is open (first run, or reopened from Settings). */
+  const open = ref(false)
+
+  const method = computed<MethodId>(() =>
+    currentMethod({
+      scanner: scanner.value,
+      ciclopMode: ciclopMode.value,
+      presetId: capture.presetId,
+      effectiveBackend: capture.effectiveBackend,
+    }),
+  )
+
+  /** Switch hardware. Picks that hardware's first method, so the scan
+   * settings never describe a method the hardware does not have. */
+  function chooseScanner(kind: ScannerKind): void {
+    if (capture.scanning) return
+    scanner.value = kind
+    if (kind === 'webcam') chooseMethod('object')
+    else if (kind === 'ciclop')
+      chooseMethod(ciclopMode.value === 'laser' ? 'ciclop-laser' : 'ciclop-turntable')
+    else chooseMethod('depth-import')
+  }
+
+  /** Apply a method's scan settings. */
+  function chooseMethod(id: MethodId): void {
+    if (capture.scanning) return
+    const info = methodInfo(id)
+    scanner.value = info.scanner
+    if (id === 'ciclop-laser') ciclopMode.value = 'laser'
+    if (id === 'ciclop-turntable') ciclopMode.value = 'turntable'
+    const settings = settingsFor(id)
+    if (capture.presetId !== settings.presetId) capture.selectPreset(settings.presetId)
+    if (settings.backendOverride !== undefined) capture.setBackendOverride(settings.backendOverride)
+    capture.setMotionLock(settings.motionLock)
+  }
+
+  function chooseDepthModel(model: DepthModel): void {
+    capture.setDepthModel(model)
+  }
+
+  /** Re-derive the motion lock after settings are restored from disk. */
+  function reapply(): void {
+    capture.setMotionLock(settingsFor(method.value).motionLock)
+  }
+
+  function finish(): void {
+    setupDone.value = true
+    open.value = false
+  }
+
+  function reopen(): void {
+    open.value = true
+  }
+
+  return {
+    scanner,
+    ciclopMode,
+    setupDone,
+    open,
+    method,
+    chooseScanner,
+    chooseMethod,
+    chooseDepthModel,
+    reapply,
+    finish,
+    reopen,
+  }
+})

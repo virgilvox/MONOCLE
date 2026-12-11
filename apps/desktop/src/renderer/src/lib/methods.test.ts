@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { currentMethod, methodsFor, methodSummary, settingsFor, type MethodFacts } from './methods'
+
+const webcam: MethodFacts = {
+  scanner: 'webcam',
+  ciclopMode: 'turntable',
+  presetId: 'object-scan',
+  effectiveBackend: 'depth-anything-v2-walk',
+}
+
+describe('currentMethod', () => {
+  it('reads the method back from the scan settings', () => {
+    expect(currentMethod(webcam)).toBe('object')
+    expect(currentMethod({ ...webcam, presetId: 'quick-depth' })).toBe('snapshot')
+    expect(currentMethod({ ...webcam, effectiveBackend: 'depth-anything-3' })).toBe('scene')
+  })
+
+  it('names the Ciclop mode and the depth camera import', () => {
+    expect(currentMethod({ ...webcam, scanner: 'ciclop' })).toBe('ciclop-turntable')
+    expect(currentMethod({ ...webcam, scanner: 'ciclop', ciclopMode: 'laser' })).toBe(
+      'ciclop-laser',
+    )
+    expect(currentMethod({ ...webcam, scanner: 'depth-camera' })).toBe('depth-import')
+  })
+})
+
+describe('settingsFor', () => {
+  it('pins Depth Anything 3 for a scene and always moves the camera there', () => {
+    expect(settingsFor('scene')).toEqual({
+      presetId: 'object-scan',
+      backendOverride: 'depth-anything-3',
+      motionLock: 'camera',
+    })
+  })
+
+  it('turns the object on the Ciclop turntable', () => {
+    expect(settingsFor('ciclop-turntable').motionLock).toBe('object')
+  })
+
+  it('round-trips: a method chosen reads back as itself', () => {
+    for (const id of ['object', 'scene', 'snapshot'] as const) {
+      const s = settingsFor(id)
+      const backend = s.backendOverride ?? 'depth-anything-v2-walk'
+      expect(currentMethod({ ...webcam, presetId: s.presetId, effectiveBackend: backend })).toBe(id)
+    }
+  })
+})
+
+describe('methodsFor and methodSummary', () => {
+  it('offers each scanner only its own methods', () => {
+    expect(methodsFor('ciclop').map((m) => m.id)).toEqual(['ciclop-turntable', 'ciclop-laser'])
+  })
+
+  it('names the depth model only for an object scan', () => {
+    expect(methodSummary('object', 'da2')).toEqual(['Webcam', 'Object scan', 'Depth Anything V2'])
+    expect(methodSummary('scene', 'da2')).toEqual(['Webcam', 'Room or large scene'])
+  })
+})

@@ -1,5 +1,6 @@
 import type {
   CaptureMotion,
+  DepthModel,
   ReconstructDevice,
   ReconstructOutput,
   ReconstructResult,
@@ -43,6 +44,12 @@ export const useCaptureStore = defineStore('capture', () => {
   // What the user says will move during an Object scan. Their choice per scan:
   // the app never guesses it.
   const motion = ref<CaptureMotion>('camera')
+  // What moves when the method decides it (a room scan always moves the
+  // camera, a Ciclop turntable always turns the object). Null: the user picks.
+  const motionLock = ref<CaptureMotion | null>(null)
+  // The Object scan's depth model for a moving camera. Automatic picks Depth
+  // Anything 3 on a GPU; a turned object always runs V2.
+  const depthModel = ref<DepthModel>('auto')
   // What moved while the current session's frames were taken. Fixed when the
   // session starts, so changing the choice afterwards cannot send frames to the
   // wrong engine; imported media has no empty scene, so it is always 'camera'.
@@ -74,12 +81,16 @@ export const useCaptureStore = defineStore('capture', () => {
   const quality = computed(() => qualityOverride.value ?? activePreset.value.quality)
   const color = computed(() => colorOverride.value ?? activePreset.value.color)
   const targetFrames = computed(() => activePreset.value.targetFrames)
-  /** True when the preset asks what moves: multi-view scans only. */
-  const usesMotion = computed(() => captureStrategy.value === 'multi-view')
-  /** The motion a scan started now would capture with. */
-  const effectiveMotion = computed<CaptureMotion>(() =>
-    usesMotion.value ? motion.value : 'camera',
+  /** True when the user is asked what moves: multi-view scans whose method
+   * does not decide it. */
+  const usesMotion = computed(
+    () => captureStrategy.value === 'multi-view' && motionLock.value === null,
   )
+  /** The motion a scan started now would capture with. */
+  const effectiveMotion = computed<CaptureMotion>(() => {
+    if (captureStrategy.value !== 'multi-view') return 'camera'
+    return motionLock.value ?? motion.value
+  })
   /** The backend that stands for "no override". The machine's recommendation only
    * substitutes for a preset whose own backend is itself an adaptive multi-view
    * reconstruction; a purpose-pinned preset (snapshot, synthetic) keeps its
@@ -163,6 +174,16 @@ export const useCaptureStore = defineStore('capture', () => {
   function setMotion(next: CaptureMotion): void {
     if (scanning.value) return
     motion.value = next
+  }
+
+  /** Let the method decide what moves (null hands the choice back). */
+  function setMotionLock(next: CaptureMotion | null): void {
+    if (scanning.value) return
+    motionLock.value = next
+  }
+
+  function setDepthModel(next: DepthModel): void {
+    depthModel.value = next
   }
 
   function setBackendOverride(id: string | null): void {
@@ -270,6 +291,7 @@ export const useCaptureStore = defineStore('capture', () => {
       output: effectiveOutput.value,
       sessionId: sessionId.value ?? undefined,
       motion: sessionMotion.value,
+      depthModel: depthModel.value,
     })
   }
 
@@ -389,6 +411,10 @@ export const useCaptureStore = defineStore('capture', () => {
   return {
     presetId,
     motion,
+    motionLock,
+    depthModel,
+    setMotionLock,
+    setDepthModel,
     sessionMotion,
     effectiveMotion,
     usesMotion,
