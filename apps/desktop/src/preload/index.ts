@@ -56,6 +56,9 @@ const api: MonocleApi = {
     onState: (listener) => subscribe<Da3Status>(Channel.EventDa3State, listener),
     onProgress: (listener) => subscribe<Da3Progress>(Channel.EventDa3Progress, listener),
   },
+  ciclop: {
+    calibrate: (request) => ipcRenderer.invoke(Channel.CiclopCalibrate, request),
+  },
   updater: {
     checkForUpdates: () => ipcRenderer.invoke(Channel.UpdateCheck),
     downloadUpdate: () => ipcRenderer.invoke(Channel.UpdateDownload),

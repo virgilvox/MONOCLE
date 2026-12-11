@@ -6,6 +6,8 @@ import {
   SidecarMethod,
   SidecarNotification,
   type BackendInfo,
+  type CiclopCalibrateParams,
+  type CiclopCalibration,
   type HealthResult,
   type LiveReconstructParams,
   type LogNote,
@@ -189,6 +191,19 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
           jobId,
         }),
         'reconstruction',
+      ),
+    )
+  }
+
+  /** Calibrate a Ciclop from a staged session; resolves the calibration. */
+  async ciclopCalibrate(params: CiclopCalibrateParams): Promise<CiclopCalibration> {
+    return this.runJob('calibrate', (jobId) =>
+      this.requestOrRecover(
+        this.requireClient().request<CiclopCalibration>(SidecarMethod.CiclopCalibrate, {
+          ...params,
+          jobId,
+        }),
+        'calibration',
       ),
     )
   }

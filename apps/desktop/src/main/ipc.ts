@@ -7,6 +7,7 @@ import {
   type ExportArtifactRequest,
   type ImportMediaRequest,
   type ImportMediaResult,
+  type CiclopCalibrateRequest,
   type LiveReconstructRequest,
   type ReadArtifactRequest,
   type ReconstructRequest,
@@ -55,7 +56,7 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
 
   handleTrusted(Channel.SessionStageFrame, (_event, request: StageFrameRequest) => {
     const kind = request.kind ?? 'frame'
-    if (!isStagedKind(kind)) throw new Error('stageFrame kind must be frame or background')
+    if (!isStagedKind(kind)) throw new Error(`stageFrame cannot stage ${String(kind)}`)
     return sessions.stageFrame(request.sessionId, request.data, kind)
   })
 
@@ -91,6 +92,20 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
       output: request.output,
       motion: request.motion,
       depthModel: request.depthModel,
+      ciclop: request.ciclop,
+    })
+  })
+
+  handleTrusted(Channel.CiclopCalibrate, async (_event, request: CiclopCalibrateRequest) => {
+    const cancelled = supervisor.watchCancel('calibrate')
+    await assertUnderTmp(request.sessionId)
+    if (cancelled()) throw new Error(tagError('cancelled', 'cancelled'))
+    const { framesDir } = sessions.resolve(request.sessionId)
+    return supervisor.ciclopCalibrate({
+      framesDir,
+      method: request.method,
+      calibration: request.calibration,
+      pattern: request.pattern,
     })
   })
 

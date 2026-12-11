@@ -41,9 +41,28 @@ describe('SessionManager', () => {
     sessions.cleanupAll()
   })
 
+  it("names a Ciclop scan's laser data, calibration images, and intrinsics", async () => {
+    const sessions = new SessionManager()
+    const { sessionId, framesDir } = await sessions.createSession()
+
+    await sessions.stageFrame(sessionId, new Uint8Array([1]), 'laser')
+    await sessions.stageFrame(sessionId, new Uint8Array([2]), 'calibration')
+    // Intrinsics are one file: staging again replaces it.
+    await sessions.stageFrame(sessionId, new Uint8Array([3]), 'intrinsics')
+    await sessions.stageFrame(sessionId, new Uint8Array([4]), 'intrinsics')
+
+    expect(readdirSync(framesDir).sort()).toEqual([
+      'calibration_00000.png',
+      'intrinsics.json',
+      'laser_00000.json',
+    ])
+    sessions.cleanupAll()
+  })
+
   it('accepts only the known staged kinds from the renderer', () => {
     expect(isStagedKind('frame')).toBe(true)
     expect(isStagedKind('background')).toBe(true)
+    expect(isStagedKind('laser')).toBe(true)
     expect(isStagedKind('../frame')).toBe(false)
     expect(isStagedKind('toString')).toBe(false)
     expect(isStagedKind(undefined)).toBe(false)

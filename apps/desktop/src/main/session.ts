@@ -4,15 +4,33 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { StagedKind } from '../shared/ipc'
 
-/** File name prefix per staged kind; the sidecar's core/project.py lists them. */
-const STAGED_PREFIX: Record<StagedKind, string> = {
-  frame: 'frame',
-  background: 'background',
+/**
+ * How each staged kind is named on disk. The sidecar lists them by these
+ * names: core/project.py the frames and empty scene, ciclop/steps.py the laser
+ * stripes and calibration images. Intrinsics are one file, rewritten.
+ */
+const STAGED_FILE: Record<StagedKind, { prefix: string; ext: string; single?: boolean }> = {
+  frame: { prefix: 'frame', ext: 'png' },
+  background: { prefix: 'background', ext: 'png' },
+  laser: { prefix: 'laser', ext: 'json' },
+  calibration: { prefix: 'calibration', ext: 'png' },
+  intrinsics: { prefix: 'intrinsics', ext: 'json', single: true },
 }
 
 /** Whether an untrusted value from the renderer names a staged kind. */
 export function isStagedKind(value: unknown): value is StagedKind {
-  return typeof value === 'string' && Object.hasOwn(STAGED_PREFIX, value)
+  return typeof value === 'string' && Object.hasOwn(STAGED_FILE, value)
+}
+
+/** The file name of the index-th staged item of a kind. */
+export function stagedName(kind: StagedKind, index: number): string {
+  const file = STAGED_FILE[kind]
+  if (file.single) return `${file.prefix}.${file.ext}`
+  return `${file.prefix}_${String(index).padStart(5, '0')}.${file.ext}`
+}
+
+function emptyCounts(): Record<StagedKind, number> {
+  return { frame: 0, background: 0, laser: 0, calibration: 0, intrinsics: 0 }
 }
 
 /** The directories a capture session owns on disk. */
@@ -69,16 +87,17 @@ export class SessionManager {
       framesDir,
       outputDir,
       cacheDir,
-      counts: { frame: 0, background: 0 },
+      counts: emptyCounts(),
     })
     return { sessionId, framesDir, outputDir, cacheDir }
   }
 
   /**
-   * Write one encoded image to the session's frames directory as
-   * `frame_00000.png` (padded to five digits, incrementing per session), or
-   * `background_00000.png` for the empty scene of a turn-the-object scan.
-   * Returns the new count of that kind.
+   * Write one staged item to the session's frames directory, named by
+   * stagedName: `frame_00000.png` (padded to five digits, incrementing per
+   * session and kind), `background_00000.png` for the empty scene of a
+   * turn-the-object scan, `laser_00000.json`, `calibration_00000.png`, or
+   * `intrinsics.json`. Returns the new count of that kind.
    */
   async stageFrame(
     sessionId: string,
@@ -89,7 +108,7 @@ export class SessionManager {
     // Reserve the index synchronously, before the await, so overlapping calls
     // never collide on the same filename or overwrite each other's frame.
     const index = state.counts[kind]++
-    const name = `${STAGED_PREFIX[kind]}_${String(index).padStart(5, '0')}.png`
+    const name = stagedName(kind, index)
     // Write under a name the sidecar does not list, then rename, so the live
     // loop polling this folder never decodes a half-written frame.
     const partial = join(state.framesDir, `.${name}.part`)

@@ -18,6 +18,9 @@ export const SidecarMethod = {
   /** Start an experimental incremental reconstruction that streams mesh updates
    * as frames are staged; ends when the app sends Cancel. */
   LiveReconstruct: 'liveReconstruct',
+  /** Calibrate a Ciclop scanner from a staged chessboard sweep or empty-platform
+   * laser lines; answers the CiclopCalibration the app keeps. */
+  CiclopCalibrate: 'ciclopCalibrate',
   /** Stop one job (`CancelParams.jobId`) or, with no params, every job. */
   Cancel: 'cancel',
 } as const
@@ -199,6 +202,70 @@ export interface ReconstructParams extends JobParams {
    * `auto` (Depth Anything 3 on a GPU, else V2). A turned object always runs
    * V2. Backends other than the walk-around ignore it. */
   depthModel?: DepthModel
+  /** Options for the `ciclop-laser` backend. Ignored by every other backend. */
+  ciclop?: CiclopScanOptions
+}
+
+/** A laser scan's settings: which calibration, lasers, and scan volume. */
+export interface CiclopScanOptions {
+  /** From ciclopCalibrate. Null or absent: a stock Ciclop's measurements. */
+  calibration?: CiclopCalibration | null
+  /** The lasers whose stripes to use. Defaults to both. */
+  lasers?: (0 | 1)[]
+  /** The scan cylinder, mm. Default 200 across and 200 tall. */
+  roiDiameter?: number
+  roiHeight?: number
+}
+
+/**
+ * A Ciclop scanner's calibration, as `monocle_sidecar/ciclop/calibration.py`
+ * writes it. Millimeters, OpenCV camera axes; the app stores it as is and
+ * reads only `source` and `report` for display.
+ */
+export interface CiclopCalibration {
+  version: 1
+  source: 'nominal' | 'chessboard' | 'empty-platform'
+  camera: {
+    fx: number
+    fy: number
+    cx: number
+    cy: number
+    width: number
+    height: number
+    distortion: number[]
+  }
+  platform: { rotation: number[][]; translation: number[] }
+  lasers: ({ normal: number[]; distance: number; rms: number } | null)[]
+  direction: number
+  report: CiclopCalibrationReport
+}
+
+export interface CiclopCalibrationReport {
+  poses?: number
+  images?: number
+  focal?: number
+  turnRate?: number
+  circleRms?: number
+  lasers?: { points: number; rms: number | null }[]
+  warnings?: string[]
+}
+
+/** The printed pattern of a chessboard calibration. Horus's: 11 x 6 inner
+ * corners, 13 mm squares. */
+export interface CiclopPattern {
+  columns?: number
+  rows?: number
+  square?: number
+  /** Height of the bottom row of inner corners above the platform, mm. */
+  originHeight?: number
+}
+
+export interface CiclopCalibrateParams extends JobParams {
+  framesDir: string
+  method: 'chessboard' | 'empty-platform'
+  /** The calibration to refine; absent for a stock Ciclop's. */
+  calibration?: CiclopCalibration | null
+  pattern?: CiclopPattern
 }
 
 /** The user's choice of depth model for an Object scan. Mirrors
@@ -210,7 +277,7 @@ export type DepthModel = 'auto' | 'da2' | 'da3'
  * little surface fused, so the views did not agree (dim light, blur, or a
  * subject that moved). Mirrors `monocle_sidecar/finishing/verdict.py`.
  */
-export type ScanWarning = 'sparse'
+export type ScanWarning = 'sparse' | 'uncalibrated'
 
 export interface ReconstructResult {
   /** Primary output file: the mesh (STL) for a mesh result, else the point

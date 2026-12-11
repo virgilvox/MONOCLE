@@ -1,6 +1,9 @@
 import type {
   BackendInfo,
   CaptureMotion,
+  CiclopCalibration,
+  CiclopPattern,
+  CiclopScanOptions,
   DepthModel,
   LogNote,
   MeshUpdateNote,
@@ -48,6 +51,16 @@ export interface ReconstructRequest {
   motion?: CaptureMotion
   /** The Object scan's depth model for a moving camera. Defaults to `auto`. */
   depthModel?: DepthModel
+  /** Laser scan options, for the `ciclop-laser` backend only. */
+  ciclop?: CiclopScanOptions
+}
+
+/** Calibrate a Ciclop from what a session staged. */
+export interface CiclopCalibrateRequest {
+  sessionId: string
+  method: 'chessboard' | 'empty-platform'
+  calibration?: CiclopCalibration | null
+  pattern?: CiclopPattern
 }
 
 /**
@@ -87,7 +100,12 @@ export interface LiveReconstructRequest {
  * What a staged image is: a capture frame, or the empty scene a
  * turn-the-object scan computes its masks from.
  */
-export type StagedKind = 'frame' | 'background'
+/**
+ * What a session stages: camera frames, the empty scene of a turned-object
+ * scan, a Ciclop's per-step laser stripes (JSON) and calibration images, and
+ * the camera's intrinsics (one JSON file).
+ */
+export type StagedKind = 'frame' | 'background' | 'laser' | 'calibration' | 'intrinsics'
 
 /** Stage a single encoded keyframe into an active capture session. */
 export interface StageFrameRequest {
@@ -241,6 +259,11 @@ export interface MonocleApi {
     onProgress(listener: (progress: Da3Progress) => void): () => void
   }
 
+  /** The Ciclop scanner's calibration, run by the sidecar on a staged session. */
+  ciclop: {
+    calibrate(request: CiclopCalibrateRequest): Promise<CiclopCalibration>
+  }
+
   /**
    * In-app auto-update, backed by electron-updater. No-ops in dev (the main
    * process only wires these handlers in a packaged build). Downloads are never
@@ -288,6 +311,7 @@ export const Channel = {
   Da3Install: 'da3:install',
   Da3Cancel: 'da3:cancel',
   Da3Remove: 'da3:remove',
+  CiclopCalibrate: 'ciclop:calibrate',
   // main -> renderer streams
   EventSidecarStatus: 'sidecar:event:status',
   EventSidecarProgress: 'sidecar:event:progress',

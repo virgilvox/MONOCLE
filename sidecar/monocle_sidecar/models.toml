@@ -56,3 +56,17 @@ mono = true
 multiview = true
 device = "auto"
 dtype = "fp32"
+
+[[backend]]
+id = "ciclop-laser"
+label = "Ciclop laser scanner"
+module = "monocle_sidecar.backends.ciclop_laser:CiclopLaserBackend"
+# No model: the two line lasers of a Ciclop (or clone) are triangulated against
+# its calibration. The app drives the board and stages the stripes it found per
+# turntable step; see monocle_sidecar/ciclop. Needs Open3D for the mesh.
+license = "MIT"
+commercial_use = true
+mono = false
+multiview = true
+device = "cpu"
+dtype = "fp32"

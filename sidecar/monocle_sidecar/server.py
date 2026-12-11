@@ -79,6 +79,19 @@ def build_server(stream: FramedStream, registry: Registry | None = None) -> RpcS
         require_params(params, "liveReconstruct", "framesDir", "outputDir")
         return jobs.start(request_id, params, lambda should_cancel: _run_live(params, server, should_cancel))
 
+    @server.method("ciclopCalibrate")
+    def ciclop_calibrate(params: dict[str, Any], request_id: Any) -> Any:
+        # Calibrate a Ciclop from a staged chessboard sweep or empty-platform
+        # laser lines; answers the calibration the app keeps for laser scans.
+        require_params(params, "ciclopCalibrate", "framesDir", "method")
+
+        def work(should_cancel: Any) -> Any:
+            from .ciclop.job import run_calibration
+
+            return run_calibration(params, server.notify, should_cancel)
+
+        return jobs.start(request_id, params, work)
+
     @server.method("cancel")
     def cancel(params: Any, _request_id: Any) -> dict[str, Any]:
         # With a jobId, stop only that job; without one, stop everything.
