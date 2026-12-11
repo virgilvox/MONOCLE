@@ -26,6 +26,7 @@ describe('displayPercent', () => {
 describe('stageLabel', () => {
   it('names the sidecar stages in plain words', () => {
     expect(stageLabel('infer')).toBe('Depth model')
+    expect(stageLabel('calibrate')).toBe('Calibrating')
     expect(stageLabel('write')).toBe('Saving files')
   })
 

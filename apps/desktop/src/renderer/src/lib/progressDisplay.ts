@@ -14,6 +14,7 @@ const STAGE_LABELS: Record<string, string> = {
   backproject: 'Building surface',
   mesh: 'Cleaning mesh',
   write: 'Saving files',
+  calibrate: 'Calibrating',
 }
 
 /** Whole percent for the bar, at most 99 until the run has returned. */

@@ -32,9 +32,10 @@ export const SidecarMethod = {
 } as const
 
 /**
- * Long requests (reconstruct, prepareMedia, liveReconstruct) run as jobs. The
- * app names each with a `jobId` so it can cancel one without stopping the rest,
- * for example ending a live scan while an import runs.
+ * Every request but listBackends and cancel runs as a job (reconstruct,
+ * prepareMedia, liveReconstruct, ciclopCalibrate, depthSensors, depthStream,
+ * depthStage). The app names each with a `jobId` so it can cancel one without
+ * stopping the rest, for example ending a live scan while an import runs.
  */
 export interface JobParams {
   /** App-chosen id, unique among running jobs. */
@@ -387,9 +388,9 @@ export interface ReconstructResult {
   /**
    * Printed size in millimeters (the STL/3MF scale), x/y/z extent. Monocular
    * capture has no true metric scale, so treat this as an estimate the user can
-   * rescale in a slicer. Absent for non-mesh outputs.
+   * rescale in a slicer. Absent for non-mesh outputs, null for an empty mesh.
    */
-  boundingBoxMm?: { x: number; y: number; z: number }
+  boundingBoxMm?: { x: number; y: number; z: number } | null
   /** True when the size was measured rather than estimated: a laser scan
    * triangulated against a calibration. */
   measured?: boolean
