@@ -71,6 +71,15 @@ passed on a local bundle with lib3mf added, and the owner's real Ciclop
 turntable capture rebuilt the same mesh after the merge (25,112 triangles
 against 25,145).
 
+The next direction is set by
+[research/Real time fusion and depth models.md](research/Real%20time%20fusion%20and%20depth%20models.md)
+(2026-12-11): move the real-time loop into a WebGPU worker in the renderer
+(frame-to-model ICP, TSDF, raycast; measured at about 11 ms per frame on the
+M1), send depth as binary frames, and keep Python for the offline pass. Its
+phases R0 to R6 replace the old Phase 4 to 6 order. Two owner decisions come
+first: the KinectFusion tracking patent question, and the Electron version
+(43 is the last that runs on macOS 12).
+
 Left, in order:
 
 1. **Hardware checks (need the owner).** Astra Pro color to depth
