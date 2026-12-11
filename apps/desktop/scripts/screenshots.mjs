@@ -112,7 +112,7 @@ await step('ciclop', async () => {
   await tab('Camera').click({ timeout: 5000 })
   await page.getByRole('button', { name: /^change$/i }).click({ timeout: 5000 })
   await page.getByRole('radio', { name: /ciclop/i }).click({ timeout: 5000 })
-  await page.getByRole('radio', { name: /turntable with ai depth/i }).click({ timeout: 5000 })
+  await page.getByRole('radio', { name: /^turntable/i }).click({ timeout: 5000 })
   await page.getByRole('button', { name: /^(done|start scanning)$/i }).click({ timeout: 5000 })
   await page.getByRole('button', { name: /simulate a board/i }).click({ timeout: 5000 })
   await page.getByText(/simulated board/i).waitFor({ timeout: 10000 })
