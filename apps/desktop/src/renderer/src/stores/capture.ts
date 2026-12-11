@@ -256,8 +256,11 @@ export const useCaptureStore = defineStore('capture', () => {
     meshFormat.value = 'stl'
     savedPath.value = null
     reconstructError.value = null
+    const replaced = sessionId.value
     sessionId.value = await window.api.session.begin()
     scanning.value = true
+    // The earlier capture cannot be rebuilt from here on; free its disk.
+    if (replaced) void window.api.session.discard(replaced)
   }
 
   /** Put a finished result away, so the workflow returns to scanning. The
@@ -441,7 +444,9 @@ export const useCaptureStore = defineStore('capture', () => {
     meshData.value = null
     meshFormat.value = 'stl'
     savedPath.value = null
+    const replaced = sessionId.value
     sessionId.value = staged.sessionId
+    if (replaced) void window.api.session.discard(replaced)
 
     await runReconstruction()
     return true

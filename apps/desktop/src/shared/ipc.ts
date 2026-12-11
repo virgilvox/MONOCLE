@@ -253,6 +253,9 @@ export interface MonocleApi {
     stageFrame(request: StageFrameRequest): Promise<number>
     /** Finish a session. Files are kept for the reconstruct step. */
     end(sessionId: string): Promise<void>
+    /** Delete a finished session's files: a newer capture replaced it, or a
+     * calibration has read them. Saved copies are elsewhere and stay. */
+    discard(sessionId: string): Promise<void>
   }
 
   /** Open a picker for a video file or an image folder. Resolves null if cancelled. */
@@ -358,6 +361,7 @@ export const Channel = {
   SessionBegin: 'session:begin',
   SessionStageFrame: 'session:stageFrame',
   SessionEnd: 'session:end',
+  SessionDiscard: 'session:discard',
   SaveFile: 'file:save',
   ExportArtifact: 'file:exportArtifact',
   ReadArtifact: 'file:read',

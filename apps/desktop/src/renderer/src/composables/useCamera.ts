@@ -1,4 +1,5 @@
 import { onScopeDispose, ref, shallowRef } from 'vue'
+import { humanCameraError } from '../lib/errors'
 
 export interface CameraDevice {
   deviceId: string
@@ -65,7 +66,7 @@ export function useCamera(media: MediaDevicesLike = navigator.mediaDevices) {
       // Labels are only populated after permission is granted.
       await listDevices()
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
+      error.value = humanCameraError(cause)
       active.value = false
     }
   }

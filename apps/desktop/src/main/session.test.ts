@@ -115,4 +115,14 @@ describe('SessionManager', () => {
     expect(existsSync(sessionId)).toBe(true)
     rmSync(sessionId, { recursive: true, force: true })
   })
+
+  it('discards only folders it made, whether or not the session ended', async () => {
+    const sessions = new SessionManager()
+    const { sessionId } = await sessions.createSession()
+    await sessions.endSession(sessionId)
+    await sessions.discard(sessionId)
+    expect(existsSync(sessionId)).toBe(false)
+    await expect(sessions.discard('/etc')).resolves.toBeUndefined()
+    expect(existsSync('/etc')).toBe(true)
+  })
 })

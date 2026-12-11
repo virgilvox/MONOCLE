@@ -154,3 +154,30 @@ export function humanDa3InstallError(raw: string): string {
 export function isCancelError(raw: string): boolean {
   return readErrorTag(unwrapIpcError(raw)).kind === 'cancelled'
 }
+
+/**
+ * Turn a failed camera start into one sentence. getUserMedia rejects with a
+ * DOMException whose name says what went wrong; its message is browser text
+ * ("Permission denied", "Requested device not found") or empty.
+ */
+export function humanCameraError(cause: unknown): string {
+  const name =
+    typeof cause === 'object' && cause !== null && 'name' in cause
+      ? String((cause as { name: unknown }).name)
+      : ''
+  switch (name) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return 'MONOCLE is not allowed to use the camera. Allow it in your system privacy settings, then start the camera again.'
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return 'That camera is not connected, or cannot run at the size this scanner needs. Pick another one.'
+    case 'NotReadableError':
+    case 'AbortError':
+      return 'The camera did not start: another app may be using it. Close that app, or unplug the camera and plug it back in.'
+    default: {
+      const message = cause instanceof Error ? cause.message : String(cause ?? '')
+      return message ? `The camera did not start: ${message}` : 'The camera did not start.'
+    }
+  }
+}

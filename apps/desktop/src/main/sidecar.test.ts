@@ -206,6 +206,34 @@ describe('SidecarSupervisor jobs', () => {
   })
 })
 
+describe('SidecarSupervisor failed starts', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    hoisted.queue.length = 0
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('counts a child that exits during the handshake as one failed start', async () => {
+    const child1 = new FakeChild()
+    const child2 = new FakeChild()
+    const child3 = new FakeChild()
+    hoisted.queue.push(child1, child2, child3)
+    const supervisor = new SidecarSupervisor('/tmp/sidecar', 'python')
+    void supervisor.start()
+    // The child dies before answering health; its pipes close too.
+    child1.emit('exit', 1)
+    child1.emit('close', 1)
+    await vi.advanceTimersByTimeAsync(0)
+    expect((supervisor as unknown as { restartAttempts: number }).restartAttempts).toBe(1)
+    // One restart: one more child spawned, not two.
+    await vi.advanceTimersByTimeAsync(600)
+    expect(hoisted.queue).toEqual([child3])
+  })
+})
+
 describe('SidecarSupervisor.restartWhenIdle', () => {
   it('waits for running jobs to end before restarting', async () => {
     const supervisor = new SidecarSupervisor('/tmp/sidecar', 'python')

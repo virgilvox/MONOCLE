@@ -253,7 +253,12 @@ describe('what moves during the scan', () => {
           reconstruct,
           prepareMedia: vi.fn(async () => ({ sessionId: '/tmp/m', frameCount: 3 })),
         },
-        session: { begin: vi.fn(async () => '/tmp/s'), end: vi.fn(async () => {}), stageFrame },
+        session: {
+          begin: vi.fn(async () => '/tmp/s'),
+          end: vi.fn(async () => {}),
+          discard: vi.fn(async () => {}),
+          stageFrame,
+        },
         chooseMedia: vi.fn(async () => ({ token: 't', kind: 'video' })),
         readArtifact: vi.fn(async () => new Uint8Array([1])),
       },

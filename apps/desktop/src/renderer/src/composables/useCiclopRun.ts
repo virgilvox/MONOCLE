@@ -195,7 +195,10 @@ export function useCiclopRun(options: CiclopRunOptions) {
     } finally {
       await window.api.session.end(sessionId)
     }
-    if (!ok) return null
+    if (!ok) {
+      void window.api.session.discard(sessionId)
+      return null
+    }
 
     running.value = kind
     try {
@@ -213,6 +216,8 @@ export function useCiclopRun(options: CiclopRunOptions) {
       return null
     } finally {
       running.value = null
+      // The sweep's images (61 PNGs for the pattern) are read; free them.
+      void window.api.session.discard(sessionId)
     }
   }
 

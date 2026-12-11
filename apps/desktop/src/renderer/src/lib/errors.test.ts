@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  humanCameraError,
   humanDa3InstallError,
   humanCalibrationError,
   humanDeviceError,
@@ -172,5 +173,17 @@ describe('turntable and calibration errors', () => {
       humanDeviceError('[missing-component] Depth camera support is not built. Run build.sh.'),
     ).toMatch(/not built into this copy/)
     expect(humanDeviceError('')).toBe('The depth sensor failed.')
+  })
+})
+
+describe('humanCameraError', () => {
+  it('says what to do for each way a camera fails to start', () => {
+    expect(humanCameraError({ name: 'NotAllowedError', message: 'Permission denied' })).toMatch(
+      /not allowed to use the camera/,
+    )
+    expect(humanCameraError({ name: 'NotReadableError' })).toMatch(/another app/)
+    expect(humanCameraError({ name: 'NotFoundError' })).toMatch(/not connected/)
+    expect(humanCameraError(new Error(''))).toBe('The camera did not start.')
+    expect(humanCameraError(new Error('odd'))).toBe('The camera did not start: odd')
   })
 })

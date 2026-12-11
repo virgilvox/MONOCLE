@@ -156,6 +156,18 @@ export class SessionManager {
   }
 
   /**
+   * Delete a session's temp directory, whether or not it has ended. Only a
+   * root this manager created is removed, so an id from the renderer cannot
+   * name any other folder. Kept, like every session, when keepOnQuit is set.
+   */
+  async discard(sessionId: string): Promise<void> {
+    if (!this.roots.has(sessionId) || this.keepOnQuit) return
+    this.sessions.delete(sessionId)
+    this.roots.delete(sessionId)
+    await rm(sessionId, { recursive: true, force: true })
+  }
+
+  /**
    * Remove every temp directory this manager created. Called from the app's
    * `will-quit` handler; synchronous so the removal completes before the process
    * exits (a returned promise would not be awaited during shutdown). Returns the

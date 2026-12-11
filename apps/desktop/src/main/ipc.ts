@@ -18,6 +18,7 @@ import {
 import { isJobKindList, tagError } from '../shared/jobs'
 import type { Da3Pack } from './da3/pack'
 import { depthStageRequest, depthStreamParams } from './depthParams'
+import { saveObjWithMaterial } from './objExport'
 import { setUnsavedWork } from './unsavedWork'
 import { handleTrusted } from './ipcGuard'
 import { assertUnderTmp } from './paths'
@@ -64,6 +65,7 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
   })
 
   handleTrusted(Channel.SessionEnd, (_event, sessionId: string) => sessions.endSession(sessionId))
+  handleTrusted(Channel.SessionDiscard, (_event, sessionId: string) => sessions.discard(sessionId))
 
   handleTrusted(Channel.SidecarReconstruct, async (_event, request: ReconstructRequest) => {
     const cancelled = supervisor.watchCancel('reconstruct')
@@ -213,6 +215,8 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
     const info = await stat(source)
     if (info.isDirectory()) {
       await cp(source, filePath, { recursive: true })
+    } else if (source.toLowerCase().endsWith('.obj')) {
+      await saveObjWithMaterial(source, filePath)
     } else {
       await copyFile(source, filePath)
     }

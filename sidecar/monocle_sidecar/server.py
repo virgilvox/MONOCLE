@@ -14,6 +14,9 @@ from .params import require_params
 from .registry import Registry
 from .rpc import FramedStream, RpcServer
 
+# Live preview meshes kept on disk: the newest, and the one the app may still be reading.
+LIVE_MESHES_KEPT = 2
+
 __all__ = ["CANCELLED_CODE", "build_server"]
 
 
@@ -192,6 +195,9 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
             # Versioned paths so the app reads a complete file, never one mid-write.
             mesh_path = out_dir / f"live_{version:04d}.ply"
             write_preview(mesh, mesh_path)
+            # The app may still be reading the one before; anything older is gone.
+            stale = out_dir / f"live_{version - LIVE_MESHES_KEPT:04d}.ply"
+            stale.unlink(missing_ok=True)
             server.notify(
                 "meshUpdate",
                 {

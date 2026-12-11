@@ -105,10 +105,15 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
     this.clearRestartTimer()
     this.killChild()
     this.setStatus('starting')
+    // The child this launch started. A launch whose child was replaced or
+    // killed meanwhile (an exit during the handshake, or stop then start) must
+    // not act on its late result: that counted one failed start twice, and
+    // could kill the newer child.
+    let child: ChildProcess | null = null
     try {
       const extra = typeof this.extraEnv === 'function' ? this.extraEnv() : this.extraEnv
       const launch = interpreterLaunch(this.pythonSource, process.env)
-      const child = spawn(this.pythonPath, [...launch.args, '-m', 'monocle_sidecar'], {
+      child = spawn(this.pythonPath, [...launch.args, '-m', 'monocle_sidecar'], {
         cwd: this.sidecarDir,
         stdio: ['pipe', 'pipe', 'pipe'],
         env: { ...launch.env, ...extra },
@@ -138,6 +143,7 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
         this.client.request<HealthResult>(SidecarMethod.Health),
         HEALTH_TIMEOUT_MS,
       )
+      if (this.child !== child) return
       if (health.protocolVersion !== PROTOCOL_VERSION) {
         throw new Error(
           `sidecar protocol ${health.protocolVersion} does not match app protocol ${PROTOCOL_VERSION}`,
@@ -148,6 +154,7 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
       this.restartAttempts = 0
       this.setStatus('ready')
     } catch (error) {
+      if (child !== null && this.child !== child) return
       this.onFailure(error instanceof Error ? error.message : String(error))
     }
   }

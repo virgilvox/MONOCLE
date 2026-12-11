@@ -132,6 +132,10 @@ const scanTitle = computed(() => {
     <section v-else class="panel">
       <h2>{{ scanTitle }}</h2>
       <div class="stack">
+        <!-- The camera control is hidden during a scan, so its error shows here. -->
+        <p v-if="!cameraActive && camera.error.value" class="error small" role="alert">
+          {{ camera.error.value }} Finish the scan to keep the frames taken so far.
+        </p>
         <ScanPhases
           v-if="turning && ciclopMode !== 'laser'"
           :on-turntable="ciclopMode === 'turntable'"

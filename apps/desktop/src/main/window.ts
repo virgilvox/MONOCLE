@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { BrowserWindow, session, shell } from 'electron'
+import { isTrustedSenderUrl } from './ipcGuard'
 
 /** Custom scheme the packaged renderer is served from (see main/index.ts). */
 export const APP_SCHEME = 'app'
@@ -39,9 +40,10 @@ export function createMainWindow(): BrowserWindow {
   // Block top-level navigation away from the app. Without this a link or a
   // scripted location change would load a remote origin with the preload (and
   // window.api) still attached.
+  // The same parsed check the IPC guard uses: the app bundle's host, or the
+  // dev server's origin. A string prefix would let app://anything through.
   window.webContents.on('will-navigate', (event, url) => {
-    const allowed = url === devServer || url.startsWith(`${APP_SCHEME}://`)
-    if (!allowed) event.preventDefault()
+    if (!isTrustedSenderUrl(url, devServer)) event.preventDefault()
   })
 
   if (devServer) {
