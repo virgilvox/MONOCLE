@@ -9,9 +9,11 @@ knows that layout; every backend, stage, and tool lists frames and reads the
 camera through it.
 
 Webcams do not report their focal length, so most captures have no
-``intrinsics.json``. Those get one fallback pinhole (60 degree horizontal field
-of view, centered principal point) everywhere, so the snapshot, the live engine,
-and the pose stages agree on the same guess.
+``intrinsics.json``. Those get one fallback pinhole (60 degrees across the
+image's longer side, centered principal point) everywhere, so the snapshot,
+the live engine, and the pose stages agree on the same guess. The longer side,
+because a lens's wide axis stays wide when the camera or phone is turned: a
+portrait video is the same lens on its side, not a 92 degree tall view.
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ from ..errors import NoFrames
 FRAME_GLOB = "frame_*.png"
 BACKGROUND_GLOB = "background_*.png"
 INTRINSICS_FILE = "intrinsics.json"
-FALLBACK_HFOV_DEG = 60.0
+FALLBACK_FOV_DEG = 60.0
 _REQUIRED = ("fx", "fy", "cx", "cy")
 
 
@@ -72,9 +74,11 @@ def read_intrinsics(frames_dir: Path | str) -> dict[str, float] | None:
     return intrinsics
 
 
-def fallback_intrinsics(width: int, height: int, hfov_deg: float = FALLBACK_HFOV_DEG) -> dict[str, float]:
-    """A pinhole with the given horizontal field of view and centered principal point."""
-    focal = (width / 2.0) / math.tan(math.radians(hfov_deg) / 2.0)
+def fallback_intrinsics(width: int, height: int, fov_deg: float = FALLBACK_FOV_DEG) -> dict[str, float]:
+    """A pinhole with ``fov_deg`` across the image's longer side (the
+    width of a landscape frame, the height of a portrait one) and a centered
+    principal point."""
+    focal = (max(width, height) / 2.0) / math.tan(math.radians(fov_deg) / 2.0)
     return {
         "fx": focal,
         "fy": focal,

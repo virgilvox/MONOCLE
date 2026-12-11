@@ -42,6 +42,16 @@ def test_fallback_is_a_60_degree_centered_pinhole():
     assert (intr["cx"], intr["cy"]) == (320.0, 240.0)
 
 
+def test_a_portrait_frame_gets_the_same_lens_turned_on_its_side():
+    """60 degrees across the long side either way: a portrait video is not a
+    92 degree tall view."""
+    landscape = fallback_intrinsics(1280, 720)
+    portrait = fallback_intrinsics(720, 1280)
+    assert portrait["fx"] == pytest.approx(landscape["fx"])
+    assert math.degrees(2 * math.atan(640 / portrait["fy"])) == pytest.approx(60.0)
+    assert (portrait["cx"], portrait["cy"]) == (360.0, 640.0)
+
+
 def test_stored_intrinsics_win_over_the_fallback(tmp_path):
     (tmp_path / "intrinsics.json").write_text(json.dumps({"fx": 500, "fy": 501, "cx": 319, "cy": 241}))
     intr = intrinsics_for(tmp_path, 640, 480)
