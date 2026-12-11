@@ -80,6 +80,49 @@ def test_needs_a_reference_frame():
         BackgroundDifference.from_frames([])
 
 
+def _iou(mask, truth) -> float:
+    return float((mask & truth).sum() / (mask | truth).sum())
+
+
+@pytest.mark.parametrize("shots", [1, 5])
+@pytest.mark.parametrize("coverage", [0.5, 0.7])
+def test_an_object_filling_most_of_the_frame_is_still_found(coverage, shots):
+    """Framed large for detail, the object is half the frame or more. The
+    camera also shifted its exposure, and that shift must be measured on the
+    background: over the whole frame it is the object's own change."""
+    rng = np.random.default_rng(6)
+    height, width = 120, 160
+    base = np.empty((height, width, 3))
+    base[:] = [150, 120, 100]  # wall
+    base[int(height * 0.6) :] = [90, 80, 70]  # table
+    side = np.sqrt(coverage)
+    top, left = round(height * (1 - side) / 2), round(width * (1 - side) / 2)
+    truth = np.zeros((height, width), bool)
+    truth[top : height - top, left : width - left] = True
+    frame = base.copy()
+    frame[truth] = [60, 150, 200]
+    masker = BackgroundDifference.from_frames([_noisy(base, rng, 3.0) for _ in range(shots)])
+    mask = masker(None, _noisy(frame + [-6.0, 6.0, 14.0], rng, 3.0))
+    assert mask is not None
+    assert _iou(mask, truth) > 0.9
+
+
+def test_an_object_standing_at_the_bottom_of_the_frame_is_found_at_half_coverage():
+    """A toy on the table fills half the frame and runs off its bottom edge."""
+    base, rng, noise = _scene(5)
+    height, width = base.shape[:2]
+    truth = np.zeros((height, width), bool)
+    margin = round(width * 0.085)
+    truth[round(height * 0.4) :, margin : width - margin] = True
+    frame = base.copy()
+    frame[truth] = [40, 160, 220]
+    masker = BackgroundDifference.from_frames([_noisy(base, rng, noise) for _ in range(5)])
+    mask = masker(None, _noisy(frame + [8.0, 4.0, -6.0], rng, noise))
+    assert mask is not None
+    assert abs(truth.mean() - 0.5) < 0.02
+    assert _iou(mask, truth) > 0.9
+
+
 def test_a_grainy_camera_that_shifts_its_exposure_still_finds_the_object():
     """Modelled on a Ciclop camera in a dim room: per-pixel grain of 35 levels
     on the dark table, 12 elsewhere, and the color shifts once the object is

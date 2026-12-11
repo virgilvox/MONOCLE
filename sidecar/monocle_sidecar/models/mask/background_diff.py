@@ -17,11 +17,18 @@ deviation of 40 levels per channel, and its color shifted once the object went
 in. With one threshold for the whole frame that noise set the bar above the
 object itself and the masks came back nearly empty. So the difference is taken
 at about 320 pixels on the long side (averaging the grain away), the frame's
-overall color shift is removed (most of the frame is background), speckle is
-median-filtered, and, given several empty-scene shots, each pixel's threshold
-comes from how much that pixel varied between them. With a single shot the
-threshold falls back to the frame's own noise: its median difference and
-spread.
+overall color shift is removed, speckle is median-filtered, and, given several
+empty-scene shots, each pixel's threshold comes from how much that pixel
+varied between them. With a single shot the threshold falls back to the noise
+along the frame's border.
+
+The color shift is measured on background only. A user framing a turned
+object large for detail fills well over half the frame with it, so a median
+over the whole frame would be the object's own change: removing it hides the
+object and the masks come back empty. The shift is first taken from a band
+around the frame's border, which an object in the middle of the view leaves
+mostly clear, then measured again over every pixel that band's shift leaves
+looking unchanged. An object covering most of the border is beyond this.
 """
 
 from __future__ import annotations
@@ -47,6 +54,12 @@ NOISE_MARGIN = 5.0
 MIN_NOISE_FRAMES = 3
 # A mask smaller than this fraction of the frame means no object is in view.
 MIN_AREA_FRACTION = 0.002
+# The color shift is first measured on a band this deep (a fraction of the
+# short side) around the frame's edge ...
+BORDER_FRACTION = 0.06
+# ... then again over all pixels that look unchanged, when at least this share
+# of the frame does.
+MIN_BACKGROUND_SHARE = 0.05
 # Enclosed holes smaller than this fraction of the object are filled (pinholes
 # where the object matches the background's color). Larger ones are real: the
 # gap inside a mug handle is about 2% of the mug, and filling it fused the
@@ -80,6 +93,7 @@ class BackgroundDifference:
         self._background = self._lab(small)
         self._background_rgb = small.astype(np.float32)
         self._noise = noise
+        self._border = _border(small.shape[0], small.shape[1])
 
     @classmethod
     def from_frames(cls, frames: list[np.ndarray]) -> BackgroundDifference:
@@ -104,10 +118,7 @@ class BackgroundDifference:
             )
         small = self._shrink(rgb)
         distance = self._distance(self._lab(small))
-        if self._noise is not None:
-            threshold: Any = np.maximum(MIN_THRESHOLD, NOISE_MULTIPLE * self._noise + NOISE_MARGIN)
-        else:
-            threshold = _threshold(distance)
+        threshold = self._threshold(distance)
         changed = (distance > threshold) & ~_shadow(small.astype(np.float32), self._background_rgb)
         mask = _clean(cv2, changed)
         if mask.mean() < MIN_AREA_FRACTION:
@@ -123,13 +134,29 @@ class BackgroundDifference:
         noise = np.median(distances, axis=0).astype(np.float32)
         return self._cv2.GaussianBlur(noise, (0, 0), 3)
 
+    def _threshold(self, distance: np.ndarray) -> Any:
+        """Per pixel from the empty shots' noise when measured, else one value
+        from the noise along the border."""
+        if self._noise is not None:
+            return np.maximum(MIN_THRESHOLD, NOISE_MULTIPLE * self._noise + NOISE_MARGIN)
+        return _robust_threshold(distance[self._border])
+
     def _distance(self, lab: np.ndarray) -> np.ndarray:
         """Color difference from the reference, with the frame's overall shift
-        (exposure, white balance) removed and speckle filtered out."""
+        (exposure, white balance) removed and speckle filtered out. The shift
+        comes from the border band, then from every pixel that band's shift
+        shows as unchanged (see the module notes)."""
         delta = lab - self._background
-        delta -= np.median(delta.reshape(-1, 3), axis=0)
-        delta[..., 0] *= LIGHTNESS_WEIGHT
-        return self._cv2.medianBlur(np.sqrt((delta**2).sum(axis=2)).astype(np.float32), 5)
+        distance = self._shifted(delta, np.median(delta[self._border], axis=0))
+        background = distance <= self._threshold(distance)
+        if background.mean() >= MIN_BACKGROUND_SHARE:
+            distance = self._shifted(delta, np.median(delta[background], axis=0))
+        return distance
+
+    def _shifted(self, delta: np.ndarray, shift: np.ndarray) -> np.ndarray:
+        weighted = delta - shift
+        weighted[..., 0] *= LIGHTNESS_WEIGHT
+        return self._cv2.medianBlur(np.sqrt((weighted**2).sum(axis=2)).astype(np.float32), 5)
 
     def _shrink(self, rgb: np.ndarray) -> np.ndarray:
         if self._work == self._full:
@@ -147,7 +174,17 @@ def _work_size(width: int, height: int) -> tuple[int, int]:
     return (max(1, width // factor), max(1, height // factor))
 
 
-def _threshold(distance: np.ndarray) -> float:
+def _border(height: int, width: int) -> np.ndarray:
+    """The band around the edge of a height x width frame, as a mask."""
+    depth = max(2, round(BORDER_FRACTION * min(height, width)))
+    band = np.zeros((height, width), dtype=bool)
+    band[:depth] = band[-depth:] = True
+    band[:, :depth] = band[:, -depth:] = True
+    return band
+
+
+def _robust_threshold(distance: np.ndarray) -> float:
+    """The noise floor plus NOISE_SIGMAS robust deviations of ``distance``."""
     median = float(np.median(distance))
     spread = 1.4826 * float(np.median(np.abs(distance - median)))
     return max(MIN_THRESHOLD, median + NOISE_SIGMAS * spread)

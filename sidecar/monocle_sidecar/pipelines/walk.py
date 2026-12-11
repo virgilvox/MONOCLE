@@ -40,7 +40,8 @@ from .scan_engine import DEFAULT_DEPTH_MODEL, DEFAULT_MOTION, build_final_engine
 # Bump when a stage's output changes for the same inputs.
 # 2: a moving camera runs the object engine with ISNet masks (finding 5).
 # 3: empty-scene masks measure each pixel's noise; grainy cameras gave none.
-FUSE_VERSION = 3
+# 4: empty-scene masks take the color shift from the background, not the frame.
+FUSE_VERSION = 4
 FINISH_VERSION = 3
 
 FUSED_MESH = "fused.ply"
