@@ -105,7 +105,11 @@ One independent reviewer read the whole app at `ede645a`:
 far: R1 (the Ciclop driver sent `G4P0`, which Horus refuses, so every move
 failed; `4efd69d`). The rest is untriaged. Also fixed the same day, from the
 owner: the live depth picker was covered by the error overlay after DA3
-failed to load, so V2 could not be picked again (`f2985be`).
+failed to load, so V2 could not be picked again (`f2985be`); and pressing
+Connect for the Ciclop crashed the app, because Web Serial's Bluetooth listing
+tripped macOS's privacy check (`144bb6d`). With that fixed, the owner's real
+Ciclop connected (Horus 0.2 over a CH340 adapter) and jogged 10 degrees and
+back: the first hardware check of the port pick, the handshake, and moves.
 
 ### Owner's bug report (2026-12-10)
 
@@ -201,7 +205,10 @@ Homebrew formula; it has to be built for arm64. Research notes are in
 `RaycastingScene` renders a model view in about 30 ms, so frame-to-model
 tracking is possible without the tensor pipeline.
 
-No live depth camera is in this build yet.
+The plan is [DEPTH-CAMERAS.md](DEPTH-CAMERAS.md). Done: OpenNI2 builds for
+Apple Silicon (`sidecar/native/openni2/build.sh`) and `sensors/openni2.py`
+reads the Astra Pro's depth at 640x480, 30 fps, with no root. Not in the app
+yet: no capture path or UI uses it.
 Recordings import today (Stray Scanner, TUM, ETH3D folders; see "Depth
 cameras" below). A live sensor fits the same contract with no new engine:
 a capture source writes `frame_*.png`, registered 16-bit `depth_*.png`, and

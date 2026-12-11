@@ -677,7 +677,14 @@ optional extras:
 5. OAK-D via depthai.
 6. RealSense on Windows/Linux (no prebuilt macOS 12 option).
 7. Kinect v2 Windows/Linux only; Azure Kinect is discontinued (Femto Bolt
-   replaces it through the Orbbec path). Drop OpenNI2.
+   replaces it through the Orbbec path).
+
+Revised 2026-12-10: the owner's sensor is an original Astra Pro, which no
+Orbbec SDK covers on Apple Silicon, so OpenNI2 stays (built from source with a
+patched PS1080 driver) and comes first; Kinect v1 joins through libfreenect's
+OpenNI2 driver. The owner wants classical measured-depth scanning for these
+sensors. The plan for live capture, registration, and the three scan modes is
+[DEPTH-CAMERAS.md](DEPTH-CAMERAS.md).
 
 Progress (2026-12-09): item 1 is in (`sidecar/monocle_sidecar/rgbd/`). An
 RGB-D session is a capture folder plus `depth_*.png` in millimeters; Import
