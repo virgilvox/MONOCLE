@@ -1,7 +1,8 @@
 /**
  * Pure integrity logic for the DA3 pack downloads: pinned-file expectations,
- * the install marker format, and resume-offset math. No IO here; pack.ts wires
- * these to the filesystem and network, so the rules unit-test without either.
+ * the install marker format, and resume-offset math. No IO here; pack.ts and
+ * download.ts wire these to the filesystem and network, so the rules unit-test
+ * without either.
  */
 
 /** What we expect of an upstream file, pinned at bundle time. */

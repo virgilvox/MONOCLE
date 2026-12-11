@@ -1,21 +1,18 @@
-import { spawn } from 'node:child_process'
-import { createHash, type Hash } from 'node:crypto'
-import { createReadStream, createWriteStream, existsSync, readFileSync, statSync } from 'node:fs'
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises'
-import { get as httpsGet } from 'node:https'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
 import { Emitter } from '../emitter'
 import type { Da3Progress, Da3Status } from '../../shared/ipc'
-import { da3Support, torchPins, type Da3Platform } from './support'
+import { downloadPinnedFile } from './download'
 import {
   buildMarker,
-  integrityError,
   markerMatchesPins,
   parseMarker,
-  resumeOffset,
   type DownloadedFile,
   type PinnedFile,
 } from './integrity'
+import { runPip } from './pip'
+import { da3Support, torchPins, type Da3Platform } from './support'
 
 /**
  * Manage the optional Depth Anything 3 pack: the PyTorch multi-view stack and the
@@ -34,6 +31,8 @@ import {
  * revision, each file's sha256 is checked while it streams, and the install
  * marker records what was verified so isInstalled can spot a file that later
  * changed size. The large weights file resumes over transient network failures.
+ * The pip runner lives in pip.ts and the resumable downloader in download.ts;
+ * this class owns the install state and sequences them.
  *
  * This module is Electron-free (node builtins only): the caller passes the
  * app-data base directory, so status and env resolution unit-test without Electron.
@@ -65,8 +64,6 @@ const DA3_RUNTIME_VERSION = '0.1.1'
 // Version 2 markers record each verified file's size and sha256; older markers
 // read as not-installed so existing unverified installs re-verify by reinstalling.
 export const MARKER_VERSION = 2
-
-const DOWNLOAD_ATTEMPTS = 3
 
 /** The filesystem reads isInstalled needs, injectable so tests skip real IO. */
 export interface PackFileSystem {
@@ -264,44 +261,10 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
 
   /** Run the bundled interpreter's pip, streaming its output as coarse progress. */
   private runPip(args: string[], signal: AbortSignal): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      if (signal.aborted) return reject(new Error('cancelled'))
-      const child = spawn(this.interpreter, ['-m', 'pip', ...args], {
-        cwd: this.baseDir,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        env: process.env,
-      })
-      const onAbort = (): void => {
-        child.kill()
-      }
-      signal.addEventListener('abort', onAbort, { once: true })
-
-      const report = (buffer: Buffer): void => {
-        for (const line of buffer.toString().split('\n')) {
-          const m = /^\s*(Downloading|Installing collected packages|Collecting|Building)\b.*/.exec(
-            line,
-          )
-          if (m) this.emit('progress', { phase: 'packages', message: line.trim().slice(0, 120) })
-        }
-      }
-      child.stdout?.on('data', report)
-      child.stderr?.on('data', report)
-
-      child.on('error', (error) => {
-        signal.removeEventListener('abort', onAbort)
-        reject(error)
-      })
-      child.on('exit', (code) => {
-        signal.removeEventListener('abort', onAbort)
-        if (signal.aborted) reject(new Error('cancelled'))
-        else if (code === 0) resolve()
-        else
-          reject(
-            new Error(
-              `pip exited with code ${code}; the Depth Anything 3 stack may not build on this machine`,
-            ),
-          )
-      })
+    return runPip(this.interpreter, args, {
+      cwd: this.baseDir,
+      signal,
+      onProgress: (message) => this.emit('progress', { phase: 'packages', message }),
     })
   }
 
@@ -333,156 +296,4 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
     }
     return downloaded
   }
-}
-
-/** The server ignored our Range request, so a resume must restart from zero. */
-class RangeNotSupportedError extends Error {
-  constructor(url: string) {
-    super(`server ignored the Range request for ${url}`)
-  }
-}
-
-/** The destination's current size, or null when it does not exist yet. */
-async function sizeOnDisk(path: string): Promise<number | null> {
-  try {
-    const info = await stat(path)
-    return info.isFile() ? info.size : null
-  } catch {
-    return null
-  }
-}
-
-/** Feed an existing partial file through the hash so a resume stays one pass. */
-function hashFileInto(path: string, hash: Hash): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    const stream = createReadStream(path)
-    stream.on('data', (chunk) => hash.update(chunk))
-    stream.on('end', resolve)
-    stream.on('error', reject)
-  })
-}
-
-/**
- * Download a pinned file, verifying size and sha256, with up to three attempts.
- * A partial file left by a failed attempt resumes with an HTTP Range request
- * (the hash is rebuilt from the partial bytes first, so the digest still covers
- * the whole file); a server that ignores Range triggers a clean restart instead.
- * A file that fails verification is deleted so the next attempt starts over.
- */
-async function downloadPinnedFile(
-  url: string,
-  dest: string,
-  pin: PinnedFile,
-  signal: AbortSignal,
-  onProgress: (bytesOnDisk: number) => void,
-): Promise<DownloadedFile> {
-  let failures = 0
-  for (;;) {
-    const offset = resumeOffset(await sizeOnDisk(dest), pin.sizeBytes)
-    try {
-      const hash = createHash('sha256')
-      if (offset > 0) await hashFileInto(dest, hash)
-      await streamToFile(url, dest, offset, hash, signal, onProgress)
-      const size = (await sizeOnDisk(dest)) ?? 0
-      const sha256 = hash.digest('hex')
-      const problem = integrityError(pin, size, sha256)
-      if (problem) {
-        await rm(dest, { force: true })
-        throw new Error(`corrupt download from ${url}: ${problem}`)
-      }
-      return { name: pin.name, sizeBytes: size, sha256 }
-    } catch (error) {
-      if (signal.aborted) throw error
-      if (error instanceof RangeNotSupportedError) {
-        // Restart clean without consuming an attempt: with no partial file left,
-        // the next pass sends no Range header, so this cannot loop.
-        await rm(dest, { force: true })
-        continue
-      }
-      failures += 1
-      if (failures >= DOWNLOAD_ATTEMPTS) throw error
-    }
-  }
-}
-
-/**
- * Resolve a redirect `Location` against the URL that returned it. HTTP allows a
- * relative reference there (RFC 9110 section 10.2.2), and Hugging Face now
- * answers small files with `307 Location: /api/resolve-cache/...`. Passing that
- * straight to `https.get` fails with ERR_INVALID_URL. Only https targets are
- * followed, so a redirect cannot downgrade the transport.
- */
-export function resolveRedirect(from: string, location: string): string {
-  const next = new URL(location, from)
-  if (next.protocol !== 'https:') {
-    throw new Error(`refusing a non-https redirect from ${from} to ${next.href}`)
-  }
-  return next.href
-}
-
-/**
- * One streaming request: write the body to `dest` (appending past a resume
- * offset), feed every byte to `hash`, and report cumulative bytes on disk. The
- * offset is preserved across redirects; past the redirects, a resume expects
- * 206 Partial Content and treats a plain 200 as "Range unsupported".
- */
-function streamToFile(
-  url: string,
-  dest: string,
-  offset: number,
-  hash: Hash,
-  signal: AbortSignal,
-  onProgress: (bytesOnDisk: number) => void,
-  depth = 0,
-): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    if (signal.aborted) return reject(new Error('cancelled'))
-    if (depth > 5) return reject(new Error(`too many redirects for ${url}`))
-    const headers = offset > 0 ? { Range: `bytes=${offset}-` } : undefined
-    const req = httpsGet(url, { signal, headers }, (res) => {
-      const { statusCode = 0, headers: resHeaders } = res
-      if (statusCode >= 300 && statusCode < 400 && resHeaders.location) {
-        res.resume()
-        let next: string
-        try {
-          next = resolveRedirect(url, resHeaders.location)
-        } catch (error) {
-          reject(error)
-          return
-        }
-        resolve(streamToFile(next, dest, offset, hash, signal, onProgress, depth + 1))
-        return
-      }
-      if (offset > 0 && statusCode === 200) {
-        res.destroy()
-        reject(new RangeNotSupportedError(url))
-        return
-      }
-      if (statusCode !== (offset > 0 ? 206 : 200)) {
-        res.resume()
-        reject(new Error(`download failed (${statusCode}) for ${url}`))
-        return
-      }
-      let written = offset
-      const file = createWriteStream(dest, offset > 0 ? { flags: 'a' } : undefined)
-      res.on('data', (chunk: Buffer) => {
-        hash.update(chunk)
-        written += chunk.length
-        onProgress(written)
-      })
-      res.pipe(file)
-      file.on('finish', () => file.close(() => resolve()))
-      file.on('error', (error) => {
-        res.destroy()
-        reject(error)
-      })
-      // A connection dropped mid-body errors on the response, not the request.
-      // Close the file so its flushed length is what the resume offset sees.
-      res.on('error', (error) => {
-        file.destroy()
-        reject(error)
-      })
-    })
-    req.on('error', reject)
-  })
 }
