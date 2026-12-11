@@ -13,7 +13,11 @@
  */
 import { onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { type DepthBackend, RollingMedian } from '@renderer/lib/inferenceStats'
-import { DEFAULT_LIVE_DEPTH_MODEL, type LiveDepthModel } from '@renderer/lib/liveDepthModel'
+import {
+  DEFAULT_LIVE_DEPTH_MODEL,
+  missingModelMessage,
+  type LiveDepthModel,
+} from '@renderer/lib/liveDepthModel'
 
 export type DepthQuality = 'fast' | 'balanced' | 'high'
 export type DepthStatus = 'idle' | 'loading' | 'running' | 'missing-model' | 'error'
@@ -32,8 +36,6 @@ const COLOR_SIZE = 256
 
 const RANGE_LERP = 0.1
 const DEPTH_LERP = 0.35
-
-const MISSING_MODEL_MESSAGE = 'Live depth model not installed - run pnpm fetch:models'
 
 type ResultMessage = {
   type: 'result'
@@ -192,7 +194,7 @@ export function useLiveDepth(options: LiveDepthOptions) {
     if (message.type === 'error') {
       if (message.reason === 'missing-model') {
         status.value = 'missing-model'
-        errorMessage.value = MISSING_MODEL_MESSAGE
+        errorMessage.value = missingModelMessage(workerModel ?? selectedModel())
         stopLoop()
         return
       }

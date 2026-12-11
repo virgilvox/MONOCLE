@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  missingModelMessage,
   DEFAULT_LIVE_DEPTH_MODEL,
   LIVE_DEPTH_MODELS,
   liveDepthModelConfig,
@@ -108,5 +109,17 @@ describe('metricToDisparityValue', () => {
     expect(metricToDisparityValue(-Infinity)).toBe(0)
     // +Inf inverts to 0 (far), the correct end.
     expect(metricToDisparityValue(Infinity)).toBe(0)
+  })
+})
+
+describe('missingModelMessage', () => {
+  it('names the missing model and the one to switch back to', () => {
+    const message = missingModelMessage('v3')
+    expect(message).toContain('Depth Anything 3 is not installed')
+    expect(message).toContain('Switch back to Depth Anything V2')
+  })
+
+  it('points the other way when the default model is the one missing', () => {
+    expect(missingModelMessage('v2')).toContain('Switch back to Depth Anything 3')
   })
 })

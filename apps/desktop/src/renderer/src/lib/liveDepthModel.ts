@@ -109,6 +109,18 @@ export function liveDepthModelConfig(model: LiveDepthModel): LiveDepthModelConfi
 export const LIVE_DEPTH_MODELS: readonly LiveDepthModelConfig[] = [V2, V3]
 
 /**
+ * What the preview says when a model's files are missing. Installers ship both
+ * models, so this is a development checkout that has not fetched them; the
+ * other model may still work, and the picker stays usable to go back.
+ */
+export function missingModelMessage(model: LiveDepthModel): string {
+  const missing = liveDepthModelConfig(model)
+  const other = LIVE_DEPTH_MODELS.find((config) => config.id !== missing.id)
+  const back = other ? `Switch back to ${other.label}, or run` : 'Run'
+  return `${missing.label} is not installed here. ${back} pnpm fetch:models to download it.`
+}
+
+/**
  * Nearest plausible scan distance in metres. Hand-held object scans rarely put
  * anything closer than this to the webcam, so disparity (1/z) is capped at its
  * reciprocal. Without the cap, one near or invalid pixel (a metric depth of a

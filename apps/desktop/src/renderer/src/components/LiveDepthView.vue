@@ -392,8 +392,11 @@ function disposeScene(): void {
   border-top: none;
 }
 
+/* Above the error overlay: after a model fails to load, the picker is the
+   way back to one that works. */
 .model-picker {
   position: absolute;
+  z-index: 2;
   top: var(--space-3);
   left: 50%;
   transform: translateX(-50%);
@@ -433,6 +436,7 @@ function disposeScene(): void {
 
 .live-depth__overlay {
   position: absolute;
+  z-index: 1;
   inset: 0;
   display: flex;
   align-items: center;
