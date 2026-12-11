@@ -25,7 +25,7 @@ import {
   type Transport,
 } from '@monoclejs/protocol'
 import { Emitter } from './emitter'
-import { resolvePython } from './python'
+import { interpreterLaunch, type PythonSource, resolvePython } from './python'
 import type { SidecarStatus } from '../shared/ipc'
 import { tagError, type JobKind } from '../shared/jobs'
 
@@ -79,6 +79,8 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
     // re-evaluated at every launch, so an on-demand pack installed after startup
     // (the DA3 stack on MONOCLE_EXTRA_SITE) takes effect on the next restart.
     private readonly extraEnv: NodeJS.ProcessEnv | (() => NodeJS.ProcessEnv) = {},
+    /** Where the interpreter came from; a bundled one is started isolated. */
+    private readonly pythonSource: PythonSource = 'system',
   ) {
     super()
   }
@@ -103,10 +105,11 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
     this.setStatus('starting')
     try {
       const extra = typeof this.extraEnv === 'function' ? this.extraEnv() : this.extraEnv
-      const child = spawn(this.pythonPath, ['-m', 'monocle_sidecar'], {
+      const launch = interpreterLaunch(this.pythonSource, process.env)
+      const child = spawn(this.pythonPath, [...launch.args, '-m', 'monocle_sidecar'], {
         cwd: this.sidecarDir,
         stdio: ['pipe', 'pipe', 'pipe'],
-        env: { ...process.env, ...extra },
+        env: { ...launch.env, ...extra },
       })
       this.child = child
       child.on('error', (error) => this.onFailure(error.message))

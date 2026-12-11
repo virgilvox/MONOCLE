@@ -88,3 +88,25 @@ export function resolvePython(ctx: ResolveContext): PythonResolution {
 
   return { path: isWindows ? 'python' : 'python3', source: 'system' }
 }
+
+/** Variables that point a Python at someone else's packages or settings. */
+const FOREIGN_PYTHON_ENV = /^(PYTHONPATH|PYTHONHOME|PYTHONSTARTUP|PYTHONUSERBASE|PIP_.*)$/
+
+/**
+ * How to start an interpreter so it sees only its own packages. The bundled
+ * one gets `-s` (no user site-packages) and an environment without the
+ * user's PYTHONPATH, PYTHONHOME and PIP_* settings: a numpy or OpenCV
+ * installed for the user's own Python 3.12 would otherwise shadow the bundled
+ * build and the engine would fail at import. A dev venv, an override, or a
+ * system Python keeps the user's environment, which is where its packages may be.
+ */
+export function interpreterLaunch(
+  source: PythonSource,
+  env: NodeJS.ProcessEnv,
+): { args: string[]; env: NodeJS.ProcessEnv } {
+  if (source !== 'bundled') return { args: [], env }
+  const clean = Object.fromEntries(
+    Object.entries(env).filter(([key]) => !FOREIGN_PYTHON_ENV.test(key)),
+  )
+  return { args: ['-s'], env: clean }
+}

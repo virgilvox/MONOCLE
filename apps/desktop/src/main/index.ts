@@ -77,10 +77,15 @@ const da3Pack = new Da3Pack(join(app.getPath('userData'), 'da3'), python.path, s
 // The supervisor's extra env is a function so every (re)launch re-reads the pack
 // state: installing DA3 then restarting the sidecar makes torch visible without
 // an app relaunch.
-const supervisor = new SidecarSupervisor(sidecarDir, python.path, () => ({
-  ...sidecarEnv,
-  ...da3Pack.env(process.env),
-}))
+const supervisor = new SidecarSupervisor(
+  sidecarDir,
+  python.path,
+  () => ({
+    ...sidecarEnv,
+    ...da3Pack.env(process.env),
+  }),
+  python.source,
+)
 let sessions: SessionManager | null = null
 
 app.whenReady().then(() => {

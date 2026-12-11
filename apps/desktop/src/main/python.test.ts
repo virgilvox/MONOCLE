@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { resolvePython } from './python'
+import { interpreterLaunch, resolvePython } from './python'
 
 // The resolution order is what makes a shipped build self-contained while dev
 // stays convenient: an explicit override always wins; a packaged build then
@@ -94,5 +94,27 @@ describe('resolvePython', () => {
 
     const system = resolvePython({ sidecarDir, platform: 'win32', env: {}, exists: never })
     expect(system).toEqual({ path: 'python', source: 'system' })
+  })
+})
+
+describe('interpreterLaunch', () => {
+  const env = {
+    PATH: '/usr/bin',
+    PYTHONPATH: '/home/me/lib',
+    PYTHONHOME: '/opt/py',
+    PIP_INDEX_URL: 'https://example.invalid',
+    MONOCLE_DA2_ONNX: '/m.onnx',
+  }
+
+  it("starts the bundled interpreter without the user's site or Python settings", () => {
+    const launch = interpreterLaunch('bundled', env)
+    expect(launch.args).toEqual(['-s'])
+    expect(launch.env).toEqual({ PATH: '/usr/bin', MONOCLE_DA2_ONNX: '/m.onnx' })
+  })
+
+  it('leaves a venv, override, or system Python as the user set it up', () => {
+    for (const source of ['venv', 'env', 'system'] as const) {
+      expect(interpreterLaunch(source, env)).toEqual({ args: [], env })
+    }
   })
 })
