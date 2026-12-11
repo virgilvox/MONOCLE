@@ -18,6 +18,7 @@ import { createDepthImage } from '../camera/depthImage'
 import type { Intrinsics } from '../camera/intrinsics'
 import type { Mat4, Vec3 } from '../math/mat4'
 import { axisRotationTwist, expTwist } from '../math/se3'
+import type { GridSpec } from '../volume/grid'
 
 export interface TurntableAxis {
   /** Unit direction of the axis in the camera frame, pointing up out of the platter. */
@@ -76,4 +77,27 @@ export function cropToCylinder(
     }
   }
   return out
+}
+
+/**
+ * The smallest grid of `voxelSize` voxels, axis-aligned in the object frame
+ * (the camera frame at angle 0), that holds the crop cylinder, with one
+ * spare voxel on every side. Its bounds are those of the cylinder's two end
+ * discs: a disc of radius r about unit axis a reaches r sqrt(1 - a_i^2)
+ * along coordinate i.
+ */
+export function cylinderGrid(t: TurntableAxis, crop: CylinderCrop, voxelSize: number): GridSpec {
+  const origin: Vec3 = [0, 0, 0]
+  const dims: [number, number, number] = [0, 0, 0]
+  for (let i = 0; i < 3; i++) {
+    const a = t.axis[i]
+    const reach = crop.radius * Math.sqrt(Math.max(0, 1 - a * a))
+    const bottom = t.point[i] + a * crop.minHeight
+    const top = t.point[i] + a * crop.maxHeight
+    const lo = Math.min(bottom, top) - reach - voxelSize
+    const hi = Math.max(bottom, top) + reach + voxelSize
+    origin[i] = lo
+    dims[i] = Math.ceil((hi - lo) / voxelSize)
+  }
+  return { origin, voxelSize, dims }
 }
