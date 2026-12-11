@@ -119,6 +119,11 @@ export class SessionManager {
     return index + 1
   }
 
+  /** The frames directory of a session still being captured; throws for any other id. */
+  activeFramesDir(sessionId: string): string {
+    return this.require(sessionId).framesDir
+  }
+
   /**
    * Resolve a session's directories for the reconstruct step. Reconstruction
    * usually runs after the scan has ended, so this falls back to deriving the

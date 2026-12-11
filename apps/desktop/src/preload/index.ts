@@ -64,6 +64,7 @@ const api: MonocleApi = {
     sensors: () => ipcRenderer.invoke(Channel.DepthSensors),
     stream: (request) => ipcRenderer.invoke(Channel.DepthStream, request),
     onPreview: (listener) => subscribe<DepthPreviewNote>(Channel.EventDepthPreview, listener),
+    stage: (request) => ipcRenderer.invoke(Channel.DepthStage, request),
   },
   serial: {
     choose: (portId) => ipcRenderer.invoke(Channel.SerialChoose, portId),

@@ -4,6 +4,7 @@ import type {
   CiclopCalibration,
   DepthPreviewNote,
   DepthSensorsResult,
+  DepthStageResult,
   DepthStreamParams,
   CiclopPattern,
   CiclopScanOptions,
@@ -118,6 +119,17 @@ export interface StageFrameRequest {
   data: Uint8Array
   /** Defaults to `frame`. */
   kind?: StagedKind
+}
+
+/** Depth for color frame `index` of a session; see DepthStageParams. */
+export interface DepthStageRequest {
+  sessionId: string
+  index: number
+  /** Wall clock in seconds when the color frame was grabbed. */
+  captureTime: number
+  colorWidth: number
+  colorHeight: number
+  still?: boolean
 }
 
 /** Save an artifact the sidecar wrote (by path) to a user-chosen location. */
@@ -276,6 +288,8 @@ export interface MonocleApi {
     /** Stream previews until `sidecar.cancel(['depth'])`; then resolves. */
     stream(request: DepthStreamParams): Promise<void>
     onPreview(listener: (note: DepthPreviewNote) => void): () => void
+    /** Write the depth for a staged color frame of a session being captured. */
+    stage(request: DepthStageRequest): Promise<DepthStageResult>
   }
 
   /**
@@ -347,6 +361,7 @@ export const Channel = {
   CiclopCalibrate: 'ciclop:calibrate',
   DepthSensors: 'depth:sensors',
   DepthStream: 'depth:stream',
+  DepthStage: 'depth:stage',
   // main -> renderer streams
   EventSidecarStatus: 'sidecar:event:status',
   EventSidecarProgress: 'sidecar:event:progress',

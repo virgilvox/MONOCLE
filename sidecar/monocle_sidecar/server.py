@@ -113,6 +113,17 @@ def build_server(stream: FramedStream, registry: Registry | None = None) -> RpcS
 
         return jobs.start(request_id, params, work)
 
+    @server.method("depthStage")
+    def depth_stage(params: dict[str, Any], request_id: Any) -> Any:
+        # Write the streaming sensor's depth beside one staged color frame.
+        def work(_should_cancel: Any) -> Any:
+            from .sensors.live import active_feed
+            from .sensors.stage import stage_depth
+
+            return stage_depth(params, active_feed())
+
+        return jobs.start(request_id, params, work)
+
     @server.method("cancel")
     def cancel(params: Any, _request_id: Any) -> dict[str, Any]:
         # With a jobId, stop only that job; without one, stop everything.

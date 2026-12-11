@@ -165,10 +165,10 @@ def is_turntable_capture(frames_dir: Path) -> bool:
 
 def build_rgbd_engine(frames_dir: Path) -> Any:
     # Tracks the whole frame, which is right for a moving camera. Depth
-    # sessions only arrive by import, and imports always run as a moving
-    # camera. Live depth-camera capture with a turned object will need an
-    # object mask here first (depth against the empty scene is the cheap one),
-    # or the still room wins and every frame lands at one pose.
+    # sessions come from an import or a live sensor, and both run as a moving
+    # camera. A turned object on a depth camera will need an object mask here
+    # first (depth against the empty scene is the cheap one), or the still
+    # room wins and every frame lands at one pose.
     from ..rgbd.scan import RgbdScanFusion
     from ..rgbd.session import Session
 

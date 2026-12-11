@@ -10,6 +10,8 @@ import {
   type CiclopCalibration,
   type DepthPreviewNote,
   type DepthSensorsResult,
+  type DepthStageParams,
+  type DepthStageResult,
   type DepthStreamParams,
   type HealthResult,
   type LiveReconstructParams,
@@ -289,6 +291,16 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
   async depthStream(params: DepthStreamParams): Promise<unknown> {
     return this.runJob('depth', (jobId) =>
       this.requireClient().request(SidecarMethod.DepthStream, { ...params, jobId }),
+    )
+  }
+
+  /** Write the streaming sensor's depth beside one staged color frame. */
+  async depthStage(params: DepthStageParams): Promise<DepthStageResult> {
+    return this.runJob('depth', (jobId) =>
+      this.requireClient().request<DepthStageResult>(SidecarMethod.DepthStage, {
+        ...params,
+        jobId,
+      }),
     )
   }
 

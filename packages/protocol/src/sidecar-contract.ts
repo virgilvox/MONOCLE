@@ -25,6 +25,8 @@ export const SidecarMethod = {
   DepthSensors: 'depthSensors',
   /** Stream one depth sensor's previews (`depthPreview`) until cancelled. */
   DepthStream: 'depthStream',
+  /** Write the streaming sensor's depth beside one staged color frame. */
+  DepthStage: 'depthStage',
   /** Stop one job (`CancelParams.jobId`) or, with no params, every job. */
   Cancel: 'cancel',
 } as const
@@ -143,6 +145,31 @@ export interface DepthPreviewFrame {
   index: number
   /** Wall clock in seconds when the frame was read. */
   hostTime: number
+}
+
+/**
+ * Write the depth read when color frame `index` was captured, registered to
+ * that frame, as `depth_NNNNN.png` in `framesDir`. The first one also writes
+ * `intrinsics.json` and `rgbd.json`, making the capture an RGB-D session.
+ * Needs a running `depthStream`.
+ */
+export interface DepthStageParams extends JobParams {
+  framesDir: string
+  index: number
+  /** Wall clock in seconds when the color frame was grabbed. */
+  captureTime: number
+  colorWidth: number
+  colorHeight: number
+  /** The view is still: take the median of several frames read after `captureTime`. */
+  still?: boolean
+}
+
+export interface DepthStageResult {
+  index: number
+  /** Share of the color frame with depth; 0 when no depth frame was close enough in time. */
+  validShare: number
+  /** Depth frame time minus color capture time, in ms; null when none paired. */
+  gapMs: number | null
 }
 
 /** A `depthPreview` note: first the opened sensor, then frames. */

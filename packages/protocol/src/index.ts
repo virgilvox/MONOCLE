@@ -30,6 +30,8 @@ export type {
   DepthSensorMeta,
   DepthSensorSource,
   DepthSensorsResult,
+  DepthStageParams,
+  DepthStageResult,
   DepthStreamParams,
   HealthResult,
   Intrinsics,

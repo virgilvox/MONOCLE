@@ -16,7 +16,7 @@ import {
 } from '../shared/ipc'
 import { isJobKindList, tagError } from '../shared/jobs'
 import type { Da3Pack } from './da3/pack'
-import { depthStreamParams } from './depthParams'
+import { depthStageRequest, depthStreamParams } from './depthParams'
 import { handleTrusted } from './ipcGuard'
 import { assertUnderTmp } from './paths'
 import { requestCameraAccess } from './permissions'
@@ -174,6 +174,14 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
 
   handleTrusted(Channel.DepthStream, async (_event, request: unknown) => {
     await supervisor.depthStream(depthStreamParams(request))
+  })
+
+  handleTrusted(Channel.DepthStage, async (_event, raw: unknown) => {
+    const request = depthStageRequest(raw)
+    await assertUnderTmp(request.sessionId)
+    const framesDir = sessions.activeFramesDir(request.sessionId)
+    const { sessionId: _sessionId, ...rest } = request
+    return supervisor.depthStage({ ...rest, framesDir })
   })
 
   handleTrusted(Channel.SidecarCancel, (_event, kinds: unknown) => {

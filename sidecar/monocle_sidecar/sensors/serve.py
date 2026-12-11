@@ -29,6 +29,9 @@ SENSORS = ("openni2", "fake")
 # Once told to stop, the helper has this long to close the sensor. A driver
 # that hangs while closing would otherwise hold the device until killed.
 EXIT_GRACE_S = 3.0
+# After a program stopped uncleanly the Astra took about 6 s to send its first
+# frame again; later frames come every 33 ms.
+FIRST_FRAME_TIMEOUT_MS = 10_000
 
 
 def open_stream(sensor: str, uri: str | None) -> tuple[Any, Any, dict[str, Any]]:
@@ -55,8 +58,10 @@ def open_stream(sensor: str, uri: str | None) -> tuple[Any, Any, dict[str, Any]]
 
 def stream_frames(stream: Any, out: BinaryIO, stop: threading.Event) -> None:
     """Write frames to ``out`` until ``stop`` is set or ``out`` closes."""
+    first = True
     while not stop.is_set():
-        frame = stream.read()
+        frame = stream.read(FIRST_FRAME_TIMEOUT_MS) if first else stream.read()
+        first = False
         try:
             out.write(wire.encode_frame(frame))
             out.flush()

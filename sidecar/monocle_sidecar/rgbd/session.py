@@ -94,11 +94,28 @@ class SessionWriter:
         return index
 
     def _write_meta(self, width: int, height: int) -> None:
-        k = self._k
-        intrinsics = {"fx": k[0, 0], "fy": k[1, 1], "cx": k[0, 2], "cy": k[1, 2], "width": width, "height": height}
-        (self.folder / INTRINSICS_FILE).write_text(json.dumps(intrinsics), encoding="utf-8")
-        meta = {"source": self._source, "depth_unit_m": DEPTH_UNIT_M}
-        (self.folder / META_FILE).write_text(json.dumps(meta), encoding="utf-8")
+        assert self._k is not None
+        write_session_meta(self.folder, self._k, width, height, {"source": self._source})
+
+
+def write_session_meta(
+    folder: Path, k: np.ndarray, width: int, height: int, meta: dict[str, object]
+) -> None:
+    """Write ``intrinsics.json`` (the color camera) and ``rgbd.json``, which
+    marks the folder as an RGB-D session. ``meta`` must name a ``source``;
+    other keys are kept as a record of how the depth was made."""
+    k = np.asarray(k, dtype=np.float64)
+    intrinsics = {
+        "fx": float(k[0, 0]),
+        "fy": float(k[1, 1]),
+        "cx": float(k[0, 2]),
+        "cy": float(k[1, 2]),
+        "width": int(width),
+        "height": int(height),
+    }
+    (Path(folder) / INTRINSICS_FILE).write_text(json.dumps(intrinsics), encoding="utf-8")
+    record = {**meta, "depth_unit_m": DEPTH_UNIT_M}
+    (Path(folder) / META_FILE).write_text(json.dumps(record), encoding="utf-8")
 
 
 class Session:
