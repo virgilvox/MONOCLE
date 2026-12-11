@@ -278,7 +278,7 @@ class DepthStream:
         self._runtime._check(status, "wait for a depth frame")
         frame_ptr = ctypes.POINTER(_Frame)()
         self._runtime._check(self._lib.oniStreamReadFrame(self._stream, ctypes.byref(frame_ptr)), "read a depth frame")
-        host_time = time.monotonic()
+        host_time = time.time()
         try:
             frame = frame_ptr.contents
             rows, cols = frame.height, frame.width

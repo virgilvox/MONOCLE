@@ -14,7 +14,8 @@ class DepthFrame:
 
     depth_mm: np.ndarray  # (H, W) uint16 millimetres, 0 = no reading
     device_time_us: int  # the sensor's own clock
-    host_time_s: float  # time.monotonic() when the frame was read
+    host_time_s: float  # wall clock (time.time()) when the frame was read: the
+    # clock the app stamps color frames with, so the two can be paired
     index: int
 
     @property

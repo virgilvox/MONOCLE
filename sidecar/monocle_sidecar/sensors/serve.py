@@ -1,0 +1,124 @@
+"""The sensor helper: one process that owns a depth sensor and streams it.
+
+    python -m monocle_sidecar.sensors.serve --sensor openni2 [--uri URI]
+    python -m monocle_sidecar.sensors.serve --sensor fake
+    python -m monocle_sidecar.sensors.serve --list
+
+Frames go to stdout in the format of :mod:`.wire`. The helper stops when its
+stdin closes (the sidecar went away or asked it to stop), so it never outlives
+the process that started it. ``--list`` prints the connected sensors as JSON
+and exits.
+
+The sensor runs here and not in the sidecar because OpenNI2 is native code
+that can crash, claims the device exclusively, changes the working directory
+while loading drivers, and needs a fresh start to see a replugged sensor.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import threading
+from typing import Any, BinaryIO
+
+from . import wire
+
+SENSORS = ("openni2", "fake")
+
+
+def open_stream(sensor: str, uri: str | None) -> tuple[Any, Any, dict[str, Any]]:
+    """``(runtime or None, stream, meta)`` for the named sensor."""
+    if sensor == "fake":
+        from .fake import FakeDepthStream
+
+        stream = FakeDepthStream()
+        return None, stream, _meta(stream.name, stream.uri, stream)
+    from .openni2 import OpenNI2
+
+    runtime = OpenNI2()
+    try:
+        devices = runtime.find_devices()
+        if not devices:
+            raise RuntimeError("No depth sensor is connected.")
+        chosen = next((d for d in devices if d["uri"] == uri), devices[0]) if uri else devices[0]
+        stream = runtime.open_depth(chosen["uri"])
+    except Exception:
+        runtime.close()
+        raise
+    return runtime, stream, _meta(chosen["name"], chosen["uri"], stream)
+
+
+def stream_frames(stream: Any, out: BinaryIO, stop: threading.Event) -> None:
+    """Write frames to ``out`` until ``stop`` is set or ``out`` closes."""
+    while not stop.is_set():
+        frame = stream.read()
+        try:
+            out.write(wire.encode_frame(frame))
+            out.flush()
+        except (BrokenPipeError, ValueError):
+            return
+
+
+def list_sensors() -> list[dict[str, Any]]:
+    from .openni2 import OpenNI2
+
+    with OpenNI2() as runtime:
+        return runtime.find_devices(timeout_s=1.5)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="monocle_sidecar.sensors.serve")
+    parser.add_argument("--sensor", choices=SENSORS, default="openni2")
+    parser.add_argument("--uri")
+    parser.add_argument("--list", action="store_true")
+    args = parser.parse_args(argv)
+    out = sys.stdout.buffer
+
+    if args.list:
+        try:
+            found = list_sensors()
+        except Exception as error:  # noqa: BLE001 - reported to the caller as data
+            print(json.dumps({"error": str(error)}))
+            return 1
+        print(json.dumps({"sensors": found}))
+        return 0
+
+    stop = threading.Event()
+    threading.Thread(target=_stop_on_stdin_close, args=(stop,), daemon=True).start()
+    runtime = stream = None
+    try:
+        runtime, stream, meta = open_stream(args.sensor, args.uri)
+        out.write(wire.encode_json(wire.META, meta))
+        out.flush()
+        stream_frames(stream, out, stop)
+        return 0
+    except Exception as error:  # noqa: BLE001 - sent to the sidecar, then exit
+        try:
+            out.write(wire.encode_json(wire.FAIL, {"message": str(error)}))
+            out.flush()
+        except (BrokenPipeError, ValueError):
+            pass
+        return 1
+    finally:
+        if stream is not None:
+            stream.close()
+        if runtime is not None:
+            runtime.close()
+
+
+def _meta(name: str, uri: str, stream: Any) -> dict[str, Any]:
+    return {"name": name, "uri": uri, "width": stream.width, "height": stream.height, "k": stream.k.tolist()}
+
+
+def _stop_on_stdin_close(stop: threading.Event) -> None:
+    try:
+        while sys.stdin.buffer.read(1024):
+            pass
+    except (OSError, ValueError):
+        pass
+    stop.set()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
