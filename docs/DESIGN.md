@@ -15,8 +15,9 @@ glassmorphism by default, no emoji icons, no system-font sameness.
 - `styles/base.css` owns the reset, element defaults, the accessibility baseline
   (focus-visible, reduced-motion), and the shared layout and text utilities.
 - `styles/theme.ts` is the single source of truth for the palette the chrome and
-  the Three.js viewport share. `MeshViewer` and `LiveDepthView` import it, so the
-  3D surfaces and the CSS never drift. `theme.test.ts` parses `tokens.css` and
+  the Three.js viewport share. The viewer scenes (`lib/viewer/meshScene.ts`,
+  `lib/viewer/depthScene.ts`) import it, so the 3D surfaces and the CSS never
+  drift. `theme.test.ts` parses `tokens.css` and
   fails the build if the mirror diverges.
 - `main.ts` bundles the fonts (per weight) and imports the style entry.
 
