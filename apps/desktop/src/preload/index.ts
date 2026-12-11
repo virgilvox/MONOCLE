@@ -5,6 +5,7 @@ import {
   type Da3Progress,
   type Da3Status,
   type MonocleApi,
+  type SerialPortOption,
   type SidecarStatus,
   type UpdateAvailableInfo,
   type UpdateDownloadedInfo,
@@ -58,6 +59,10 @@ const api: MonocleApi = {
   },
   ciclop: {
     calibrate: (request) => ipcRenderer.invoke(Channel.CiclopCalibrate, request),
+  },
+  serial: {
+    choose: (portId) => ipcRenderer.invoke(Channel.SerialChoose, portId),
+    onChoose: (listener) => subscribe<SerialPortOption[]>(Channel.EventSerialChoose, listener),
   },
   updater: {
     checkForUpdates: () => ipcRenderer.invoke(Channel.UpdateCheck),

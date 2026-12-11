@@ -6,6 +6,7 @@ import { app, BrowserWindow, net, protocol } from 'electron'
 import { Da3Pack } from './da3/pack'
 import { registerIpc } from './ipc'
 import { installPermissionHandler } from './permissions'
+import { installSerialSupport } from './serial'
 import { resolvePython } from './python'
 import type { SessionManager } from './session'
 import { SidecarSupervisor } from './sidecar'
@@ -80,6 +81,7 @@ let sessions: SessionManager | null = null
 app.whenReady().then(() => {
   registerAppProtocol()
   installPermissionHandler()
+  installSerialSupport()
   applyContentSecurityPolicy()
   sessions = registerIpc(supervisor, da3Pack)
   createMainWindow()

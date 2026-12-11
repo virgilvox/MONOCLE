@@ -265,6 +265,18 @@ export interface MonocleApi {
   }
 
   /**
+   * The Ciclop board's port choice. The board itself is driven from the
+   * renderer with Web Serial; main only answers which port a
+   * `navigator.serial.requestPort()` call gets. With one likely board it
+   * opens that one; otherwise it emits onChoose and waits for choose().
+   */
+  serial: {
+    /** Answer an onChoose with the chosen port, or null to cancel. */
+    choose(portId: string | null): Promise<void>
+    onChoose(listener: (ports: SerialPortOption[]) => void): () => void
+  }
+
+  /**
    * In-app auto-update, backed by electron-updater. No-ops in dev (the main
    * process only wires these handlers in a packaged build). Downloads are never
    * automatic: the renderer asks to download, then to install.
@@ -281,6 +293,12 @@ export interface MonocleApi {
     onUpdateDownloaded(listener: (info: UpdateDownloadedInfo) => void): () => void
     onUpdateError(listener: (error: UpdateErrorInfo) => void): () => void
   }
+}
+
+/** A serial port offered to the user when more than one could be the board. */
+export interface SerialPortOption {
+  portId: string
+  label: string
 }
 
 /** IPC channel names. Kept in one place so main and preload agree. */
@@ -311,6 +329,7 @@ export const Channel = {
   Da3Install: 'da3:install',
   Da3Cancel: 'da3:cancel',
   Da3Remove: 'da3:remove',
+  SerialChoose: 'serial:choose',
   CiclopCalibrate: 'ciclop:calibrate',
   // main -> renderer streams
   EventSidecarStatus: 'sidecar:event:status',
@@ -323,4 +342,5 @@ export const Channel = {
   EventUpdateError: 'update:event:error',
   EventDa3State: 'da3:event:state',
   EventDa3Progress: 'da3:event:progress',
+  EventSerialChoose: 'serial:event:choose',
 } as const
