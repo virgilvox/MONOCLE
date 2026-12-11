@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
 from collections import defaultdict
 from datetime import date
@@ -159,5 +160,22 @@ def render_markdown(records: list[dict[str, Any]], title: str = "Reconstruction 
 def write_reports(records: list[dict[str, Any]], json_path: Path, markdown_path: Path) -> None:
     json_path.parent.mkdir(parents=True, exist_ok=True)
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
-    json_path.write_text(json.dumps(records, indent=1), encoding="utf-8")
+    portable = [_portable(record) for record in records]
+    json_path.write_text(json.dumps(portable, indent=1), encoding="utf-8")
     markdown_path.write_text(render_markdown(records), encoding="utf-8")
+
+
+def _portable(record: dict[str, Any]) -> dict[str, Any]:
+    """The record with its run folder relative to the working directory.
+
+    Baseline reports are committed; an absolute path would publish the folder
+    layout of whoever ran them and mean nothing on another machine.
+    """
+    folder = record.get("output_dir")
+    if not folder:
+        return record
+    try:
+        relative = os.path.relpath(folder)
+    except ValueError:  # another drive on Windows
+        relative = Path(folder).name
+    return {**record, "output_dir": relative}
