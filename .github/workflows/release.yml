@@ -109,13 +109,13 @@ jobs:
         # build a heavy dependency still publishes a signed installer (the app
         # falls back to a local Python for reconstruction on that platform).
         #
-        # Every platform ships walk-only (--extras walk): the default Object scan
-        # (DA2 depth + visual odometry + Open3D TSDF) works fully offline in a
-        # ~680 MB installer. The heavy Depth Anything 3 multi-view stack (torch +
-        # DA3 weights, ~3 GB) is NOT bundled; the app downloads it on demand into
-        # user app-data when the user opts in (see src/main/da3/pack.ts). This
-        # keeps the installer small and off the macOS 12 floor, since torch's
-        # arm64-macOS wheels are macOS 14+ anyway.
+        # Every platform ships walk-only (--extras walk): the Object scan (Depth
+        # Anything V2, ISNet masks, Open3D fusion) and the Ciclop scans work
+        # offline in a ~680 MB installer, with both ONNX models bundled. The
+        # heavy Depth Anything 3 multi-view stack (torch + DA3 weights, ~3 GB)
+        # is NOT bundled; the app downloads it on demand into user app-data when
+        # the user opts in (see src/main/da3/pack.ts), which keeps the
+        # installer small.
         continue-on-error: true
         shell: bash
         run: pnpm --filter @monoclejs/desktop bundle:python -- --extras walk
