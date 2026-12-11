@@ -55,15 +55,17 @@ camera travels.
 
 ## Results (2026-12-11, M1)
 
-| Run                                                           | Result                                                                                     |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| YCB mustard, GPU core, turntable poses, 600 frames at 1 mm    | 55 s; median 1.0 mm from the reference, F-score 0.82 at 2 mm, 0.96 at 5 mm                 |
-| YCB mustard, app RGB-D engine, one sensor                     | no mesh: tracking follows the still room, the bottle never fuses; finishing refuses        |
-| TUM teddy, GPU core, ground-truth poses, 2,339 frames at 4 mm | 3 min; clean bear, box and floor                                                           |
-| TUM teddy, app RGB-D engine, every second frame               | drifts over the loop; offset copies across 3.5 m, exported with no warning                 |
-| Middlebury rings, app turntable engine                        | squashed hulls: the stock Ciclop geometry cannot model a camera looking down at 30 degrees |
-| Middlebury rings, app Depth Anything 3 engine                 | fragments from 16 of 47 or 48 views, no warning                                            |
-| Middlebury rings, silhouette hull from the true cameras       | recognisable temple and dinosaur: the masks are fine, the cameras are what is missing      |
+| Run                                                                     | Result                                                                                                      |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| YCB mustard, GPU core, turntable poses, 600 frames at 1 mm              | 55 s; median 1.0 mm from the reference, F-score 0.82 at 2 mm, 0.96 at 5 mm                                  |
+| YCB mustard, app RGB-D engine, one sensor                               | no mesh: tracking follows the still room, the bottle never fuses; finishing refuses                         |
+| TUM teddy, GPU core, ground-truth poses, 2,339 frames at 4 mm           | 3 min; clean bear, box and floor                                                                            |
+| TUM teddy, app RGB-D engine, every second frame                         | drifts over the loop; offset copies across 3.5 m, exported with no warning                                  |
+| Middlebury rings, app turntable engine, uncalibrated                    | squashed hulls: these cameras look down at 30 degrees, outside the search from the stock Ciclop geometry    |
+| Middlebury temple, app turntable engine, true geometry as a calibration | recognisable temple; hulls cannot carve between the columns                                                 |
+| Middlebury rings, app Depth Anything 3 engine                           | fragments: DA3-BASE's own poses are off by a median 22 degrees on these black-background, narrow-lens views |
+| TUM teddy colour frames, app Depth Anything 3 engine                    | recognisable bear; DA3-BASE poses within a median 2.4 degrees of ground truth                               |
 
-The fusion core is sound wherever poses are known. Every failure is in how
-the shipped engines find poses, and none of the bad meshes carried a warning.
+The fusion core is sound wherever poses are known. The depth-camera tracker
+is the engine that needs rebuilding. Causes and the fix plan:
+[Why the public data scans failed](../../docs/research/Why%20the%20public%20data%20scans%20failed.md).
