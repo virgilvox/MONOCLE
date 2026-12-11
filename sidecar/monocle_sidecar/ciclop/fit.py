@@ -61,6 +61,34 @@ def ransac_plane(
     return fit_plane(pts[best]), best
 
 
+def ransac_line(
+    points: np.ndarray,
+    threshold: float,
+    iterations: int = 200,
+    seed: int = 0,
+) -> np.ndarray:
+    """The inlier mask of the two-point 3D line with the most points within
+    ``threshold`` of it. All False when there are fewer than two points."""
+    pts = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+    best = np.zeros(len(pts), dtype=bool)
+    if len(pts) < 2:
+        return best
+    rng = np.random.default_rng(seed)
+    for _ in range(iterations):
+        a, b = pts[rng.choice(len(pts), 2, replace=False)]
+        direction = b - a
+        length = np.linalg.norm(direction)
+        if length < 1e-9:
+            continue
+        direction /= length
+        offset = pts - a
+        distance = np.linalg.norm(offset - np.outer(offset @ direction, direction), axis=1)
+        inliers = distance < threshold
+        if inliers.sum() > best.sum():
+            best = inliers
+    return best
+
+
 def fit_circle(points: np.ndarray, normal: np.ndarray) -> tuple[np.ndarray, float, float]:
     """The circle through points that lie near a plane with this normal.
 

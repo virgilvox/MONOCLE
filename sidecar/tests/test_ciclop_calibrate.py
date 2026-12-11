@@ -13,7 +13,7 @@ from monocle_sidecar.ciclop.calibrate import Pattern, calibrate_chessboard, cali
 from monocle_sidecar.ciclop.calibration import Camera, nominal
 from monocle_sidecar.ciclop.synthetic import project, write_calibration_sweep
 from monocle_sidecar.ciclop.triangulate import platform_to_camera
-from monocle_sidecar.errors import TooFewFrames
+from monocle_sidecar.errors import EmptyResult, TooFewFrames
 
 SWEEP = list(range(-72, 73, 8))
 
@@ -112,9 +112,23 @@ def test_empty_platform_lines_fix_the_laser_planes(tmp_path) -> None:
     off = replace(truth, lasers=tuple(replace(p, distance=p.distance + 15.0) for p in truth.lasers))
     cal = calibrate_empty_platform(tmp_path, off)
     assert cal.source == "empty-platform"
+    assert cal.report["warnings"] == []
     for found, real in zip(cal.lasers, truth.lasers):
         assert abs(abs(found.normal @ real.normal) - 1.0) < 1e-6
         assert abs(abs(found.distance) - abs(real.distance)) < 1e-6
+
+    # With one line missing, that laser keeps its plane and the report says so.
+    step["lasers"] = [lasers[0], {"laser": 1, "u": [], "v": []}]
+    (tmp_path / "laser_00000.json").write_text(json.dumps(step), encoding="utf-8")
+    cal = calibrate_empty_platform(tmp_path, off)
+    assert cal.lasers[1] == off.lasers[1]
+    assert cal.report["warnings"] == ["The right laser was not seen; it keeps its previous plane."]
+
+    # With neither, there is nothing to calibrate.
+    step["lasers"] = [{"laser": 0, "u": [], "v": []}, {"laser": 1, "u": [], "v": []}]
+    (tmp_path / "laser_00000.json").write_text(json.dumps(step), encoding="utf-8")
+    with pytest.raises(EmptyResult, match="neither laser"):
+        calibrate_empty_platform(tmp_path, off)
 
 
 def test_a_camera_at_another_size_keeps_its_field_of_view() -> None:

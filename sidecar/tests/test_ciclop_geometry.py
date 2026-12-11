@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from monocle_sidecar.ciclop.calibration import from_json, nominal, to_json
-from monocle_sidecar.ciclop.fit import fit_circle, fit_plane, ransac_plane
+from monocle_sidecar.ciclop.fit import fit_circle, fit_plane, ransac_line, ransac_plane
 from monocle_sidecar.ciclop.scan import scan_points
 from monocle_sidecar.ciclop.synthetic import Cylinder, project, synthetic_scan
 from monocle_sidecar.ciclop.triangulate import platform_to_camera
@@ -39,6 +39,20 @@ def test_plane_and_circle_fits_recover_known_shapes() -> None:
     robust, inliers = ransac_plane(outliers, threshold=0.5)
     assert inliers.sum() == 35
     assert abs(abs(robust.normal @ normal) - 1.0) < 1e-9
+
+
+def test_a_line_fit_keeps_the_line_and_drops_a_scatter() -> None:
+    rng = np.random.default_rng(2)
+    start, direction = np.array([0.0, 90.0, 320.0]), np.array([0.6, 0.0, 0.8])
+    line = start + np.linspace(-60, 60, 80)[:, None] * direction
+    scatter = rng.uniform(-80, 80, (20, 3)) + start
+    on_line = ransac_line(np.vstack([line, scatter]), threshold=1.5)
+    assert on_line[:80].all()
+    assert on_line[80:].sum() <= 2
+    # A blob with no line in it leaves most points off any line.
+    blob = rng.uniform(-60, 60, (200, 3))
+    assert ransac_line(blob, threshold=1.5).mean() < 0.2
+    assert not ransac_line(np.zeros((1, 3)), threshold=1.5).any()
 
 
 def test_the_nominal_scanner_looks_like_a_ciclop() -> None:

@@ -72,8 +72,10 @@ def test_a_laser_scan_meshes_the_object_at_its_real_size(staged: Path) -> None:
     assert box["x"] == pytest.approx(40.0, abs=3.0)
     assert box["y"] == pytest.approx(59.5, abs=3.0)
     assert box["z"] == pytest.approx(40.0, abs=3.0)
-    # Without a calibration the scan says it used a stock Ciclop's numbers.
+    # Without a calibration the scan says it used a stock Ciclop's numbers,
+    # and does not claim a measured size.
     assert result["warnings"] == ["uncalibrated"]
+    assert "measured" not in result
     ratios = [n["ratio"] for n in notes]
     assert ratios == sorted(ratios) and ratios[-1] == 1.0
 
@@ -82,6 +84,7 @@ def test_a_calibrated_scan_has_no_warning_and_one_laser_works(staged: Path) -> N
     calibration = to_json(nominal(960, 1280))
     result, _ = _run(staged, {"calibration": {**calibration, "source": "chessboard"}, "lasers": [1]})
     assert "warnings" not in result
+    assert result["measured"] is True
     assert result["triangleCount"] > 200
 
 

@@ -29,9 +29,9 @@ from typing import Any, Callable
 
 import numpy as np
 
-from ..errors import InvalidParams, TooFewFrames
+from ..errors import EmptyResult, InvalidParams, TooFewFrames
 from .calibration import NOMINAL_LASER_X, Calibration, Camera, platform_rotation
-from .fit import Plane, fit_circle, fit_plane, ransac_plane
+from .fit import Plane, fit_circle, fit_plane, ransac_line, ransac_plane
 from .steps import LaserStep, list_calibration_frames, read_step
 from .triangulate import intersect_plane, pixel_rays
 
@@ -47,6 +47,12 @@ MAX_FOCAL_CHANGE = 0.25
 # Laser points off the fitted plane by more than this (mm) are strays.
 LASER_RANSAC_MM = 0.75
 MIN_LASER_POINTS = 50
+# A laser line across the bare platform is straight; points farther than this
+# from it are reflections or something that moved.
+LINE_RANSAC_MM = 1.5
+# The share of a laser's points that must lie on its line to trust it.
+MIN_LINE_SHARE = 0.6
+LASER_NAMES = ("left", "right")
 # Horus rejects a platform this far (mm) from where a stock Ciclop has it.
 EXPECTED_PLATFORM = np.array([-5.0, 90.0, 320.0])
 PLATFORM_TOLERANCE_MM = 100.0
@@ -140,7 +146,9 @@ def calibrate_chessboard(
         if len(points) < MIN_LASER_POINTS:
             lasers.append(base.lasers[laser])
             laser_report.append({"points": int(len(points)), "rms": None})
-            warnings.append(f"Laser {laser + 1} was not seen on the pattern; it keeps its previous plane.")
+            warnings.append(
+                f"The {LASER_NAMES[laser]} laser was not seen on the pattern; it keeps its previous plane."
+            )
             continue
         plane, inliers = ransac_plane(points, LASER_RANSAC_MM)
         lasers.append(plane)
@@ -178,6 +186,7 @@ def calibrate_empty_platform(frames_dir: Path | str, base: Calibration) -> Calib
     platform = Plane(normal=base.up, distance=float(base.up @ base.translation))
     lasers: list[Plane | None] = []
     report = []
+    warnings: list[str] = []
     for laser in (0, 1):
         points = []
         for step in steps:
@@ -188,17 +197,28 @@ def calibrate_empty_platform(frames_dir: Path | str, base: Calibration) -> Calib
             hits, valid = intersect_plane(pixel_rays(stripe.u, stripe.v, camera), platform)
             points.append(hits[valid])
         cloud = np.concatenate(points) if points else np.zeros((0, 3))
-        if len(cloud) < MIN_LASER_POINTS:
+        on_line = ransac_line(cloud, LINE_RANSAC_MM)
+        if on_line.sum() < MIN_LASER_POINTS or on_line.mean() < MIN_LINE_SHARE:
             lasers.append(base.lasers[laser])
-            report.append({"points": int(len(cloud)), "rms": None})
+            report.append({"points": int(on_line.sum()), "rms": None})
+            seen = "was not seen" if len(cloud) < MIN_LASER_POINTS else "did not make a straight line"
+            warnings.append(f"The {LASER_NAMES[laser]} laser {seen}; it keeps its previous plane.")
             continue
-        lasers.append(plane_from_line(cloud, np.array([NOMINAL_LASER_X[laser], 0.0, 0.0])))
-        report.append({"points": int(len(cloud)), "rms": None})
+        plane = plane_from_line(cloud[on_line], np.array([NOMINAL_LASER_X[laser], 0.0, 0.0]))
+        lasers.append(plane)
+        report.append({"points": int(on_line.sum()), "rms": plane.rms})
+    if all(entry["rms"] is None for entry in report):
+        # This method measures nothing else, so with no line there is no
+        # calibration to keep.
+        raise EmptyResult(
+            "neither laser line was seen on the platform. Dim the room, check both lasers light up "
+            "from the Scanner panel, and clear the platform"
+        )
     return replace(
         base,
         lasers=(lasers[0], lasers[1]),
         source="empty-platform",
-        report={"lasers": report, "warnings": []},
+        report={"lasers": report, "warnings": warnings},
     )
 
 

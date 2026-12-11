@@ -109,6 +109,9 @@ class CiclopLaserBackend(Backend):
         result["pointCloudPath"] = str(points_path)
         if calibration.source == "nominal":
             result["warnings"] = ["uncalibrated"]
+        else:
+            # Triangulated against a calibration: real millimetres.
+            result["measured"] = True
         progress.at("write", 1.0, "done")
         return result
 

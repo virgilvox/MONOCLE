@@ -298,6 +298,9 @@ export interface ReconstructResult {
    * rescale in a slicer. Absent for non-mesh outputs.
    */
   boundingBoxMm?: { x: number; y: number; z: number }
+  /** True when the size was measured rather than estimated: a laser scan
+   * triangulated against a calibration. */
+  measured?: boolean
   /** Best file for the 3D viewer: the GLB when color exists, else the STL. */
   previewPath?: string
   /** Problems with the result worth telling the user about. */
