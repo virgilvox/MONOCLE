@@ -3,7 +3,8 @@
 No model guesses depth here. Each frame is placed against the last keyframe
 with Open3D's RGB-D odometry (photometric and geometric terms together,
 coarse to fine), starting from a constant-velocity guess or, on a device that
-tracks itself (ARKit), from its pose. Depth is then fused into the TSDF.
+tracks itself (ARKit), from its motion since that keyframe. The first frame
+is the world origin. Depth is then fused into the TSDF.
 
 Measured against ground truth: a rendered orbit with exact depth, 0.03
 degrees worst rotation error and 0.4 mm path error over 36 frames; ETH3D's
@@ -121,9 +122,15 @@ class RgbdScanFusion:
         return self._volume.extract()
 
     def _place(self, image: Any, depth: np.ndarray, frame: RgbdFrame) -> np.ndarray | None:
-        """World-from-camera of a new frame, or None when it cannot be placed."""
+        """World-from-camera of a new frame, or None when it cannot be placed.
+
+        The first frame defines the world, as in every other engine: the
+        export turns that OpenCV frame (y down) upright. A device's absolute
+        pose would put the scan in its own world instead (ARKit's is y up), and
+        the export would turn it upside down, so device poses only ever give
+        the motion between frames."""
         if self._key is None:
-            return np.linalg.inv(frame.pose) if frame.pose is not None else np.eye(4)
+            return np.eye(4)
         key_image, key_wfc, key_device = self._key
         if frame.pose is not None and key_device is not None:
             # The device's own motion since the keyframe. Its absolute pose

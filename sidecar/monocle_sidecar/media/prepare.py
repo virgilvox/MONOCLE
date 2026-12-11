@@ -108,11 +108,9 @@ def _rgbd_format(source: Path) -> str | None:
 
 def _rgbd_stride(source: Path, kind: str) -> int:
     """Every how many frames to keep so at most RGBD_MAX_FRAMES remain."""
-    if kind == "tum":
-        total = sum(1 for line in (source / "associated.txt").read_text().splitlines() if line.strip())
-    else:
-        total = len(list((source / "depth").glob("*.png")))
-    return max(1, -(-total // RGBD_MAX_FRAMES))
+    from ..rgbd.importers import frame_total
+
+    return max(1, -(-frame_total(source, kind) // RGBD_MAX_FRAMES))
 
 
 def _stage_selected(selected: list[Path], frames_dir: Path) -> int:

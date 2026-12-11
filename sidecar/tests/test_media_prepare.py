@@ -101,3 +101,17 @@ def test_a_depth_camera_recording_imports_as_an_rgbd_session(tmp_path):
     # Every frame is kept, whatever the keyframe budget: tracking needs them.
     assert prepare_media(source, tmp_path / "frames", max_frames=2) == 4
     assert Session(tmp_path / "frames").count == 4
+
+
+def test_a_tum_download_without_calibration_is_not_read_as_an_image_folder(tmp_path):
+    pytest.importorskip("PIL.Image")
+    from monocle_sidecar.errors import BadMedia
+    from monocle_sidecar.media.prepare import prepare_media
+
+    source = tmp_path / "tum"
+    (source / "rgb").mkdir(parents=True)
+    (source / "depth").mkdir()
+    (source / "rgb.txt").write_text("1.0 rgb/0.png\n")
+    (source / "depth.txt").write_text("1.0 depth/0.png\n")
+    with pytest.raises(BadMedia, match="calibration.txt"):
+        prepare_media(source, tmp_path / "frames", max_frames=4)
