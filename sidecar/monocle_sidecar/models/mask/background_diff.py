@@ -9,9 +9,19 @@ few milliseconds per frame.
 The difference is taken in Lab with lightness down-weighted, and a pixel that
 is only darker than the reference with the same chromaticity is taken as the
 object's shadow, not the object (the classic ratio test). That trades away
-objects that are a darker shade of exactly the background's color. The
-threshold adapts to the frame: most pixels are background, so their median
-difference and spread give the noise floor.
+objects that are a darker shade of exactly the background's color.
+
+Webcams in dim rooms are noisy and adjust their exposure. A Ciclop's camera in
+the owner's room differed between two empty-scene shots by a standard
+deviation of 40 levels per channel, and its color shifted once the object went
+in. With one threshold for the whole frame that noise set the bar above the
+object itself and the masks came back nearly empty. So the difference is taken
+at about 320 pixels on the long side (averaging the grain away), the frame's
+overall color shift is removed (most of the frame is background), speckle is
+median-filtered, and, given several empty-scene shots, each pixel's threshold
+comes from how much that pixel varied between them. With a single shot the
+threshold falls back to the frame's own noise: its median difference and
+spread.
 """
 
 from __future__ import annotations
@@ -28,6 +38,13 @@ LIGHTNESS_WEIGHT = 0.5
 MIN_THRESHOLD = 10.0
 # Noise floor plus this many robust standard deviations.
 NOISE_SIGMAS = 5.0
+# Differences are taken at about this many pixels on the long side.
+WORK_LONG_SIDE = 320
+# With several empty-scene shots, a pixel has changed when its difference
+# passes this many times its own noise between the shots, plus a margin.
+NOISE_MULTIPLE = 4.0
+NOISE_MARGIN = 5.0
+MIN_NOISE_FRAMES = 3
 # A mask smaller than this fraction of the frame means no object is in view.
 MIN_AREA_FRACTION = 0.002
 # Enclosed holes smaller than this fraction of the object are filled (pinholes
@@ -48,44 +65,86 @@ class BackgroundDifference:
         background: (H, W, 3) uint8 RGB of the empty scene from the same
             still camera, typically the median of a second or two of frames
             (:meth:`from_frames`).
+        noise: optional per-pixel noise at the working size, measured from
+            several empty-scene shots (:meth:`from_frames` computes it).
     """
 
-    def __init__(self, background: np.ndarray) -> None:
+    def __init__(self, background: np.ndarray, noise: np.ndarray | None = None) -> None:
         import cv2
 
         self._cv2 = cv2
         background = np.asarray(background, dtype=np.uint8)
-        self._background = self._lab(background)
-        self._background_rgb = background.astype(np.float32)
+        self._full = (background.shape[1], background.shape[0])
+        self._work = _work_size(*self._full)
+        small = self._shrink(background)
+        self._background = self._lab(small)
+        self._background_rgb = small.astype(np.float32)
+        self._noise = noise
 
     @classmethod
     def from_frames(cls, frames: list[np.ndarray]) -> BackgroundDifference:
         """Use the per-pixel median of several empty-scene frames, which also
-        removes anything that passed through one of them."""
+        removes anything that passed through one of them, and with three or
+        more, measure each pixel's noise from how they differ."""
         if not frames:
             raise ValueError("BackgroundDifference needs at least one empty-scene frame")
         stack = np.stack([np.asarray(f, dtype=np.uint8) for f in frames])
-        return cls(np.median(stack, axis=0).astype(np.uint8))
+        masker = cls(np.median(stack, axis=0).astype(np.uint8))
+        if len(frames) >= MIN_NOISE_FRAMES:
+            masker._noise = masker._noise_map(list(stack))
+        return masker
 
     def __call__(self, _path: Path | None, rgb: np.ndarray) -> np.ndarray | None:
         cv2 = self._cv2
-        lab = self._lab(np.asarray(rgb, dtype=np.uint8))
-        if lab.shape != self._background.shape:
+        rgb = np.asarray(rgb, dtype=np.uint8)
+        if (rgb.shape[1], rgb.shape[0]) != self._full:
             raise ValueError(
-                f"frame is {lab.shape[1]}x{lab.shape[0]} but the empty-scene reference is "
-                f"{self._background.shape[1]}x{self._background.shape[0]}"
+                f"frame is {rgb.shape[1]}x{rgb.shape[0]} but the empty-scene reference is "
+                f"{self._full[0]}x{self._full[1]}"
             )
-        delta = lab - self._background
-        delta[..., 0] *= LIGHTNESS_WEIGHT
-        distance = cv2.GaussianBlur(np.sqrt((delta**2).sum(axis=2)).astype(np.float32), (5, 5), 0)
-        changed = (distance > _threshold(distance)) & ~_shadow(np.asarray(rgb, np.float32), self._background_rgb)
+        small = self._shrink(rgb)
+        distance = self._distance(self._lab(small))
+        if self._noise is not None:
+            threshold: Any = np.maximum(MIN_THRESHOLD, NOISE_MULTIPLE * self._noise + NOISE_MARGIN)
+        else:
+            threshold = _threshold(distance)
+        changed = (distance > threshold) & ~_shadow(small.astype(np.float32), self._background_rgb)
         mask = _clean(cv2, changed)
         if mask.mean() < MIN_AREA_FRACTION:
             return None
+        if self._work != self._full:
+            mask = cv2.resize(mask.astype(np.float32), self._full, interpolation=cv2.INTER_LINEAR) > 0.5
         return mask
+
+    def _noise_map(self, frames: list[np.ndarray]) -> np.ndarray:
+        """Each pixel's typical difference between the empty-scene shots and
+        their median, smoothed so a few shots give a steady estimate."""
+        distances = np.stack([self._distance(self._lab(self._shrink(f))) for f in frames])
+        noise = np.median(distances, axis=0).astype(np.float32)
+        return self._cv2.GaussianBlur(noise, (0, 0), 3)
+
+    def _distance(self, lab: np.ndarray) -> np.ndarray:
+        """Color difference from the reference, with the frame's overall shift
+        (exposure, white balance) removed and speckle filtered out."""
+        delta = lab - self._background
+        delta -= np.median(delta.reshape(-1, 3), axis=0)
+        delta[..., 0] *= LIGHTNESS_WEIGHT
+        return self._cv2.medianBlur(np.sqrt((delta**2).sum(axis=2)).astype(np.float32), 5)
+
+    def _shrink(self, rgb: np.ndarray) -> np.ndarray:
+        if self._work == self._full:
+            return rgb
+        return self._cv2.resize(rgb, self._work, interpolation=self._cv2.INTER_AREA)
 
     def _lab(self, rgb: np.ndarray) -> np.ndarray:
         return self._cv2.cvtColor(rgb, self._cv2.COLOR_RGB2LAB).astype(np.float32)
+
+
+def _work_size(width: int, height: int) -> tuple[int, int]:
+    """The size differences are taken at: the frame shrunk by a whole factor
+    to about WORK_LONG_SIDE on its long side, never enlarged."""
+    factor = max(1, round(max(width, height) / WORK_LONG_SIDE))
+    return (max(1, width // factor), max(1, height // factor))
 
 
 def _threshold(distance: np.ndarray) -> float:

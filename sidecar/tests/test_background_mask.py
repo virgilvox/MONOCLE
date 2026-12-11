@@ -78,3 +78,31 @@ def test_mismatched_sizes_are_an_error():
 def test_needs_a_reference_frame():
     with pytest.raises(ValueError):
         BackgroundDifference.from_frames([])
+
+
+def test_a_grainy_camera_that_shifts_its_exposure_still_finds_the_object():
+    """Modelled on a Ciclop camera in a dim room: per-pixel grain of 35 levels
+    on the dark table, 12 elsewhere, and the color shifts once the object is
+    in. One threshold for the whole frame put the bar above the object."""
+    rng = np.random.default_rng(7)
+    height, width = 480, 640
+    base = np.empty((height, width, 3))
+    base[:] = [150, 70, 175]  # purple wall
+    base[300:] = [60, 30, 80]  # dark table
+    grain = np.full((height, width, 1), 12.0)
+    grain[300:] = 35.0
+
+    def shot(image, shift=(0, 0, 0)):
+        noisy = image + np.asarray(shift) + rng.normal(0, 1, image.shape) * grain
+        return np.clip(noisy, 0, 255).astype(np.uint8)
+
+    masker = BackgroundDifference.from_frames([shot(base) for _ in range(5)])
+    frame = base.copy()
+    frame[180:380, 260:400] = [230, 150, 125]  # a salmon toy standing on the table
+    mask = masker(None, shot(frame, shift=(-6, 6, 14)))
+    assert mask is not None and mask.shape == (height, width)
+    truth = np.zeros(mask.shape, bool)
+    truth[180:380, 260:400] = True
+    iou = (mask & truth).sum() / (mask | truth).sum()
+    assert iou > 0.85
+    assert masker(None, shot(base, shift=(-6, 6, 14))) is None  # the shift alone is no object
