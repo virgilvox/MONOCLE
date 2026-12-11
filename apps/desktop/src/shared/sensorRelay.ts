@@ -52,6 +52,8 @@ export interface RecordingSummary {
   frames: number
   startedAt: string
   endedAt: string
+  /** Frames left out because the disk fell too far behind. */
+  dropped: number
   /** Why recording stopped early, if it did. */
   error?: string
 }

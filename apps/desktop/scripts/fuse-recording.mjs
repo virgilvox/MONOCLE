@@ -35,13 +35,28 @@ const every = Number(option('every', '1'))
 const turntable = option('turntable', null)?.split(',').map(Number) ?? null
 const boxOption = option('box', null)?.split(',').map(Number) ?? null
 
+/**
+ * Keep every `n`th posed frame of each camera. A rig recording interleaves
+ * its cameras line by line, so counting raw lines would keep one camera only.
+ */
+function everyNthPerCamera(n) {
+  const seen = new Map()
+  return (record) => {
+    if (!record.pose) return false
+    const key = record.camera ?? ''
+    const count = seen.get(key) ?? 0
+    seen.set(key, count + 1)
+    return count % n === 0
+  }
+}
+
 const { decodePng16 } = await loadModule(join(here, '../src/main/sensorRelay/png16.ts'))
 const manifest = JSON.parse(await readFile(join(recordingDir, 'recording.json'), 'utf8'))
 const records = (await readFile(join(recordingDir, 'frames.jsonl'), 'utf8'))
   .trim()
   .split('\n')
   .map((line) => JSON.parse(line))
-  .filter((record, i) => record.pose && i % every === 0)
+  .filter(everyNthPerCamera(every))
 const sensor = manifest.sensor
 const camera = {
   fx: sensor.k[0][0],

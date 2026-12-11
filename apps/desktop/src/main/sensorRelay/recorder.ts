@@ -7,7 +7,14 @@
  *   depth/000000.png    16-bit millimetres, one file per frame
  *
  * About 0.6 GB a minute of noisy 640x480 depth at 30 fps. Frames queue in memory
- * while the disk catches up; nothing is dropped.
+ * while the disk catches up, up to MAX_QUEUE; past that the disk cannot keep
+ * up at all, and new frames are dropped and counted rather than letting the
+ * queue grow without bound. The cap also bounds how long closing takes, which
+ * must finish inside the host's stop timeout.
+ *
+ * frames.jsonl is the truth: a line is written only after its PNG. The
+ * manifest is rewritten as frames go in, so a recording cut off by a crash
+ * still says roughly how far it got (and `endedAt: null` says it was cut off).
  */
 
 import { createWriteStream, type WriteStream } from 'node:fs'
@@ -32,36 +39,51 @@ export interface FrameRecord extends FrameTags {
 
 const FORMAT = 'monocle-depth-recording'
 const VERSION = 1
+/** Eight seconds of frames at 30 fps, about 150 MB of VGA depth. */
+export const MAX_QUEUE = 240
+/** Rewrite the manifest after this many frames. */
+const MANIFEST_EVERY = 150
 
 export class DepthRecorder {
   readonly dir: string
   private readonly sensor: SensorMeta
   private readonly startedAt = new Date().toISOString()
-  private readonly lines: WriteStream
   private readonly queue: { frame: DepthFrameMessage; tags: FrameTags }[] = []
   private draining: Promise<void> | null = null
   private count = 0
+  private dropped = 0
   private peak = 0
   private failure: string | null = null
   private closed = false
 
+  /** Start a recording in `dir`. Refuses a folder that already holds one. */
   static async create(dir: string, sensor: SensorMeta): Promise<DepthRecorder> {
     await mkdir(join(dir, 'depth'), { recursive: true })
     const recorder = new DepthRecorder(dir, sensor)
-    await recorder.writeManifest(null)
+    await recorder.writeManifest(null, 'wx')
+    recorder.open()
     return recorder
   }
+
+  private lines!: WriteStream
 
   private constructor(dir: string, sensor: SensorMeta) {
     this.dir = dir
     this.sensor = sensor
-    this.lines = createWriteStream(join(dir, 'frames.jsonl'), { flags: 'a' })
+  }
+
+  private open(): void {
+    this.lines = createWriteStream(join(this.dir, 'frames.jsonl'), { flags: 'wx' })
     this.lines.on('error', (error) => this.fail(error))
   }
 
   /** Queue a frame. The recorder keeps the array, so pass one nothing else will change. */
   write(frame: DepthFrameMessage, tags: FrameTags = {}): void {
     if (this.closed || this.failure) return
+    if (this.queue.length >= MAX_QUEUE) {
+      this.dropped++
+      return
+    }
     this.queue.push({ frame, tags })
     this.peak = Math.max(this.peak, this.queue.length)
     if (!this.draining) this.draining = this.drain()
@@ -73,6 +95,11 @@ export class DepthRecorder {
 
   get queued(): number {
     return this.queue.length
+  }
+
+  /** Frames left out because the queue was full. */
+  get droppedFrames(): number {
+    return this.dropped
   }
 
   /** The longest the queue has been: how far the disk fell behind. */
@@ -96,6 +123,7 @@ export class DepthRecorder {
       frames: this.count,
       startedAt: this.startedAt,
       endedAt,
+      dropped: this.dropped,
       ...(this.failure ? { error: this.failure } : {}),
     }
   }
@@ -120,6 +148,7 @@ export class DepthRecorder {
         }
         this.lines.write(`${JSON.stringify(record)}\n`)
         this.count++
+        if (this.count % MANIFEST_EVERY === 0) await this.writeManifest(null)
       }
     } catch (error) {
       this.fail(error)
@@ -133,7 +162,7 @@ export class DepthRecorder {
     this.failure ??= error instanceof Error ? error.message : String(error)
   }
 
-  private writeManifest(endedAt: string | null): Promise<void> {
+  private writeManifest(endedAt: string | null, flag: 'w' | 'wx' = 'w'): Promise<void> {
     const manifest = {
       format: FORMAT,
       version: VERSION,
@@ -142,7 +171,10 @@ export class DepthRecorder {
       startedAt: this.startedAt,
       endedAt,
       frames: this.count,
+      dropped: this.dropped,
     }
-    return writeFile(join(this.dir, 'recording.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+    return writeFile(join(this.dir, 'recording.json'), `${JSON.stringify(manifest, null, 2)}\n`, {
+      flag,
+    })
   }
 }

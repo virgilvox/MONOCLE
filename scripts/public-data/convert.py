@@ -197,6 +197,10 @@ def _quat_matrix(qx: float, qy: float, qz: float, qw: float) -> np.ndarray:
 
 
 def convert_tum(raw: Path, out: Path, every: int) -> None:
+    # Only Freiburg 3 images come undistorted with one published pinhole;
+    # fr1 and fr2 need their distortion removed first, which this does not do.
+    if "freiburg3" not in raw.name:
+        raise SystemExit(f"{raw.name}: only TUM Freiburg 3 sequences are supported (fr1 and fr2 are distorted)")
     rgb = _stamped(raw / "rgb.txt")
     depth = _stamped(raw / "depth.txt")
     truth = _stamped(raw / "groundtruth.txt")
@@ -228,6 +232,14 @@ def convert_tum(raw: Path, out: Path, every: int) -> None:
 # --- Middlebury ring ---------------------------------------------------------
 
 
+def _turn_sign(centres: np.ndarray, axis: np.ndarray, centre: np.ndarray) -> float:
+    """+1 when consecutive camera centres turn anticlockwise about ``axis``
+    (the median step), -1 otherwise."""
+    rel = centres - centre
+    steps = np.einsum("ij,j->i", np.cross(rel[:-1], rel[1:]), axis)
+    return 1.0 if np.median(steps) >= 0 else -1.0
+
+
 def convert_ring(raw: Path, out: Path) -> None:
     par = next(raw.glob("*_par.txt"))
     lines = par.read_text().split("\n")[1:]
@@ -244,6 +256,10 @@ def convert_ring(raw: Path, out: Path) -> None:
         views.append((name, k, r, t))
     centres = np.array([-r.T @ t for _, _, r, t in views])
     axis, centre, _ = fit_axis(centres)
+    # The fitted axis has an arbitrary sign. Orient it so the cameras turn
+    # positively in the order they were shot, the same for every ring.
+    if _turn_sign(centres, axis, centre) < 0:
+        axis = -axis
     # Angle of each camera about the axis, from the first.
     ref = centres[0] - centre
     ref -= axis * (ref @ axis)

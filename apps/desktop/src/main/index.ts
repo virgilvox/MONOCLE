@@ -162,10 +162,17 @@ app.on('window-all-closed', () => {
 guardQuit()
 
 // Never orphan the sidecar (it can hold a multi-gigabyte model in memory) and
-// never leave capture temp dirs behind.
-app.on('will-quit', () => {
+// never leave capture temp dirs behind. A depth recording is closed first
+// (the relay drains its queue), or the session folder would be deleted under it.
+let relayClosed = false
+app.on('will-quit', (event) => {
+  if (relayHost.active && !relayClosed) {
+    event.preventDefault()
+    relayClosed = true
+    void relayHost.stop().finally(() => app.quit())
+    return
+  }
   void supervisor.stop()
-  void relayHost.stop()
   for (const kept of sessions?.cleanupAll() ?? []) {
     console.log(`kept capture session ${kept}`)
   }

@@ -42,12 +42,14 @@ def session_from_recording(recording: Path, session: Path, camera: str | None, e
         shutil.rmtree(session)
     writer = SessionWriter(session, manifest.get("source", "recording"))
     kept = 0
+    seen = 0  # frames of the chosen camera, so --every thins that camera's frames
     lines = (recording / "frames.jsonl").read_text().splitlines()
-    for i, line in enumerate(lines):
+    for line in lines:
         record = json.loads(line)
         if camera and record.get("camera") != camera:
             continue
-        if kept and (i % every):
+        seen += 1
+        if (seen - 1) % every:
             continue
         depth = np.asarray(Image.open(recording / record["file"]), dtype=np.float32) / 1000.0
         rgb = np.asarray(Image.open(recording / record["color"]).convert("RGB"))

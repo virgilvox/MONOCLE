@@ -43,6 +43,8 @@ interface Running {
   release: () => void
   /** The relay's latest numbers, reported if it crashes. */
   stats: RelayStats
+  /** Whether the page has been told this run stopped. */
+  reported: boolean
 }
 
 const NO_STATS: RelayStats = { received: 0, missed: 0, fps: 0, recorded: 0, recordPeakQueue: 0 }
@@ -54,6 +56,12 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
   private running: Running | null = null
   /** Starts and stops run one at a time, so two quick starts never leave a relay behind. */
   private lock: Promise<unknown> = Promise.resolve()
+  /**
+   * Bumped by every start and stop as it is asked for. A start whose
+   * preparation is still running when a later request arrives gives up, so a
+   * Stop pressed while the sensor is being freed is not undone afterwards.
+   */
+  private generation = 0
 
   constructor(entry: string, deps: RelayHostDeps, portChannel: string) {
     super()
@@ -66,9 +74,26 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
     return this.running !== null
   }
 
-  /** Start streaming; frames go to `target` on a port sent over `portChannel`. */
-  start(launch: HelperLaunch, target: FrameTarget, recordDir?: string): Promise<void> {
-    return this.serial(() => this.startNow(launch, target, recordDir))
+  /**
+   * Start streaming; frames go to `target` on a port sent over `portChannel`.
+   * `prepare` runs first, inside the queue (freeing the sensor from another
+   * process, say). Resolves false when a later start or stop overtook this
+   * one, which then never starts.
+   */
+  start(
+    launch: HelperLaunch,
+    target: FrameTarget,
+    recordDir?: string,
+    prepare?: () => Promise<void>,
+  ): Promise<boolean> {
+    const generation = ++this.generation
+    return this.serial(async () => {
+      await this.stopNow()
+      if (prepare) await prepare()
+      if (generation !== this.generation) return false
+      this.startNow(launch, target, recordDir)
+      return true
+    })
   }
 
   setTags(tags: FrameTags): void {
@@ -77,6 +102,7 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
 
   /** Stop the stream and wait for the recording to close. Null when nothing ran. */
   stop(): Promise<StopResult | null> {
+    this.generation++
     return this.serial(() => this.stopNow())
   }
 
@@ -86,12 +112,7 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
     return result
   }
 
-  private async startNow(
-    launch: HelperLaunch,
-    target: FrameTarget,
-    recordDir?: string,
-  ): Promise<void> {
-    await this.stopNow()
+  private startNow(launch: HelperLaunch, target: FrameTarget, recordDir?: string): void {
     const child = this.deps.fork(this.entry)
     const { port1, port2 } = this.deps.channel()
     let settle: (result: StopResult | null) => void = () => {}
@@ -101,6 +122,7 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
       stopped,
       release: this.deps.keepAwake?.() ?? (() => {}),
       stats: NO_STATS,
+      reported: false,
     }
     this.running = running
     child.on('message', (report) => {
@@ -109,6 +131,7 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
       if (event.kind === 'stats') running.stats = event.stats
       this.emit('event', event)
       if (event.kind === 'stopped') {
+        running.reported = true
         settle({ stats: event.stats, recording: event.recording })
         this.finish(running)
       }
@@ -117,6 +140,7 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
       // An exit before 'stopped' means the relay crashed. Report it, then
       // report the stop the relay never sent, so the page leaves streaming.
       if (this.running === running) {
+        running.reported = true
         this.finish(running)
         this.emit('event', {
           kind: 'error',
@@ -141,6 +165,12 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
     const result = await Promise.race([running.stopped, timeout])
     clearTimeout(timer)
     this.finish(running)
+    // Killed for taking too long: the relay never said it stopped, so say it
+    // here, or the page would stay on streaming.
+    if (!running.reported) {
+      running.reported = true
+      this.emit('event', { kind: 'stopped', stats: running.stats, recording: null })
+    }
     return result
   }
 

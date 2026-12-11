@@ -124,29 +124,66 @@ describe('sensor relay host', () => {
 
   it('never leaves a relay running when starts overlap', async () => {
     const { host, children, target, awake } = setup()
-    await Promise.all([
+    const started = await Promise.all([
       host.start(launch, target),
       host.start(launch, target),
       host.start(launch, target),
     ])
-    expect(children).toHaveLength(3)
-    expect(children.filter((c) => !c.killed)).toHaveLength(1)
+    // The later start overtakes the queued ones, which never fork a relay.
+    expect(started).toEqual([false, false, true])
+    expect(children).toHaveLength(1)
     expect(awake.held).toBe(1)
     await host.stop()
     expect(children.every((c) => c.killed)).toBe(true)
     expect(awake.held).toBe(0)
   })
 
+  it('does not start after a stop that came while the sensor was being freed', async () => {
+    const { host, children, target, awake } = setup()
+    let free: () => void = () => {}
+    const freeing = new Promise<void>((resolve) => (free = resolve))
+    const starting = host.start(launch, target, undefined, () => freeing)
+    const stopping = host.stop()
+    free()
+    expect(await starting).toBe(false)
+    expect(await stopping).toBeNull()
+    expect(children).toHaveLength(0)
+    expect(host.active).toBe(false)
+    expect(awake.taken).toBe(0)
+  })
+
+  it('does not start when freeing the sensor fails', async () => {
+    const { host, children, target } = setup()
+    await expect(
+      host.start(launch, target, undefined, () => Promise.reject(new Error('still held'))),
+    ).rejects.toThrow('still held')
+    expect(children).toHaveLength(0)
+    // The queue carries on.
+    expect(await host.start(launch, target)).toBe(true)
+  })
+
+  it('tells the page once when a relay that is being stopped crashes', async () => {
+    const { host, children, target, events } = setup()
+    await host.start(launch, target)
+    children[0]!.answerStop = false
+    const stopping = host.stop()
+    children[0]!.emit('exit', 1)
+    await stopping
+    expect(events.filter((e) => e.kind === 'stopped')).toHaveLength(1)
+  })
+
   it('kills a relay that does not answer stop', async () => {
     vi.useFakeTimers()
     try {
-      const { host, children, target } = setup()
+      const { host, children, target, events } = setup()
       await host.start(launch, target)
       children[0]!.answerStop = false
       const stopping = host.stop()
       await vi.advanceTimersByTimeAsync(9000)
       expect(await stopping).toBeNull()
       expect(children[0]!.killed).toBe(true)
+      // The relay never said it stopped, so the host says so for it.
+      expect(events.filter((e) => e.kind === 'stopped')).toHaveLength(1)
     } finally {
       vi.useRealTimers()
     }

@@ -43,6 +43,7 @@ export interface SensorHelperEvents {
   message: [WireMessage]
   /** The stream broke or the helper could not start. */
   error: [string]
+  /** The helper is gone and its output fully read (or it never started). */
   exit: [number | null]
 }
 
@@ -66,7 +67,10 @@ export class SensorHelper extends EventEmitter<SensorHelperEvents> {
     this.child.on('error', (error) =>
       this.emit('error', `The sensor helper did not start: ${error.message}`),
     )
-    this.child.on('exit', (code) => {
+    // 'close', not 'exit': it comes after the last of stdout (so a FAIL line
+    // the helper wrote just before exiting is read first), and it also comes
+    // when the spawn itself failed (a missing interpreter), where 'exit' never does.
+    this.child.on('close', (code) => {
       this.exited = true
       this.emit('exit', code)
     })
@@ -82,7 +86,7 @@ export class SensorHelper extends EventEmitter<SensorHelperEvents> {
   /** Ask the helper to stop by closing its stdin; kill it after `graceMs`. */
   async stop(graceMs = 3000): Promise<void> {
     if (this.exited) return
-    const done = new Promise<void>((resolve) => this.child.once('exit', () => resolve()))
+    const done = new Promise<void>((resolve) => this.once('exit', () => resolve()))
     this.child.stdin?.end()
     const timer = setTimeout(() => this.child.kill('SIGKILL'), graceMs)
     await done

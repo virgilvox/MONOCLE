@@ -4,8 +4,7 @@
  * the renderer.
  */
 
-import { join } from 'node:path'
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, type WebContents } from 'electron'
 import { Channel } from '../../shared/ipc'
 import { handleTrusted } from '../ipcGuard'
 import { assertUnderTmp } from '../paths'
@@ -13,6 +12,7 @@ import type { SessionManager } from '../session'
 import type { SidecarSupervisor } from '../sidecar'
 import type { HelperLaunch, SensorSource } from './helper'
 import { frameTags, sensorRelayRequest } from './params'
+import { nextRecordingDir } from './recordingDir'
 import type { SensorRelayHost } from './relayHost'
 
 /** The sidecar's stream gives its helper 3 s to exit, then kills it. */
@@ -26,20 +26,41 @@ export interface RelayIpcDeps {
 }
 
 export function registerSensorRelayIpc({ host, launch, sessions, supervisor }: RelayIpcDeps): void {
+  let unwatch: () => void = () => {}
+
   handleTrusted(Channel.SensorRelayStart, async (event, raw: unknown) => {
     const request = sensorRelayRequest(raw)
     let recordDir: string | undefined
     if (request.sessionId) {
       await assertUnderTmp(request.sessionId)
-      recordDir = join(sessions.activeFramesDir(request.sessionId), 'recording')
+      recordDir = await nextRecordingDir(sessions.activeFramesDir(request.sessionId))
     }
-    // The sidecar's own stream must let go of the sensor first.
-    await supervisor.cancel(['depth'])
-    await supervisor.settled(['depth'], SIDECAR_RELEASE_MS)
-    await host.start(launch(request.sensor, request.uri), event.sender, recordDir)
+    // The sidecar's own stream must let go of the sensor first. This runs in
+    // the host's queue, so a Stop pressed meanwhile cancels the start.
+    const freeSensor = async () => {
+      await supervisor.cancel(['depth'])
+      if (!(await supervisor.settled(['depth'], SIDECAR_RELEASE_MS))) {
+        throw new Error('The depth sensor is still in use by the previous stream. Try again.')
+      }
+    }
+    const sender = event.sender
+    const started = await host.start(
+      launch(request.sensor, request.uri),
+      sender,
+      recordDir,
+      freeSensor,
+    )
+    if (started) {
+      unwatch()
+      unwatch = stopWhenGone(sender, () => void host.stop())
+    }
   })
 
-  handleTrusted(Channel.SensorRelayStop, () => host.stop())
+  handleTrusted(Channel.SensorRelayStop, () => {
+    unwatch()
+    unwatch = () => {}
+    return host.stop()
+  })
 
   handleTrusted(Channel.SensorRelayTags, (_event, tags: unknown) => {
     host.setTags(frameTags(tags))
@@ -50,4 +71,27 @@ export function registerSensorRelayIpc({ host, launch, sessions, supervisor }: R
       window.webContents.send(Channel.EventSensorRelay, relayEvent)
     }
   })
+}
+
+/**
+ * Stop the stream when the page that started it reloads, navigates away,
+ * crashes or closes: nothing else would (on macOS the app outlives its last
+ * window), and the sensor, the power-save block and any recording would run
+ * on with no one reading the frames. In-page navigation is not a reason.
+ * Returns a function that stops watching.
+ */
+export function stopWhenGone(
+  page: Pick<WebContents, 'once' | 'removeListener'>,
+  stop: () => void,
+): () => void {
+  const events = ['did-navigate', 'render-process-gone', 'destroyed'] as const
+  const onGone = () => {
+    dispose()
+    stop()
+  }
+  const dispose = () => {
+    for (const name of events) page.removeListener(name as 'destroyed', onGone)
+  }
+  for (const name of events) page.once(name as 'destroyed', onGone)
+  return dispose
 }
