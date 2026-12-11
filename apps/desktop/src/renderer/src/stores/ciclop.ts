@@ -61,8 +61,20 @@ export const useCiclopStore = defineStore('ciclop', () => {
   )
 
   const connected = computed(() => status.value === 'connected')
+  /** The camera was turned since the calibration: its camera and platform
+   * describe another image, so it is not used until the user recalibrates or
+   * turns the camera back. */
+  const calibrationStale = computed(
+    () =>
+      settings.calibration !== null &&
+      settings.calibrationRotation !== null &&
+      settings.calibrationRotation !== settings.rotation,
+  )
   const calibrated = computed(
-    () => settings.calibration !== null && settings.calibration.source !== 'nominal',
+    () =>
+      settings.calibration !== null &&
+      settings.calibration.source !== 'nominal' &&
+      !calibrationStale.value,
   )
   /** What a laser scan sends to the sidecar. Plain data: IPC cannot clone a
    * reactive proxy. */
@@ -72,7 +84,7 @@ export const useCiclopStore = defineStore('ciclop', () => {
   }))
 
   function plainCalibration(): CiclopCalibration | null {
-    return settings.calibration
+    return settings.calibration && !calibrationStale.value
       ? (JSON.parse(JSON.stringify(settings.calibration)) as CiclopCalibration)
       : null
   }
@@ -218,6 +230,7 @@ export const useCiclopStore = defineStore('ciclop', () => {
   function setCalibration(calibration: CiclopCalibration | null): void {
     settings.calibration = calibration
     settings.calibratedAt = calibration ? new Date().toISOString() : null
+    settings.calibrationRotation = calibration ? settings.rotation : null
   }
 
   return {
@@ -233,6 +246,7 @@ export const useCiclopStore = defineStore('ciclop', () => {
     settings,
     connected,
     calibrated,
+    calibrationStale,
     scanOptions,
     connect,
     connectSimulated,

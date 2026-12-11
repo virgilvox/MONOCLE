@@ -50,6 +50,8 @@ export const useCaptureStore = defineStore('capture', () => {
   // What moves when the method decides it (a room scan always moves the
   // camera, a Ciclop turntable always turns the object). Null: the user picks.
   const motionLock = ref<CaptureMotion | null>(null)
+  /** The backend the chosen method runs regardless of Settings (lib/methods). */
+  const backendLock = ref<string | null>(null)
   // The Object scan's depth model for a moving camera. Automatic picks Depth
   // Anything 3 on a GPU; a turned object always runs V2.
   const depthModel = ref<DepthModel>('auto')
@@ -109,7 +111,9 @@ export const useCaptureStore = defineStore('capture', () => {
       effectiveMotion.value,
     ),
   )
-  const effectiveBackend = computed(() => backendOverride.value ?? defaultBackend.value)
+  const effectiveBackend = computed(
+    () => backendLock.value ?? backendOverride.value ?? defaultBackend.value,
+  )
   /** The DA3 checkpoint size, defaulting to the Apache-2.0 base. */
   const effectiveCheckpoint = computed(() => checkpointOverride.value ?? 'base')
   /** True when the selected backend is Depth Anything 3, which has sizes. */
@@ -185,6 +189,12 @@ export const useCaptureStore = defineStore('capture', () => {
   function setMotionLock(next: CaptureMotion | null): void {
     if (scanning.value) return
     motionLock.value = next
+  }
+
+  /** Let the method fix the backend (null hands it back to Settings). */
+  function setBackendLock(next: string | null): void {
+    if (scanning.value) return
+    backendLock.value = next
   }
 
   function setDepthModel(next: DepthModel): void {
@@ -460,6 +470,8 @@ export const useCaptureStore = defineStore('capture', () => {
     presetId,
     motion,
     motionLock,
+    backendLock,
+    setBackendLock,
     depthModel,
     setMotionLock,
     setDepthModel,

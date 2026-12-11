@@ -62,6 +62,9 @@ export function useCiclopRun(options: CiclopRunOptions) {
   const capture = useCaptureStore()
 
   const running = ref<CiclopRunKind | null>(null)
+  /** The kind of the last run, kept after it ends, so its error shows in the
+   * panel that started it. */
+  const lastKind = ref<CiclopRunKind | null>(null)
   const done = ref(0)
   const total = ref(0)
   const error = ref<string | null>(null)
@@ -85,6 +88,7 @@ export function useCiclopRun(options: CiclopRunOptions) {
   ): Promise<boolean> {
     if (running.value) return false
     running.value = kind
+    lastKind.value = kind
     cancelled = false
     error.value = null
     done.value = 0
@@ -102,6 +106,9 @@ export function useCiclopRun(options: CiclopRunOptions) {
       await finish?.()
       return true
     } catch (cause) {
+      // Stopped by the user: the stop that was measuring may fail on its way
+      // out (its session is gone), which is not an error to show.
+      if (cancelled) return false
       // A board error is already plain; a failed frame upload comes over IPC.
       error.value = unwrapIpcError(cause instanceof Error ? cause.message : String(cause))
       return false
@@ -258,6 +265,7 @@ export function useCiclopRun(options: CiclopRunOptions) {
 
   return {
     running,
+    lastKind,
     done,
     total,
     progress,

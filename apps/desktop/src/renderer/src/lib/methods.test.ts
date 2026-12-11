@@ -34,7 +34,15 @@ describe('settingsFor', () => {
       presetId: 'object-scan',
       backendOverride: 'depth-anything-3',
       motionLock: 'camera',
+      backendLock: null,
     })
+  })
+
+  it('locks each hardware method to the engine that reads its capture', () => {
+    expect(settingsFor('ciclop-laser').backendLock).toBe('ciclop-laser')
+    expect(settingsFor('ciclop-turntable').backendLock).toBe('depth-anything-v2-walk')
+    expect(settingsFor('depth-live').backendLock).toBe('depth-anything-v2-walk')
+    expect(settingsFor('object').backendLock).toBeNull()
   })
 
   it('turns the object on the Ciclop turntable', () => {

@@ -273,6 +273,17 @@ describe('what moves during the scan', () => {
     expect(store.effectiveBackend).toBe('depth-anything-v2-walk')
   })
 
+  it('keeps a method-locked backend through presets, pins and reset', () => {
+    const store = useCaptureStore()
+    store.setBackendLock('ciclop-laser')
+    store.selectPreset('quick-depth')
+    store.setBackendOverride('depth-anything-3')
+    store.resetOverrides()
+    expect(store.effectiveBackend).toBe('ciclop-laser')
+    store.setBackendLock(null)
+    expect(store.effectiveBackend).not.toBe('ciclop-laser')
+  })
+
   it('asks only multi-view presets what moves', () => {
     const store = useCaptureStore()
     store.setMotion('object')

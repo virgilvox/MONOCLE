@@ -41,6 +41,9 @@ export interface CiclopSettings {
   calibration: CiclopCalibration | null
   /** When the calibration was made, ISO 8601. */
   calibratedAt: string | null
+  /** The camera rotation the calibration was made at (null: not recorded).
+   * The calibration's camera and platform are in that image's frame. */
+  calibrationRotation: Rotation | null
 }
 
 export const DEFAULT_PATTERN: PatternSettings = {
@@ -58,6 +61,24 @@ export const DEFAULT_CICLOP_SETTINGS: CiclopSettings = {
   pattern: DEFAULT_PATTERN,
   calibration: null,
   calibratedAt: null,
+  calibrationRotation: null,
+}
+
+/**
+ * What is wrong with the pattern's numbers for a calibration, or null. The
+ * bottom corners' height has no usable default: left at 0, the platform lands
+ * that far too high and every scan loses its base (Horus refuses 0 too).
+ */
+export function patternProblem(pattern: PatternSettings): string | null {
+  const count = (v: number) => Number.isInteger(v) && v >= 3 && v <= 30
+  if (!count(pattern.columns) || !count(pattern.rows)) {
+    return 'Corners across and down are whole numbers from 3 to 30: count the inner corners.'
+  }
+  if (!(pattern.square > 0)) return 'Enter the size of one square in mm.'
+  if (!(pattern.originHeight > 0)) {
+    return 'Measure how high the bottom row of inner corners sits above the platform, in mm, and enter it.'
+  }
+  return null
 }
 
 /** The laser indices a choice uses. */
@@ -91,6 +112,9 @@ export function decodeCiclopSettings(raw: string | null): CiclopSettings {
   if (looksLikeCalibration(data.calibration)) {
     settings.calibration = data.calibration
     settings.calibratedAt = typeof data.calibratedAt === 'string' ? data.calibratedAt : null
+    settings.calibrationRotation = isRotation(data.calibrationRotation)
+      ? data.calibrationRotation
+      : null
   }
   return settings
 }

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * Before a Ciclop scan: the mode's options and Start; after one, Build. The
- * turntable mode keeps a frame at each stop for Depth Anything; the laser
- * mode keeps the laser lines and triangulates them.
+ * turntable mode keeps a frame at each stop and carves the shape from the
+ * outlines; the laser mode keeps the laser lines and triangulates them.
  */
 import { computed } from 'vue'
 import CiclopCalibrate from './CiclopCalibrate.vue'
@@ -58,8 +58,20 @@ const capturedLabel = computed(() =>
 const blocker = computed(() => {
   if (!ciclop.connected) return 'Connect the scanner above.'
   if (!props.cameraActive) return "Start the scanner's camera above."
-  if (run.running.value) return 'Wait for the calibration to finish.'
+  const running = run.running.value
+  if (running) {
+    return running.startsWith('calibrate')
+      ? 'Wait for the calibration to finish.'
+      : 'Wait for the scan to finish.'
+  }
   return null
+})
+// A failed scan run says why here, next to Start; a failed calibration says so
+// in the calibration panel.
+const scanError = computed(() => {
+  const kind = run.lastKind.value
+  if (run.running.value || !kind || kind.startsWith('calibrate')) return null
+  return run.error.value
 })
 </script>
 
@@ -79,8 +91,8 @@ const blocker = computed(() => {
         </div>
         <p class="faint small">
           One frame every {{ Math.round(360 / ciclop.settings.views) }}°,
-          {{ roughDuration(estimate) }}. The lasers stay off; Depth Anything builds the model. First
-          the scan takes the empty platform, then you place the object.
+          {{ roughDuration(estimate) }}. The lasers stay off; the shape is carved from the object's
+          outline in each view. First the scan takes the empty platform, then you place the object.
         </p>
       </template>
 
@@ -125,6 +137,7 @@ const blocker = computed(() => {
         Start scan
       </button>
       <p v-if="blocker" class="faint small">{{ blocker }}</p>
+      <p v-if="scanError" class="error small" role="alert">The scan stopped: {{ scanError }}</p>
     </div>
   </section>
 </template>

@@ -10,6 +10,7 @@ import Disclosure from '../Disclosure.vue'
 import Icon from '../Icon.vue'
 import Segmented from '../Segmented.vue'
 import { injectCiclopRun } from '../../composables/useCiclopRun'
+import { patternProblem } from '../../lib/ciclop/settings'
 import { useCaptureStore } from '../../stores/capture'
 import { useCiclopStore } from '../../stores/ciclop'
 
@@ -29,12 +30,26 @@ const METHOD_OPTIONS: { value: Method; label: string }[] = [
 const calibrating = computed(
   () => run.running.value === 'calibrate-pattern' || run.running.value === 'calibrate-platform',
 )
+const problem = computed(() =>
+  method.value === 'pattern' ? patternProblem(ciclop.settings.pattern) : null,
+)
 const blocked = computed(
-  () => !ciclop.connected || !props.cameraActive || run.running.value !== null || capture.scanning,
+  () =>
+    !ciclop.connected ||
+    !props.cameraActive ||
+    run.running.value !== null ||
+    capture.scanning ||
+    problem.value !== null,
+)
+const calibrationError = computed(() =>
+  run.lastKind.value?.startsWith('calibrate') && !calibrating.value ? run.error.value : null,
 )
 
 const summary = computed(() => {
   const cal = ciclop.settings.calibration
+  if (ciclop.calibrationStale) {
+    return `Calibrated with the camera turned ${ciclop.settings.calibrationRotation} degrees; it is turned ${ciclop.settings.rotation} now. Calibrate again, or turn it back.`
+  }
   if (!cal || cal.source === 'nominal') {
     return "Not calibrated. Laser scans use a stock Ciclop's measurements, so shapes are approximate."
   }
@@ -73,7 +88,9 @@ async function calibrate(): Promise<void> {
 }
 
 function setPattern(key: 'columns' | 'rows' | 'square' | 'originHeight', event: Event): void {
-  const value = Number((event.target as HTMLInputElement).value)
+  const raw = (event.target as HTMLInputElement).value.trim()
+  // An emptied field is not 0: keep the last number.
+  const value = raw === '' ? NaN : Number(raw)
   if (Number.isFinite(value)) ciclop.settings.pattern[key] = value
 }
 </script>
@@ -151,13 +168,14 @@ function setPattern(key: 'columns' | 'rows' | 'square' | 'originHeight', event: 
       planes; the camera and platform keep a stock Ciclop's measurements.
     </p>
 
+    <p v-if="problem" class="warn small">{{ problem }}</p>
     <CiclopRunProgress v-if="calibrating" />
     <button v-else class="primary" :disabled="blocked" @click="calibrate">
       <Icon name="calibrate" :size="14" />
       Calibrate
     </button>
-    <p v-if="run.error.value && !calibrating" class="error small" role="alert">
-      {{ run.error.value }}
+    <p v-if="calibrationError" class="error small" role="alert">
+      {{ calibrationError }}
     </p>
     <button
       v-if="ciclop.calibrated && !calibrating"

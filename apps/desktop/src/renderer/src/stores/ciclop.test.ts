@@ -27,6 +27,21 @@ describe('ciclop store', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('sets a calibration aside once the camera is turned from where it was made', () => {
+    const store = useCiclopStore()
+    const calibration = { version: 1, source: 'chessboard', camera: {}, platform: {}, lasers: [] }
+    store.settings.rotation = 90
+    store.setCalibration(calibration as never)
+    expect(store.calibrated).toBe(true)
+    expect(store.plainCalibration()).not.toBeNull()
+    store.settings.rotation = 270
+    expect(store.calibrationStale).toBe(true)
+    expect(store.calibrated).toBe(false)
+    expect(store.plainCalibration()).toBeNull()
+    store.settings.rotation = 90
+    expect(store.calibrated).toBe(true)
+  })
+
   it('connects, sets Horus speeds, and follows the board', async () => {
     const fake = new FakeHorus()
     const ciclop = useCiclopStore()

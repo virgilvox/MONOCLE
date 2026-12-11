@@ -4,6 +4,7 @@ import {
   DEFAULT_CICLOP_SETTINGS,
   encodeCiclopSettings,
   laserIndices,
+  patternProblem,
 } from './settings'
 
 const calibration = {
@@ -42,6 +43,7 @@ describe('Ciclop settings', () => {
       pattern: { columns: 9, rows: 6, square: 20, originHeight: 11.5 },
       calibration: calibration as never,
       calibratedAt: '2026-12-10T10:00:00.000Z',
+      calibrationRotation: 90 as const,
     }
     expect(decodeCiclopSettings(encodeCiclopSettings(settings))).toEqual(settings)
   })
@@ -72,5 +74,13 @@ describe('Ciclop settings', () => {
   it('maps the laser choice to the board lasers', () => {
     expect(laserIndices('both')).toEqual([0, 1])
     expect(laserIndices('left')).toEqual([0])
+  })
+
+  it('asks for the bottom corners height before a pattern calibration', () => {
+    const pattern = { columns: 11, rows: 6, square: 13, originHeight: 0 }
+    expect(patternProblem(pattern)).toMatch(/bottom row of inner corners/)
+    expect(patternProblem({ ...pattern, originHeight: 38 })).toBeNull()
+    expect(patternProblem({ ...pattern, originHeight: 38, columns: 2.5 })).toMatch(/whole numbers/)
+    expect(patternProblem({ ...pattern, originHeight: 38, square: 0 })).toMatch(/one square/)
   })
 })

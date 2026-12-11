@@ -12,6 +12,7 @@
 import type { CaptureMotion, DepthModel } from '@monoclejs/protocol'
 import type { IconName } from '../components/icons/registry'
 import { DA3_BACKEND } from './outputs'
+import { TURNED_OBJECT_BACKEND } from './scanEngine'
 
 /** The hardware frames come from. */
 export type ScannerKind = 'webcam' | 'ciclop' | 'depth-camera'
@@ -165,22 +166,49 @@ export interface MethodSettings {
   backendOverride: string | null | undefined
   /** What moves, when the method decides it; null lets the user choose. */
   motionLock: CaptureMotion | null
+  /** The backend the method runs whatever Settings say, or null to follow
+   * Settings. Hardware methods have one engine that reads their capture (the
+   * laser lines, the turntable angles, measured depth); a preset or model
+   * picked in Settings must not swap it out. */
+  backendLock: string | null
 }
 
 export function settingsFor(id: MethodId): MethodSettings {
   switch (id) {
     case 'scene':
-      return { presetId: 'object-scan', backendOverride: DA3_BACKEND, motionLock: 'camera' }
+      return {
+        presetId: 'object-scan',
+        backendOverride: DA3_BACKEND,
+        motionLock: 'camera',
+        backendLock: null,
+      }
     case 'snapshot':
-      return { presetId: 'quick-depth', backendOverride: null, motionLock: null }
+      return { presetId: 'quick-depth', backendOverride: null, motionLock: null, backendLock: null }
     case 'ciclop-turntable':
-      return { presetId: 'object-scan', backendOverride: null, motionLock: 'object' }
+      // The walk recipe, which picks the turntable engine from the angle record.
+      return {
+        presetId: 'object-scan',
+        backendOverride: null,
+        motionLock: 'object',
+        backendLock: TURNED_OBJECT_BACKEND,
+      }
     case 'ciclop-laser':
       // No model: the scanner's own triangulation.
-      return { presetId: 'object-scan', backendOverride: 'ciclop-laser', motionLock: 'object' }
+      return {
+        presetId: 'object-scan',
+        backendOverride: null,
+        motionLock: 'object',
+        backendLock: 'ciclop-laser',
+      }
     case 'depth-live':
     case 'depth-import':
-      return { presetId: 'object-scan', backendOverride: null, motionLock: 'camera' }
+      // The walk recipe, which fuses measured depth when the session has it.
+      return {
+        presetId: 'object-scan',
+        backendOverride: null,
+        motionLock: 'camera',
+        backendLock: TURNED_OBJECT_BACKEND,
+      }
     case 'object':
     default:
       return {
@@ -188,6 +216,7 @@ export function settingsFor(id: MethodId): MethodSettings {
         // Leaving the scene method clears its DA3 pin; any other pin stays.
         backendOverride: null,
         motionLock: null,
+        backendLock: null,
       }
   }
 }

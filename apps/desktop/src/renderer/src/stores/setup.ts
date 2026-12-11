@@ -72,15 +72,21 @@ export const useSetupStore = defineStore('setup', () => {
     if (capture.presetId !== settings.presetId) capture.selectPreset(settings.presetId)
     if (settings.backendOverride !== undefined) capture.setBackendOverride(settings.backendOverride)
     capture.setMotionLock(settings.motionLock)
+    capture.setBackendLock(settings.backendLock)
   }
 
   function chooseDepthModel(model: DepthModel): void {
     capture.setDepthModel(model)
   }
 
-  /** Re-derive the motion lock after settings are restored from disk. */
+  /** Re-derive the method's locks after settings are restored from disk. */
   function reapply(): void {
-    capture.setMotionLock(settingsFor(method.value).motionLock)
+    const settings = settingsFor(method.value)
+    capture.setMotionLock(settings.motionLock)
+    capture.setBackendLock(settings.backendLock)
+    // Settings saved before the lock existed pinned the laser backend as an
+    // override, where Reset would have cleared it; the lock holds it now.
+    if (capture.backendOverride === 'ciclop-laser') capture.setBackendOverride(null)
   }
 
   function finish(): void {
