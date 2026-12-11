@@ -11,7 +11,7 @@ import type {
   ReconstructDevice,
   ReconstructOutput,
 } from '@monoclejs/protocol'
-import type { CiclopMode, ScannerKind } from './methods'
+import type { CiclopMode, DepthCameraMode, ScannerKind } from './methods'
 import { DA3_SIZES, OUTPUT_KINDS } from './outputs'
 import { QUALITY_TIERS, SCAN_PRESETS, type Quality } from './presets'
 
@@ -23,6 +23,7 @@ export interface SavedSettings {
   setupDone: boolean
   scanner: ScannerKind
   ciclopMode: CiclopMode
+  depthMode: DepthCameraMode
   presetId: string
   backendOverride: string | null
   qualityOverride: Quality | null
@@ -38,6 +39,7 @@ export interface SavedSettings {
 
 const SCANNERS: ScannerKind[] = ['webcam', 'ciclop', 'depth-camera']
 const CICLOP_MODES: CiclopMode[] = ['turntable', 'laser']
+const DEPTH_MODES: DepthCameraMode[] = ['live', 'import']
 const DEVICES: ReconstructDevice[] = ['auto', 'cpu', 'mps', 'cuda']
 const MOTIONS: CaptureMotion[] = ['camera', 'object']
 const DEPTH_MODELS: DepthModel[] = ['auto', 'da2', 'da3']
@@ -88,6 +90,7 @@ export function decodeSettings(raw: string | null): Partial<SavedSettings> {
     setupDone: bool(data.setupDone),
     scanner: oneOf(data.scanner, SCANNERS),
     ciclopMode: oneOf(data.ciclopMode, CICLOP_MODES),
+    depthMode: oneOf(data.depthMode, DEPTH_MODES),
     presetId: oneOf(
       data.presetId,
       SCAN_PRESETS.map((p) => p.id),

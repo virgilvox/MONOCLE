@@ -10,6 +10,7 @@ const FULL: SavedSettings = {
   setupDone: true,
   scanner: 'ciclop',
   ciclopMode: 'laser',
+  depthMode: 'import',
   presetId: 'quick-depth',
   backendOverride: 'depth-anything-3',
   qualityOverride: 'high',

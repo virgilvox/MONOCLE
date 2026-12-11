@@ -8,6 +8,7 @@ import { computed } from 'vue'
 import CiclopBoard from './ciclop/CiclopBoard.vue'
 import CiclopRunProgress from './ciclop/CiclopRunProgress.vue'
 import CiclopScan from './ciclop/CiclopScan.vue'
+import DepthSensorPanel from './depth/DepthSensorPanel.vue'
 import DeviceSelect from './DeviceSelect.vue'
 import Icon from './Icon.vue'
 import ImportMedia from './ImportMedia.vue'
@@ -70,6 +71,8 @@ const scanTitle = computed(() => {
         <CiclopScan :mode="ciclopMode" :camera-active="cameraActive" />
       </template>
 
+      <DepthSensorPanel v-else-if="setup.liveDepthCamera" />
+
       <section v-else class="panel">
         <h2>What moves</h2>
         <div class="stack">
@@ -111,7 +114,7 @@ const scanTitle = computed(() => {
       </section>
 
       <ImportMedia
-        v-if="!ciclopMode"
+        v-if="!ciclopMode && !setup.liveDepthCamera"
         :importing="capture.importing"
         :reconstructing="capture.reconstructing"
         :ready="engine.status === 'ready'"

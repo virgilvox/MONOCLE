@@ -95,6 +95,20 @@ export function humanCalibrationError(raw: string): string {
 }
 
 /**
+ * Turn a depth sensor failure into one sentence. The sidecar's device errors
+ * say what to check (the cable, the build), so the detail is kept.
+ */
+export function humanDeviceError(raw: string): string {
+  const { kind, detail } = readErrorTag(unwrapIpcError(raw))
+  if (kind === 'missing-component' && /build\.sh/.test(detail)) {
+    return 'Depth camera support is not built into this copy of MONOCLE. Run sidecar/native/openni2/build.sh, then restart.'
+  }
+  if (!detail) return 'The depth sensor failed.'
+  const sentence = detail.charAt(0).toUpperCase() + detail.slice(1)
+  return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`
+}
+
+/**
  * True when a pack install rejection reports a user cancel rather than a
  * failure. Cancels arrive in two vocabularies: 'cancelled' from runPip and the
  * pre-request abort check, and Node's AbortError ('The operation was aborted')

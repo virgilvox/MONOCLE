@@ -19,8 +19,17 @@ export type ScannerKind = 'webcam' | 'ciclop' | 'depth-camera'
 /** The two ways a Ciclop scans. */
 export type CiclopMode = 'turntable' | 'laser'
 
+/** The two ways a depth camera is used: a sensor plugged in, or a recording. */
+export type DepthCameraMode = 'live' | 'import'
+
 export type MethodId =
-  'object' | 'scene' | 'snapshot' | 'ciclop-turntable' | 'ciclop-laser' | 'depth-import'
+  | 'object'
+  | 'scene'
+  | 'snapshot'
+  | 'ciclop-turntable'
+  | 'ciclop-laser'
+  | 'depth-live'
+  | 'depth-import'
 
 export interface ScannerInfo {
   kind: ScannerKind
@@ -54,8 +63,9 @@ export const SCANNERS: ScannerInfo[] = [
   },
   {
     kind: 'depth-camera',
-    label: 'Depth camera recording',
-    description: 'A recording from an iPhone with LiDAR (Stray Scanner), or a TUM or ETH3D folder.',
+    label: 'Depth camera',
+    description:
+      'An Orbbec Astra or another OpenNI2 sensor over USB, or a recording from an iPhone with LiDAR.',
     icon: 'lens',
   },
 ]
@@ -104,11 +114,19 @@ export const METHODS: MethodInfo[] = [
     needsDa3: false,
   },
   {
+    id: 'depth-live',
+    scanner: 'depth-camera',
+    label: 'Live depth camera',
+    description:
+      'Measured depth from a sensor plugged in, such as the Orbbec Astra Pro. No model guesses the shape.',
+    icon: 'lens',
+    needsDa3: false,
+  },
+  {
     id: 'depth-import',
     scanner: 'depth-camera',
     label: 'Import a recording',
-    description:
-      'Measured depth, no model. Live Orbbec and OAK-D capture is not in this build yet.',
+    description: 'A Stray Scanner recording from an iPhone with LiDAR, or a TUM or ETH3D folder.',
     icon: 'reveal',
     needsDa3: false,
   },
@@ -160,6 +178,7 @@ export function settingsFor(id: MethodId): MethodSettings {
     case 'ciclop-laser':
       // No model: the scanner's own triangulation.
       return { presetId: 'object-scan', backendOverride: 'ciclop-laser', motionLock: 'object' }
+    case 'depth-live':
     case 'depth-import':
       return { presetId: 'object-scan', backendOverride: null, motionLock: 'camera' }
     case 'object':
@@ -177,6 +196,7 @@ export function settingsFor(id: MethodId): MethodSettings {
 export interface MethodFacts {
   scanner: ScannerKind
   ciclopMode: CiclopMode
+  depthMode: DepthCameraMode
   presetId: string
   effectiveBackend: string
 }
@@ -185,7 +205,9 @@ export function currentMethod(facts: MethodFacts): MethodId {
   if (facts.scanner === 'ciclop') {
     return facts.ciclopMode === 'laser' ? 'ciclop-laser' : 'ciclop-turntable'
   }
-  if (facts.scanner === 'depth-camera') return 'depth-import'
+  if (facts.scanner === 'depth-camera') {
+    return facts.depthMode === 'live' ? 'depth-live' : 'depth-import'
+  }
   if (facts.presetId === 'quick-depth') return 'snapshot'
   if (facts.effectiveBackend === DA3_BACKEND) return 'scene'
   return 'object'

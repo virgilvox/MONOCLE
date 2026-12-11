@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import threading
 from typing import Any, BinaryIO
@@ -25,6 +26,9 @@ from typing import Any, BinaryIO
 from . import wire
 
 SENSORS = ("openni2", "fake")
+# Once told to stop, the helper has this long to close the sensor. A driver
+# that hangs while closing would otherwise hold the device until killed.
+EXIT_GRACE_S = 3.0
 
 
 def open_stream(sensor: str, uri: str | None) -> tuple[Any, Any, dict[str, Any]]:
@@ -118,6 +122,9 @@ def _stop_on_stdin_close(stop: threading.Event) -> None:
     except (OSError, ValueError):
         pass
     stop.set()
+    watchdog = threading.Timer(EXIT_GRACE_S, os._exit, args=(0,))
+    watchdog.daemon = True
+    watchdog.start()
 
 
 if __name__ == "__main__":

@@ -207,8 +207,11 @@ tracking is possible without the tensor pipeline.
 
 The plan is [DEPTH-CAMERAS.md](DEPTH-CAMERAS.md). Done: OpenNI2 builds for
 Apple Silicon (`sidecar/native/openni2/build.sh`) and `sensors/openni2.py`
-reads the Astra Pro's depth at 640x480, 30 fps, with no root. Not in the app
-yet: no capture path or UI uses it.
+reads the Astra Pro's depth at 640x480, 30 fps, with no root. The sensor runs
+in a helper process the sidecar starts (`sensors/serve.py`, `feed.py`), and
+the app has a "Live depth camera" method whose panel finds the sensor and
+previews its depth with range advice (checked with the Astra Pro). Not yet:
+staging its depth into a scan session, so it cannot capture a scan.
 Recordings import today (Stray Scanner, TUM, ETH3D folders; see "Depth
 cameras" below). A live sensor fits the same contract with no new engine:
 a capture source writes `frame_*.png`, registered 16-bit `depth_*.png`, and
@@ -217,7 +220,7 @@ that. The first source is the owner's Astra Pro through OpenNI2 in the
 sidecar, with color from the renderer's camera paired by time; newer Orbbec
 models would use `pyorbbecsdk2`. A turned object on a depth camera needs a depth mask against the
 empty scene first (comment in `build_rgbd_engine`). Setup lists the
-hardware, and its method card says live capture is not in this build.
+hardware; the live method previews only, and its panel says so.
 
 ### UI and scan verdict (2026-12-09)
 

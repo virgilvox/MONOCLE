@@ -6,6 +6,7 @@ import {
   methodInfo,
   settingsFor,
   type CiclopMode,
+  type DepthCameraMode,
   type MethodId,
   type ScannerKind,
 } from '../lib/methods'
@@ -21,6 +22,7 @@ export const useSetupStore = defineStore('setup', () => {
 
   const scanner = ref<ScannerKind>('webcam')
   const ciclopMode = ref<CiclopMode>('turntable')
+  const depthMode = ref<DepthCameraMode>('live')
   /** The user has finished the first-run setup at least once. */
   const setupDone = ref(false)
   /** The setup panel is open (first run, or reopened from Settings). */
@@ -30,6 +32,7 @@ export const useSetupStore = defineStore('setup', () => {
     currentMethod({
       scanner: scanner.value,
       ciclopMode: ciclopMode.value,
+      depthMode: depthMode.value,
       presetId: capture.presetId,
       effectiveBackend: capture.effectiveBackend,
     }),
@@ -40,6 +43,11 @@ export const useSetupStore = defineStore('setup', () => {
     scanner.value === 'ciclop' ? ciclopMode.value : null,
   )
 
+  /** True when a depth sensor plugged in is the scanner. */
+  const liveDepthCamera = computed(
+    () => scanner.value === 'depth-camera' && depthMode.value === 'live',
+  )
+
   /** Switch hardware. Picks that hardware's first method, so the scan
    * settings never describe a method the hardware does not have. */
   function chooseScanner(kind: ScannerKind): void {
@@ -48,7 +56,7 @@ export const useSetupStore = defineStore('setup', () => {
     if (kind === 'webcam') chooseMethod('object')
     else if (kind === 'ciclop')
       chooseMethod(ciclopMode.value === 'laser' ? 'ciclop-laser' : 'ciclop-turntable')
-    else chooseMethod('depth-import')
+    else chooseMethod(depthMode.value === 'import' ? 'depth-import' : 'depth-live')
   }
 
   /** Apply a method's scan settings. */
@@ -58,6 +66,8 @@ export const useSetupStore = defineStore('setup', () => {
     scanner.value = info.scanner
     if (id === 'ciclop-laser') ciclopMode.value = 'laser'
     if (id === 'ciclop-turntable') ciclopMode.value = 'turntable'
+    if (id === 'depth-live') depthMode.value = 'live'
+    if (id === 'depth-import') depthMode.value = 'import'
     const settings = settingsFor(id)
     if (capture.presetId !== settings.presetId) capture.selectPreset(settings.presetId)
     if (settings.backendOverride !== undefined) capture.setBackendOverride(settings.backendOverride)
@@ -85,10 +95,12 @@ export const useSetupStore = defineStore('setup', () => {
   return {
     scanner,
     ciclopMode,
+    depthMode,
     setupDone,
     open,
     method,
     activeCiclopMode,
+    liveDepthCamera,
     chooseScanner,
     chooseMethod,
     chooseDepthModel,

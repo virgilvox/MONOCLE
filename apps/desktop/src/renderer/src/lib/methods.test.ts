@@ -4,6 +4,7 @@ import { currentMethod, methodsFor, methodSummary, settingsFor, type MethodFacts
 const webcam: MethodFacts = {
   scanner: 'webcam',
   ciclopMode: 'turntable',
+  depthMode: 'live',
   presetId: 'object-scan',
   effectiveBackend: 'depth-anything-v2-walk',
 }
@@ -20,7 +21,10 @@ describe('currentMethod', () => {
     expect(currentMethod({ ...webcam, scanner: 'ciclop', ciclopMode: 'laser' })).toBe(
       'ciclop-laser',
     )
-    expect(currentMethod({ ...webcam, scanner: 'depth-camera' })).toBe('depth-import')
+    expect(currentMethod({ ...webcam, scanner: 'depth-camera' })).toBe('depth-live')
+    expect(currentMethod({ ...webcam, scanner: 'depth-camera', depthMode: 'import' })).toBe(
+      'depth-import',
+    )
   })
 })
 
@@ -49,6 +53,7 @@ describe('settingsFor', () => {
 describe('methodsFor and methodSummary', () => {
   it('offers each scanner only its own methods', () => {
     expect(methodsFor('ciclop').map((m) => m.id)).toEqual(['ciclop-turntable', 'ciclop-laser'])
+    expect(methodsFor('depth-camera').map((m) => m.id)).toEqual(['depth-live', 'depth-import'])
   })
 
   it('names the depth model only for an object scan', () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   humanDa3InstallError,
   humanCalibrationError,
+  humanDeviceError,
   humanReconstructError,
   isDa3CancelMessage,
   unwrapIpcError,
@@ -150,5 +151,15 @@ describe('turntable and calibration errors', () => {
       "Error invoking remote method 'ciclop:calibrate': RpcError: [too-few-frames] the pattern was found in 2 of 61 images; it needs 6"
     expect(humanCalibrationError(raw)).toBe('The pattern was found in 2 of 61 images; it needs 6.')
     expect(humanCalibrationError('')).toBe('The calibration failed.')
+  })
+
+  it('keeps what a depth sensor error says to check', () => {
+    const raw =
+      "Error invoking remote method 'depth:stream': Error: [device] No depth sensor is connected"
+    expect(humanDeviceError(raw)).toBe('No depth sensor is connected.')
+    expect(
+      humanDeviceError('[missing-component] Depth camera support is not built. Run build.sh.'),
+    ).toMatch(/not built into this copy/)
+    expect(humanDeviceError('')).toBe('The depth sensor failed.')
   })
 })

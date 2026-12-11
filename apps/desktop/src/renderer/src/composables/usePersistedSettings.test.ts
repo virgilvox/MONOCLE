@@ -84,6 +84,7 @@ describe('usePersistedSettings', () => {
         setupDone: true,
         scanner: 'webcam',
         ciclopMode: 'turntable',
+        depthMode: 'live',
         presetId: 'object-scan',
         backendOverride: 'retired-model',
         qualityOverride: null,

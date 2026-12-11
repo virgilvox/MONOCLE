@@ -17,6 +17,23 @@ Done and committed:
 - `monocle_sidecar/sensors/openni2.py` reads depth over ctypes: 640x480 at
   30 fps in millimetres, mirroring off, the pinhole from the sensor's fields of
   view (fx = fy = 570.3).
+- The sensor runs in a helper process, `python -m monocle_sidecar.sensors.serve`,
+  that streams frames over a pipe (`sensors/wire.py`) and exits when its
+  stdin closes, or 3 s later if the driver hangs while closing.
+  `sensors/feed.py` starts it and keeps about 1.5 s of frames; `pairing.py`
+  picks the frame nearest a color frame's time or the per-pixel median of a
+  still window. `sensors/fake.py` renders Astra-like depth (noise growing with
+  the square of distance, nothing under 0.6 m, holes at edges) for tests.
+- Sidecar methods `depthSensors` and `depthStream` (job kind `depth`, notes
+  `depthPreview`, a new `device` error kind) are wired through main, preload
+  and the shared types.
+- Setup offers "Depth camera" with "Live depth camera" next to "Import a
+  recording". The Scan step then shows the depth camera panel: it finds the
+  sensor, previews its depth (near is warm, far is blue, no reading is dark),
+  reads out the nearest and middle distance, and says when the object is too
+  near, too far or not reading. Development builds can simulate a sensor.
+  Checked in the app with the owner's Astra Pro. Capturing a scan from it is
+  not wired yet; the panel says so.
 
 Measured on the owner's Astra Pro (firmware 5.8.22, ConstShift 200, plugged in
 through two Dell dock hubs and a USB 2.0 hub):
@@ -120,11 +137,8 @@ refuses to start.
    0.6, 1.0, and 1.5 m; registration against a chessboard; IR stream; emitter
    control; 20 minutes of warm-up drift on a wall; the latency between color
    and depth.
-2. **Sensor helper and preview.** `sensors/serve.py`, the three RPC methods,
-   the setup choice "Depth camera" with "Live depth camera" next to "Import a
-   recording", and the live preview. A fake sensor (depth rendered from a mesh
-   with Astra-like noise and holes) stands in for tests and screenshots, like
-   the simulated Ciclop board.
+2. **Sensor helper and preview.** Done (see above). `depthStage`, the third
+   method, moves to step 3 where staging needs it.
 3. **Registration** (sensor or calibrated) and staging into a session; the
    first real hand-held Astra scan through `RgbdScanFusion`.
 4. **Ciclop turntable with the Astra**, with axis calibration and the

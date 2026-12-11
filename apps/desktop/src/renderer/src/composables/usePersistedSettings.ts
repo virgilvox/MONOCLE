@@ -49,6 +49,7 @@ export function usePersistedSettings(options: PersistOptions) {
   if (saved.depthModel !== undefined) capture.depthModel = saved.depthModel
   if (saved.scanner !== undefined) setup.scanner = saved.scanner
   if (saved.ciclopMode !== undefined) setup.ciclopMode = saved.ciclopMode
+  if (saved.depthMode !== undefined) setup.depthMode = saved.depthMode
   if (saved.setupDone !== undefined) setup.setupDone = saved.setupDone
   if (saved.liveEnabled !== undefined) options.liveEnabled.value = saved.liveEnabled
   setup.reapply()
@@ -78,6 +79,7 @@ export function usePersistedSettings(options: PersistOptions) {
       setupDone: setup.setupDone,
       scanner: setup.scanner,
       ciclopMode: setup.ciclopMode,
+      depthMode: setup.depthMode,
       presetId: capture.presetId,
       backendOverride: capture.backendOverride,
       qualityOverride: capture.qualityOverride,
