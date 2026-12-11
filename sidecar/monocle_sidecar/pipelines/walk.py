@@ -35,7 +35,7 @@ from ..core.project import list_background
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..progress import Progress, StageProgress, call_finish
 from .cache import StageCache, hash_file, stage_key
-from .scan_engine import DEFAULT_MOTION, build_final_engine
+from .scan_engine import DEFAULT_DEPTH_MODEL, DEFAULT_MOTION, build_final_engine
 
 # Bump when a stage's output changes for the same inputs.
 # 2: a moving camera runs the object engine with ISNet masks (finding 5).
@@ -69,21 +69,25 @@ def run_walk_recipe(
     cache_dir: Path | None = None,
     engine_factory: EngineFactory | None = None,
     motion: str = DEFAULT_MOTION,
+    depth_model: str = DEFAULT_DEPTH_MODEL,
 ) -> dict[str, Any]:
     """Reconstruct ``frame_paths`` and write every export format to ``out_dir``.
 
-    ``motion`` is what moved during capture (see ``scan_engine``); an injected
-    ``engine_factory`` replaces that choice.
+    ``motion`` is what moved during capture and ``depth_model`` the user's
+    choice of model (see ``scan_engine``); an injected ``engine_factory``
+    replaces both.
     """
     persistent = cache_dir if engine_factory is None else None
     progress = Progress(notify)
     with _cache_root(persistent) as root:
         cache = StageCache(root)
-        factory = engine_factory or _default_engine(Path(root) if persistent else None, motion)
+        factory = engine_factory or _default_engine(Path(root) if persistent else None, motion, depth_model)
         # An injected engine brings its own depth (the evaluation's exact depth,
         # say) and always gets a throwaway cache, so its key need not name the
         # model, and resolving the model must not demand weights it never uses.
-        params = {"engine": "injected"} if engine_factory is not None else _fuse_params(motion, frames_dir)
+        params = (
+            {"engine": "injected"} if engine_factory is not None else _fuse_params(motion, frames_dir, depth_model)
+        )
         fuse_key = stage_key("fuse", FUSE_VERSION, params, _input_hashes(frame_paths, frames_dir))
         fused = cache.get_or_build(
             "fuse",
@@ -122,7 +126,7 @@ def _cache_root(cache_dir: Path | None):
         yield Path(scratch)
 
 
-def _default_engine(depth_cache: Path | None, motion: str) -> EngineFactory:
+def _default_engine(depth_cache: Path | None, motion: str, depth_model: str) -> EngineFactory:
     def build(frames_dir: Path) -> Any:
         from ..live import DepthRunner
         from .scan_engine import engine_kind
@@ -131,17 +135,17 @@ def _default_engine(depth_cache: Path | None, motion: str) -> EngineFactory:
         # runner for DA3 or a depth camera would load (or download) a model
         # the scan never uses.
         runner = None
-        if engine_kind(motion, frames_dir) == "object-scan":
+        if engine_kind(motion, frames_dir, depth_model) == "object-scan":
             runner = DepthRunner(frames_dir=frames_dir, cache_dir=depth_cache)
-        return build_final_engine(motion, frames_dir, runner)
+        return build_final_engine(motion, frames_dir, runner, depth_model)
 
     return build
 
 
-def _fuse_params(motion: str, frames_dir: Path) -> dict[str, Any]:
+def _fuse_params(motion: str, frames_dir: Path, depth_model: str) -> dict[str, Any]:
     from .scan_engine import engine_kind, mask_source
 
-    kind = engine_kind(motion, frames_dir)
+    kind = engine_kind(motion, frames_dir, depth_model)
     if kind == "rgbd":
         # Measured depth: no depth model and no masks are involved.
         return {"engine": "rgbd"}

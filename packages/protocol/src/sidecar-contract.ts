@@ -195,7 +195,15 @@ export interface ReconstructParams extends JobParams {
   /** What moved during an Object scan; picks the engine. Defaults to
    * `camera`. Backends other than the walk-around ignore it. */
   motion?: CaptureMotion
+  /** The depth model an Object scan of a moving camera runs. Defaults to
+   * `auto` (Depth Anything 3 on a GPU, else V2). A turned object always runs
+   * V2. Backends other than the walk-around ignore it. */
+  depthModel?: DepthModel
 }
+
+/** The user's choice of depth model for an Object scan. Mirrors
+ * `monocle_sidecar/pipelines/scan_engine.py` DEPTH_MODELS. */
+export type DepthModel = 'auto' | 'da2' | 'da3'
 
 /**
  * Something wrong with a result that still produced a file. `sparse`: very

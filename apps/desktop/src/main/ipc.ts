@@ -90,6 +90,7 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
       device: request.device,
       output: request.output,
       motion: request.motion,
+      depthModel: request.depthModel,
     })
   })
 
@@ -198,7 +199,7 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
   handleTrusted(Channel.Da3Status, () => da3Pack.status())
   handleTrusted(Channel.Da3Install, async () => {
     // On success, respawn the sidecar so it imports the newly-installed torch and
-    // DA3 stack from PYTHONPATH. A failure (unsupported platform, no wheel, network)
+    // DA3 stack from the pack folder. A failure (unsupported platform, no wheel, network)
     // rejects to the renderer, which surfaces the message.
     await da3Pack.install()
     await supervisor.restart()

@@ -43,6 +43,11 @@ _TRACK_ON = {"camera": "scene", "object": "object"}
 # Final-scan engines; the env var forces one (for testing on a CPU-only box).
 ENGINE_KINDS = ("object-scan", "da3", "rgbd")
 ENGINE_ENV = "MONOCLE_FINAL_ENGINE"
+# The depth model the user asked for (the request's ``depthModel``): ``auto``
+# takes DA3 for a moving camera on a GPU, ``da2`` always runs the object engine
+# on Depth Anything V2, ``da3`` runs DA3 for a moving camera even on a CPU.
+DEPTH_MODELS = ("auto", "da2", "da3")
+DEFAULT_DEPTH_MODEL = "auto"
 
 
 def require_motion(params: dict[str, Any]) -> str:
@@ -51,6 +56,20 @@ def require_motion(params: dict[str, Any]) -> str:
     if motion not in MOTIONS:
         raise InvalidParams(f"motion must be one of {', '.join(MOTIONS)}, got {motion!r}")
     return str(motion)
+
+
+def require_depth_model(params: dict[str, Any]) -> str:
+    """The request's ``depthModel``, defaulting to ``auto``."""
+    model = params.get("depthModel") or DEFAULT_DEPTH_MODEL
+    if model not in DEPTH_MODELS:
+        raise InvalidParams(f"depthModel must be one of {', '.join(DEPTH_MODELS)}, got {model!r}")
+    return str(model)
+
+
+def da3_installed() -> bool:
+    import importlib.util
+
+    return importlib.util.find_spec("torch") is not None and importlib.util.find_spec("depth_anything_3") is not None
 
 
 def mask_source(motion: str, frames_dir: Path) -> str:
@@ -64,9 +83,7 @@ def mask_source(motion: str, frames_dir: Path) -> str:
 def da3_on_gpu() -> bool:
     """Whether Depth Anything 3 is installed and torch has a GPU for it. On a
     CPU it is ten times slower; the object engine is the better trade there."""
-    import importlib.util
-
-    if importlib.util.find_spec("torch") is None or importlib.util.find_spec("depth_anything_3") is None:
+    if not da3_installed():
         return False
     import os
 
@@ -80,20 +97,36 @@ def da3_on_gpu() -> bool:
     return bool(torch.cuda.is_available() or (mps is not None and mps.is_available()))
 
 
-def final_engine_kind(motion: str, gpu_check: Any = da3_on_gpu) -> str:
+def final_engine_kind(
+    motion: str,
+    gpu_check: Any = da3_on_gpu,
+    depth_model: str = DEFAULT_DEPTH_MODEL,
+    installed_check: Any = da3_installed,
+) -> str:
     """``"da3"`` for a moving camera when DA3 runs on a GPU, else
-    ``"object-scan"``. :data:`ENGINE_ENV` overrides the choice. A capture
-    with measured depth always runs ``"rgbd"`` (see :func:`is_depth_capture`)."""
+    ``"object-scan"``; ``depth_model`` lets the user choose (see
+    :data:`DEPTH_MODELS`). A turned object always runs the object engine:
+    with the room still, DA3 decides the camera never moved. :data:`ENGINE_ENV`
+    overrides everything. A capture with measured depth always runs ``"rgbd"``
+    (see :func:`is_depth_capture`)."""
     import os
+
+    from ..errors import MissingComponent
 
     forced = os.environ.get(ENGINE_ENV)
     if forced:
         if forced not in ENGINE_KINDS:
             raise InvalidParams(f"{ENGINE_ENV} must be one of {', '.join(ENGINE_KINDS)}, got {forced!r}")
         return forced
-    if motion == "camera" and gpu_check():
+    if motion != "camera" or depth_model == "da2":
+        return "object-scan"
+    if depth_model == "da3":
+        if not installed_check():
+            raise MissingComponent(
+                "Depth Anything 3 is not installed. Download it in Settings, or pick Depth Anything V2."
+            )
         return "da3"
-    return "object-scan"
+    return "da3" if gpu_check() else "object-scan"
 
 
 def is_depth_capture(frames_dir: Path) -> bool:
@@ -103,14 +136,14 @@ def is_depth_capture(frames_dir: Path) -> bool:
     return is_rgbd(frames_dir)
 
 
-def engine_kind(motion: str, frames_dir: Path) -> str:
+def engine_kind(motion: str, frames_dir: Path, depth_model: str = DEFAULT_DEPTH_MODEL) -> str:
     """The final engine for this capture: measured depth wins over models.
 
     The one place the choice is made, so the stage cache key and the engine
     that runs always agree."""
     if is_depth_capture(frames_dir):
         return "rgbd"
-    kind = final_engine_kind(motion)
+    kind = final_engine_kind(motion, depth_model=depth_model)
     if kind == "rgbd":
         raise InvalidParams(f"{ENGINE_ENV}=rgbd needs a depth-camera session, and {frames_dir} has no depth frames")
     return kind
@@ -128,9 +161,11 @@ def build_rgbd_engine(frames_dir: Path) -> Any:
     return RgbdScanFusion(Session(frames_dir))
 
 
-def build_final_engine(motion: str, frames_dir: Path, depth_runner: Any) -> Any:
+def build_final_engine(
+    motion: str, frames_dir: Path, depth_runner: Any, depth_model: str = DEFAULT_DEPTH_MODEL
+) -> Any:
     """The engine the final scan runs (see :func:`engine_kind`)."""
-    kind = engine_kind(motion, frames_dir)
+    kind = engine_kind(motion, frames_dir, depth_model)
     if kind == "rgbd":
         return build_rgbd_engine(frames_dir)
     if kind == "object-scan":

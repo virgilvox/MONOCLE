@@ -1,6 +1,7 @@
 import type {
   BackendInfo,
   CaptureMotion,
+  DepthModel,
   LogNote,
   MeshUpdateNote,
   ProgressNote,
@@ -45,6 +46,8 @@ export interface ReconstructRequest {
   output?: ReconstructOutput
   /** What moved during an Object scan. Defaults to `camera` in the sidecar. */
   motion?: CaptureMotion
+  /** The Object scan's depth model for a moving camera. Defaults to `auto`. */
+  depthModel?: DepthModel
 }
 
 /**

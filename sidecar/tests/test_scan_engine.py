@@ -133,16 +133,16 @@ def test_the_fuse_key_names_the_motion_and_the_empty_scene(monkeypatch, tmp_path
     monkeypatch.setattr(
         "monocle_sidecar.models.depth.da2_onnx.resolve_model_path", lambda: tmp_path / "da2.onnx"
     )
-    camera = walk._fuse_params("camera", tmp_path)
+    camera = walk._fuse_params("camera", tmp_path, "auto")
     assert camera["motion"] == "camera" and "background" not in camera
     assert camera["masks"] == "isnet"
-    skipped = walk._fuse_params("object", tmp_path)
+    skipped = walk._fuse_params("object", tmp_path, "auto")
     assert skipped["masks"] == "isnet" and skipped != camera
 
     Image.fromarray(np.zeros((4, 4, 3), np.uint8)).save(tmp_path / background_name(0))
-    first = walk._fuse_params("object", tmp_path)
+    first = walk._fuse_params("object", tmp_path, "auto")
     Image.fromarray(np.full((4, 4, 3), 9, np.uint8)).save(tmp_path / background_name(0))
-    second = walk._fuse_params("object", tmp_path)
+    second = walk._fuse_params("object", tmp_path, "auto")
     assert first["engine"] == "object-scan" and first["masks"] == "empty-scene"
     assert first["background"] != second["background"]
 
@@ -154,6 +154,26 @@ def test_the_final_scan_of_a_moving_camera_runs_da3_on_a_gpu(monkeypatch):
     # A turned object stays on the object engine: the still room tells DA3
     # the camera never moved.
     assert scan_engine.final_engine_kind("object", gpu_check=lambda: True) == "object-scan"
+
+
+def test_the_user_can_choose_the_depth_model_for_a_moving_camera(monkeypatch):
+    from monocle_sidecar.errors import MissingComponent
+
+    monkeypatch.delenv(scan_engine.ENGINE_ENV, raising=False)
+    gpu = lambda: True  # noqa: E731
+    assert scan_engine.final_engine_kind("camera", gpu, "da2") == "object-scan"
+    # DA3 on request runs even without a GPU: slow, but the user's call.
+    assert scan_engine.final_engine_kind("camera", lambda: False, "da3", installed_check=lambda: True) == "da3"
+    with pytest.raises(MissingComponent, match="Download it in Settings"):
+        scan_engine.final_engine_kind("camera", gpu, "da3", installed_check=lambda: False)
+    # A turned object stays on the object engine whatever was asked for.
+    assert scan_engine.final_engine_kind("object", gpu, "da3", installed_check=lambda: True) == "object-scan"
+
+
+def test_an_unknown_depth_model_is_refused():
+    with pytest.raises(InvalidParams, match="depthModel"):
+        scan_engine.require_depth_model({"depthModel": "nerf"})
+    assert scan_engine.require_depth_model({}) == "auto"
 
 
 def test_the_final_engine_can_be_forced(monkeypatch):
@@ -169,9 +189,9 @@ def test_the_fuse_cache_names_the_final_engine(monkeypatch, tmp_path):
 
     monkeypatch.setattr("monocle_sidecar.models.depth.da2_onnx.resolve_model_path", lambda: tmp_path / "m.onnx")
     monkeypatch.setenv(scan_engine.ENGINE_ENV, "da3")
-    assert walk._fuse_params("camera", tmp_path)["engine"] == "da3"
+    assert walk._fuse_params("camera", tmp_path, "auto")["engine"] == "da3"
     monkeypatch.setenv(scan_engine.ENGINE_ENV, "object-scan")
-    assert walk._fuse_params("camera", tmp_path)["engine"] == "object-scan"
+    assert walk._fuse_params("camera", tmp_path, "auto")["engine"] == "object-scan"
 
 
 def test_a_depth_camera_capture_runs_the_rgbd_engine(tmp_path, monkeypatch):
@@ -186,7 +206,7 @@ def test_a_depth_camera_capture_runs_the_rgbd_engine(tmp_path, monkeypatch):
     # Measured depth wins whatever moved and whatever models are installed.
     monkeypatch.setenv(scan_engine.ENGINE_ENV, "da3")
     assert scan_engine.engine_kind("object", tmp_path) == "rgbd"
-    assert walk._fuse_params("camera", tmp_path) == {"engine": "rgbd"}
+    assert walk._fuse_params("camera", tmp_path, "auto") == {"engine": "rgbd"}
     # The depth is part of what the fuse stage is keyed on.
     assert len(walk._input_hashes([], tmp_path)) == 2  # one depth file + intrinsics
 
@@ -200,6 +220,6 @@ def test_forcing_the_rgbd_engine_without_depth_is_refused(tmp_path, monkeypatch)
     # The cache key and the engine come from the same choice, so neither can
     # name rgbd while the object engine runs.
     with pytest.raises(InvalidParams):
-        walk._fuse_params("camera", tmp_path)
+        walk._fuse_params("camera", tmp_path, "auto")
     with pytest.raises(InvalidParams):
         scan_engine.build_final_engine("camera", tmp_path, None)

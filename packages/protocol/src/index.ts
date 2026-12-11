@@ -18,6 +18,7 @@ export type {
   BackendCapabilities,
   BackendInfo,
   CaptureMotion,
+  DepthModel,
   HealthResult,
   Intrinsics,
   ReconstructParams,
