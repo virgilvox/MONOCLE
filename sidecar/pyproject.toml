@@ -54,13 +54,15 @@ walk = [
   # See the note in `reconstruct`: Open3D 0.20 fuses nothing on macOS 12.
   "open3d>=0.18,<0.20",
   "trimesh>=4.5",
+  # Colored 3MF for printing, wherever lib3mf has a wheel (macOS universal2
+  # from 10.9, Linux x64, Windows x64). arm64 Linux has none; it ships no
+  # bundled interpreter anyway, and the writer skips 3MF when lib3mf is absent.
+  "lib3mf>=2.5; platform_machine != 'aarch64'",
 ]
-# Colored 3MF export for 3D printing. Kept out of the base `depth`/`walk` extras
-# because lib3mf>=2.5 ships no arm64-Linux wheel, so pinning it there breaks the
-# base install (and the bundled interpreter) on that platform. The 3MF writer in
+# Colored 3MF export on its own, for an install without the walk extra. lib3mf
+# ships no arm64-Linux wheel, so it is not in `depth`. The 3MF writer in
 # outputs/export.py imports lib3mf lazily and degrades gracefully when it is
-# absent, so this extra is purely opt-in: install it wherever a wheel exists to
-# add 3MF alongside the always-present STL/PLY/GLB/OBJ/USDZ. `reconstruct` and
+# absent, alongside the always-present STL/PLY/GLB/OBJ/USDZ. `reconstruct` and
 # `multiview` already include lib3mf because they only install on torch-capable
 # (x86-64) platforms, which do have wheels.
 color-print = [

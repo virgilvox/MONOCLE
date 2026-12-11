@@ -1,9 +1,10 @@
 """Check a bundled interpreter can run a scan before an installer ships.
 
 Run with the bundled interpreter: ``<python> check-bundle.py <models dir>``.
-It imports what the default scan imports (numpy, cv2, onnxruntime, Open3D,
-scipy), checks the bundled models are there at their pinned sizes, then
-starts the engine the way the app does (``-s -m monocle_sidecar``, the user's
+It imports what the default scan imports (numpy, cv2, onnxruntime, Open3D),
+writes every export format for a small colored mesh (3MF included: every
+platform that runs this check has a lib3mf wheel), checks the bundled models
+are there at their pinned sizes, then starts the engine the way the app does (``-s -m monocle_sidecar``, the user's
 site-packages ignored) and completes a health call over its JSON-RPC pipe.
 Exits non-zero with the reason on the first failure.
 """
@@ -13,6 +14,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 # Sizes pinned in bundle-python.mjs; a truncated or missing file fails here.
@@ -33,7 +35,6 @@ def check_imports() -> None:
     import cv2
     import onnxruntime
     import open3d
-    import scipy
 
     cv2.ORB_create().detect(numpy.zeros((64, 64), numpy.uint8), None)
     mesh = open3d.geometry.TriangleMesh.create_sphere(radius=1.0)
@@ -41,8 +42,29 @@ def check_imports() -> None:
         fail("Open3D imports but cannot build a mesh")
     print(
         f"imports: numpy {numpy.__version__}, cv2 {cv2.__version__}, onnxruntime "
-        f"{onnxruntime.__version__}, open3d {open3d.__version__}, scipy {scipy.__version__}"
+        f"{onnxruntime.__version__}, open3d {open3d.__version__}"
     )
+
+
+EXPECTED_ARTIFACTS = ("stl", "ply", "glb", "threeMF", "obj", "usdz")
+
+
+def check_exports() -> None:
+    """Every format the Save menu offers, written for a small colored mesh."""
+    import numpy
+
+    from monocle_sidecar.outputs.export import write_all
+
+    vertices = numpy.array([[0, 0, 0], [0.05, 0, 0], [0, 0.05, 0], [0, 0, 0.05]], float)
+    triangles = numpy.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+    colors = numpy.full((4, 3), 200, numpy.uint8)
+    with tempfile.TemporaryDirectory() as out:
+        result = write_all(out, "scan", vertices, triangles, colors=colors)
+        written = result.get("artifacts") or {}
+        missing = [key for key in EXPECTED_ARTIFACTS if not written.get(key)]
+        if missing:
+            fail(f"exports not written: {', '.join(missing)}")
+    print(f"exports: {', '.join(EXPECTED_ARTIFACTS)} written")
 
 
 def check_models(models_dir: Path) -> None:
@@ -107,6 +129,7 @@ def main() -> None:
     if len(sys.argv) != 2:
         fail("usage: check-bundle.py <models dir>")
     check_imports()
+    check_exports()
     check_models(Path(sys.argv[1]))
     check_health()
     print("bundle check passed")

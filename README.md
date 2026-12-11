@@ -35,7 +35,8 @@ in place:
 - Depth cameras: live scans from an Orbbec Astra Pro (OpenNI2, built
   separately for now) and imports of recordings (iPhone LiDAR via Stray
   Scanner, TUM, ETH3D), fused from measured depth with no model.
-- Color capture and export to GLB, PLY, and 3MF (for color printing), plus STL.
+- Color capture and export to GLB, PLY, OBJ, USDZ and 3MF (for color printing),
+  plus STL.
 - A guided capture flow, a real 3D viewer, and a supervised Python sidecar.
 
 See [docs/roadmap.md](docs/roadmap.md) for what is validated versus in progress,
@@ -65,8 +66,9 @@ and the known issues at the end of that file.
   icons come from one set of tokens and a self-hosted icon set, documented in
   [docs/DESIGN.md](docs/DESIGN.md).
 - **Color and print-ready export.** Vertex color is captured from the frame. The
-  sidecar writes STL, colored PLY, GLB (for the viewer and interchange), and 3MF
-  for color 3D printing.
+  sidecar writes STL, colored PLY, GLB (for the viewer and interchange), OBJ
+  with its material, USDZ for AR, and 3MF for color 3D printing (not on arm64
+  Linux, which has no lib3mf build).
 - **Guided capture.** A HUD shows captured-versus-target frames and gates
   keyframes by sharpness and motion so blurry frames are skipped.
 - **A real 3D viewer.** Orbit, zoom, shaded/wireframe/points modes, point-size
