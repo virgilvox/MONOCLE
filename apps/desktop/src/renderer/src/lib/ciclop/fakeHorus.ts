@@ -13,6 +13,16 @@ export interface FakeHorusOptions {
   bannerOnOpen?: boolean
   /** Commands answered with an error instead of "ok". */
   refuse?: string[]
+  /** Commands answered with an ALARM line instead of "ok". */
+  alarm?: string[]
+  /** Commands never answered, as from a board that hung or lost power. */
+  silent?: string[]
+  /** Milliseconds before a command's answer, as a move answers once the
+   * platform stops. */
+  delayMs?: (line: string) => number
+  /** A line printed before every answer (a status line, a banner after a
+   * brown-out), which the driver must skip. */
+  noise?: string | null
 }
 
 export class FakeHorus implements LineTransport {
@@ -29,6 +39,10 @@ export class FakeHorus implements LineTransport {
       banner: "Horus 0.2 ['$' for help]",
       bannerOnOpen: true,
       refuse: [],
+      alarm: [],
+      silent: [],
+      delayMs: () => 0,
+      noise: null,
       ...options,
     }
     if (this.options.bannerOnOpen) this.reply(`\r\n${this.options.banner}`)
@@ -44,7 +58,11 @@ export class FakeHorus implements LineTransport {
       const line = raw.trim()
       if (!line) continue
       this.sent.push(line)
-      this.reply(this.execute(line))
+      if (this.options.silent.includes(line)) continue
+      const answer = this.options.noise
+        ? `${this.options.noise}\r\n${this.execute(line)}`
+        : this.execute(line)
+      this.reply(answer, this.options.delayMs(line))
     }
   }
 
@@ -61,13 +79,14 @@ export class FakeHorus implements LineTransport {
     this.incoming.close()
   }
 
-  private reply(text: string): void {
+  private reply(text: string, delayMs = 0): void {
     // Replies arrive on a later tick, as from a real port.
-    setTimeout(() => this.incoming.push(`${text}\r\n`), 0)
+    setTimeout(() => this.incoming.push(`${text}\r\n`), delayMs)
   }
 
   private execute(line: string): string {
     if (this.options.refuse.includes(line)) return 'error:Unsupported command'
+    if (this.options.alarm.includes(line)) return 'ALARM:Hard limit'
     let match: RegExpExecArray | null
     if ((match = /^G1X(-?[\d.]+)$/.exec(line))) this.angle = Number(match[1])
     else if (line === 'G50') this.angle = 0

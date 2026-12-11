@@ -91,4 +91,54 @@ describe('CiclopBoard', () => {
     await Promise.all([board.setLaser(0, true), board.setLaser(1, true), board.lasersOff()])
     expect(fake.sent.slice(1)).toEqual(['M71T1', 'M71T2', 'M70T1', 'M70T2'])
   })
+
+  it('waits for a move that answers only once the platform stops', async () => {
+    const fake = new FakeHorus({ delayMs: (line) => (line.startsWith('G1X') ? 120 : 0) })
+    const board = await CiclopBoard.connect(fake, FAST)
+    await board.moveTo(90)
+    expect(board.position).toBe(90)
+    expect(fake.angle).toBe(90)
+  })
+
+  it('reports a command the board never answers, and keeps working after it', async () => {
+    const fake = new FakeHorus({ silent: ['M71T1'] })
+    const board = await CiclopBoard.connect(fake, FAST)
+    const error = await board.setLaser(0, true).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(BoardError)
+    expect((error as BoardError).kind).toBe('no-reply')
+    expect(board.lasers[0]).toBe(false)
+    await board.setLaser(1, true)
+    expect(fake.lasers[1]).toBe(true)
+  })
+
+  it('treats an alarm as a refusal', async () => {
+    const fake = new FakeHorus({ alarm: ['G1X45'] })
+    const board = await CiclopBoard.connect(fake, FAST)
+    const error = await board.moveTo(45).catch((e: unknown) => e)
+    expect((error as BoardError).kind).toBe('refused')
+    expect(board.position).toBe(0)
+  })
+
+  it('skips status lines and stray banners before an answer', async () => {
+    const fake = new FakeHorus({ noise: "Horus 0.2 ['$' for help]" })
+    const board = await CiclopBoard.connect(fake, FAST)
+    await board.setLaser(0, true)
+    expect(fake.lasers[0]).toBe(true)
+  })
+
+  it('says so when no board answers at all', async () => {
+    const fake = new FakeHorus({ bannerOnOpen: false, banner: '' })
+    const error = await CiclopBoard.connect(fake, FAST).catch((e: unknown) => e)
+    expect((error as BoardError).kind).toBe('no-reply')
+  })
+
+  it('refuses commands after it is closed, having parked first', async () => {
+    const fake = new FakeHorus()
+    const board = await CiclopBoard.connect(fake, FAST)
+    await board.setLaser(0, true)
+    await board.close()
+    expect(fake.lasers[0]).toBe(false)
+    const error = await board.setLaser(0, true).catch((e: unknown) => e)
+    expect((error as BoardError).kind).toBe('closed')
+  })
 })
