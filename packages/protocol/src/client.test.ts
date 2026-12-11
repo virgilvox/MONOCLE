@@ -82,4 +82,32 @@ describe('RpcClient', () => {
     pair.serverSend({ jsonrpc: '2.0', method: 'progress', params: { ratio: 0.5 } })
     expect(handler).toHaveBeenCalledWith({ ratio: 0.5 })
   })
+
+  it('rejects every pending request when the transport closes', async () => {
+    let close: () => void = () => {}
+    const transport: Transport = {
+      send: () => {},
+      onData: () => {},
+      onClose: (listener) => {
+        close = listener
+      },
+    }
+    const client = new RpcClient(transport)
+    const first = client.request('reconstruct')
+    const second = client.request('health')
+    close()
+    await expect(first).rejects.toMatchObject({ message: 'transport closed', code: -32000 })
+    await expect(second).rejects.toBeInstanceOf(RpcError)
+  })
+
+  it('rejects at once when the transport cannot send', async () => {
+    const transport: Transport = {
+      send: () => {
+        throw new Error('sidecar stdin is closed')
+      },
+      onData: () => {},
+    }
+    const client = new RpcClient(transport)
+    await expect(client.request('health')).rejects.toThrow('sidecar stdin is closed')
+  })
 })
