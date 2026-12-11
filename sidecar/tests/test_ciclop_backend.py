@@ -88,6 +88,15 @@ def test_a_calibrated_scan_has_no_warning_and_one_laser_works(staged: Path) -> N
     assert result["triangleCount"] > 200
 
 
+def test_an_empty_platform_calibration_does_not_claim_a_measured_size(staged: Path) -> None:
+    # That method fits only the laser planes; the camera and platform are
+    # still the stock guesses.
+    calibration = to_json(nominal(960, 1280))
+    result, _ = _run(staged, {"calibration": {**calibration, "source": "empty-platform"}})
+    assert "measured" not in result
+    assert "warnings" not in result
+
+
 def test_nothing_captured_and_nothing_seen_are_told_apart(tmp_path: Path) -> None:
     (tmp_path / "frames").mkdir()
     with pytest.raises(NoFrames):

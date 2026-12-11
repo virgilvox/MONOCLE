@@ -82,6 +82,15 @@ class Calibration:
     def up(self) -> np.ndarray:
         return self.rotation[:, 2]
 
+    @property
+    def measured(self) -> bool:
+        """True when the chessboard sweep measured the camera, the platform
+        and the lasers, so a scan's size is a measurement. The empty-platform
+        method fits only the laser planes, assuming they are vertical, and
+        keeps whatever camera and platform it started from, so its result
+        does not count."""
+        return self.source == "chessboard"
+
 
 def platform_rotation(up: np.ndarray) -> np.ndarray:
     """The platform frame for an axis direction, built as Horus builds it: x is
@@ -99,6 +108,20 @@ def laser_plane_through_axis(source: np.ndarray, center: np.ndarray, up: np.ndar
     normal = np.cross(np.asarray(center) - np.asarray(source), up)
     normal /= np.linalg.norm(normal)
     return Plane(normal=normal, distance=float(normal @ source))
+
+
+def vertical_plane_through_line(points: np.ndarray, up: np.ndarray) -> Plane:
+    """The plane that contains the line fitted through ``points`` and the
+    platform's up direction: a laser whose fan is parallel to the axis, which
+    is how a Ciclop's line lasers are mounted. The RMS is the points' spread
+    off that plane."""
+    pts = np.asarray(points, dtype=np.float64).reshape(-1, 3)
+    centroid = pts.mean(axis=0)
+    _, _, vt = np.linalg.svd(pts - centroid, full_matrices=False)
+    normal = np.cross(vt[0], np.asarray(up, dtype=np.float64))
+    normal /= np.linalg.norm(normal)
+    residual = (pts - centroid) @ normal
+    return Plane(normal=normal, distance=float(normal @ centroid), rms=float(np.sqrt(np.mean(residual**2))))
 
 
 def nominal(width: int, height: int) -> Calibration:

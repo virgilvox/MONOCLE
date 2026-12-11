@@ -10,15 +10,20 @@ the middle of the sweep, the laser stripes (``laser_00000.json``, same index).
   plane fit gives the axis direction, a circle fit its center. The platform
   origin is that center moved down by the corner's height above the platform.
 * How that corner's angle about the axis follows the motor angle gives the
-  turning direction (and checks the steps-per-degree setting).
+  turning direction and checks the steps-per-degree setting. A sweep where the
+  corner did not move, or turned far from one degree per degree asked, fails.
 * Stripe pixels that fall on the pattern meet the pattern's plane at points
   on the laser plane; a robust plane fit through them is the laser.
 * With enough poses the focal length is refined too, the principal point and
   distortion held, which a turning board measures well.
 
-**Empty platform**. Without a pattern, the platform pose stays nominal and each
-laser's line across the bare turntable, with the laser's nominal position,
-fixes its plane: the method of the user's own no-chessboard tool.
+**Empty platform**. Without a pattern, the camera and platform stay as they
+were, and each laser's plane is taken as the vertical plane (parallel to the
+turntable axis) through its line across the bare platform. A Ciclop's line
+lasers are mounted with their fans upright, so this needs no guess at where
+the laser sits; a guessed position tilts the plane steeply because the camera
+is only about 90 mm above the platform. It measures less than the sweep, so a
+scan made with it is not reported as measured.
 """
 
 from __future__ import annotations
@@ -30,9 +35,10 @@ from typing import Any, Callable
 import numpy as np
 
 from ..errors import EmptyResult, InvalidParams, TooFewFrames
-from .calibration import NOMINAL_LASER_X, Calibration, Camera, platform_rotation
+from .calibration import Calibration, Camera, platform_rotation, vertical_plane_through_line
 from .fit import Plane, fit_circle, fit_plane, ransac_line, ransac_plane
 from .steps import LaserStep, list_calibration_frames, read_step
+from .sweep_checks import check_turn_rate, require_circle, require_origin_height, require_sweep
 from .triangulate import intersect_plane, pixel_rays
 
 # Horus's printed pattern: 11 by 6 inner corners, 13 mm squares.
@@ -46,6 +52,8 @@ MIN_POSES_FOR_FOCAL = 10
 MAX_FOCAL_CHANGE = 0.25
 # Laser points off the fitted plane by more than this (mm) are strays.
 LASER_RANSAC_MM = 0.75
+# A laser plane needs this many stripe points on the pattern, counted both
+# before the robust fit and among the points it keeps.
 MIN_LASER_POINTS = 50
 # A laser line across the bare platform is straight; points farther than this
 # from it are reflections or something that moved.
@@ -66,6 +74,8 @@ class Pattern:
     rows: int = DEFAULT_ROWS
     square: float = DEFAULT_SQUARE_MM
     # Height of the bottom inner-corner row above the platform surface, mm.
+    # It has no sensible default (it depends on how the pattern is mounted),
+    # so 0 means "not entered" and calibration refuses it.
     origin_height: float = 0.0
 
     def object_points(self) -> np.ndarray:
@@ -100,6 +110,7 @@ def calibrate_chessboard(
     progress: Progress | None = None,
 ) -> Calibration:
     report = progress or (lambda _r, _m: None)
+    require_origin_height(pattern.origin_height)
     images = list_calibration_frames(frames_dir)
     if not images:
         raise TooFewFrames("no calibration images were staged")
@@ -129,30 +140,26 @@ def calibrate_chessboard(
 
     poses = [_pose(i, angle, corners, pattern, camera) for i, angle, corners in found]
     report(0.7, "fitting the platform")
+    require_sweep(corner_track(poses, pattern))
     rotation, translation, platform_report = fit_platform(poses, pattern)
+    require_circle(platform_report["circleRadius"])
     if np.linalg.norm(translation - EXPECTED_PLATFORM) > PLATFORM_TOLERANCE_MM:
         warnings.append("The platform is far from where a stock Ciclop has it; check the pattern settings.")
     direction, slope = turning_direction(poses, pattern, rotation, translation)
-    if abs(abs(slope) - 1.0) > 0.05:
-        warnings.append(
-            f"The platform turned {abs(slope):.2f} degrees per degree asked; check the firmware's steps per degree."
-        )
+    rate_warning = check_turn_rate(slope)
+    if rate_warning:
+        warnings.append(rate_warning)
 
     report(0.85, "fitting the lasers")
     lasers: list[Plane | None] = []
     laser_report = []
     for laser in (0, 1):
         points = laser_points_on_pattern(poses, steps, laser, camera)
-        if len(points) < MIN_LASER_POINTS:
-            lasers.append(base.lasers[laser])
-            laser_report.append({"points": int(len(points)), "rms": None})
-            warnings.append(
-                f"The {LASER_NAMES[laser]} laser was not seen on the pattern; it keeps its previous plane."
-            )
-            continue
-        plane, inliers = ransac_plane(points, LASER_RANSAC_MM)
+        plane, entry, warning = fit_laser(points, base.lasers[laser], LASER_NAMES[laser])
         lasers.append(plane)
-        laser_report.append({"points": int(inliers.sum()), "rms": plane.rms})
+        laser_report.append(entry)
+        if warning:
+            warnings.append(warning)
 
     report(1.0, "calibrated")
     return Calibration(
@@ -176,8 +183,8 @@ def calibrate_chessboard(
 
 
 def calibrate_empty_platform(frames_dir: Path | str, base: Calibration) -> Calibration:
-    """Laser planes from their lines across the bare turntable; the rest of
-    ``base`` stays."""
+    """Laser planes from their lines across the bare turntable, each taken
+    as vertical through its line; the rest of ``base`` stays."""
     from .steps import list_steps
 
     steps = [read_step(path) for path in list_steps(frames_dir)]
@@ -204,7 +211,7 @@ def calibrate_empty_platform(frames_dir: Path | str, base: Calibration) -> Calib
             seen = "was not seen" if len(cloud) < MIN_LASER_POINTS else "did not make a straight line"
             warnings.append(f"The {LASER_NAMES[laser]} laser {seen}; it keeps its previous plane.")
             continue
-        plane = plane_from_line(cloud[on_line], np.array([NOMINAL_LASER_X[laser], 0.0, 0.0]))
+        plane = vertical_plane_through_line(cloud[on_line], base.up)
         lasers.append(plane)
         report.append({"points": int(on_line.sum()), "rms": plane.rms})
     if all(entry["rms"] is None for entry in report):
@@ -228,14 +235,20 @@ def calibrate_empty_platform(frames_dir: Path | str, base: Calibration) -> Calib
 
 def find_corners(path: Path, pattern: Pattern) -> np.ndarray | None:
     """The pattern's inner corners in an image, subpixel, ordered so the first
-    is the top one (OpenCV may report a board either way round)."""
+    is the top one (OpenCV may report a board either way round).
+
+    The search runs with OpenCV's fast check, as Horus does: an image with no
+    board in it is turned down by a quick test instead of the exhaustive
+    search, which on a cluttered frame can take many seconds, and cancel is
+    only polled between images. The subpixel refinement runs only on a board
+    that was found."""
     import cv2
 
     gray = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
     if gray is None:
         raise InvalidParams(f"{path.name} is not a readable image")
     size = (pattern.columns, pattern.rows)
-    flags = cv2.CALIB_CB_ADAPTIVE_THRESH | cv2.CALIB_CB_NORMALIZE_IMAGE
+    flags = cv2.CALIB_CB_ADAPTIVE_THRESH | cv2.CALIB_CB_NORMALIZE_IMAGE | cv2.CALIB_CB_FAST_CHECK
     ok, corners = cv2.findChessboardCorners(gray, size, flags=flags)
     if not ok:
         return None
@@ -287,8 +300,32 @@ def _pose(index: int, angle: float, corners: np.ndarray, pattern: Pattern, camer
     return Pose(index, angle, rotation, tvec.ravel(), corners)
 
 
+def corner_track(poses: list[Pose], pattern: Pattern) -> np.ndarray:
+    """Where the pattern's bottom-left corner was at each pose, camera frame."""
+    return np.array([p.rotation @ pattern.bottom_left + p.translation for p in poses])
+
+
+def fit_laser(
+    points: np.ndarray, previous: Plane | None, name: str
+) -> tuple[Plane | None, dict[str, Any], str | None]:
+    """A laser's plane from its points on the pattern: the plane, its report
+    entry, and a warning when the laser keeps ``previous`` instead. Too few
+    points, before or after the robust fit drops the strays, keep it."""
+    if len(points) < MIN_LASER_POINTS:
+        warning = f"The {name} laser was not seen on the pattern; it keeps its previous plane."
+        return previous, {"points": int(len(points)), "rms": None}, warning
+    plane, inliers = ransac_plane(points, LASER_RANSAC_MM)
+    if inliers.sum() < MIN_LASER_POINTS:
+        warning = (
+            f"The {name} laser's points on the pattern did not lie on one plane "
+            f"({int(inliers.sum())} of {len(points)} did); it keeps its previous plane."
+        )
+        return previous, {"points": int(inliers.sum()), "rms": None}, warning
+    return plane, {"points": int(inliers.sum()), "rms": plane.rms}, None
+
+
 def fit_platform(poses: list[Pose], pattern: Pattern) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
-    origins = np.array([p.rotation @ pattern.bottom_left + p.translation for p in poses])
+    origins = corner_track(poses, pattern)
     plane = fit_plane(origins)
     up = plane.normal if plane.normal[1] < 0 else -plane.normal
     center, radius, rms = fit_circle(origins, up)
@@ -305,8 +342,7 @@ def turning_direction(
 ) -> tuple[float, float]:
     """+1 when the corner turns counter-clockwise about the axis as the motor
     angle grows, with the measured degrees turned per degree asked."""
-    origins = np.array([p.rotation @ pattern.bottom_left + p.translation for p in poses])
-    local = (origins - translation) @ rotation
+    local = (corner_track(poses, pattern) - translation) @ rotation
     phi = np.degrees(np.unwrap(np.arctan2(local[:, 1], local[:, 0])))
     angles = np.array([p.angle for p in poses])
     slope = float(np.polyfit(angles, phi, 1)[0])
@@ -334,17 +370,6 @@ def laser_points_on_pattern(
         hits, valid = intersect_plane(pixel_rays(stripe.u[inside], stripe.v[inside], camera), pose.plane)
         chunks.append(hits[valid])
     return np.concatenate(chunks) if chunks else np.zeros((0, 3))
-
-
-def plane_from_line(points: np.ndarray, source: np.ndarray) -> Plane:
-    """The plane through a fitted 3D line and a point off it."""
-    centroid = points.mean(axis=0)
-    _, _, vt = np.linalg.svd(points - centroid, full_matrices=False)
-    direction = vt[0]
-    normal = np.cross(direction, source - centroid)
-    normal /= np.linalg.norm(normal)
-    residual = (points - centroid) @ normal
-    return Plane(normal=normal, distance=float(normal @ source), rms=float(np.sqrt(np.mean(residual**2))))
 
 
 def _step_for(image: Path) -> LaserStep:

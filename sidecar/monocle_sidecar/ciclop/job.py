@@ -3,7 +3,10 @@ the staged session, answer with the calibration's JSON for the app to keep.
 
     {framesDir, method: "chessboard" | "empty-platform",
      calibration?: <the current one, else a stock Ciclop's>,
-     pattern?: {columns, rows, square, originHeight}}
+     pattern?: {columns?, rows?, square?, originHeight}}
+
+A chessboard calibration needs ``pattern.originHeight`` above 0; the other
+pattern fields default to the Horus pattern.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from ..errors import InvalidParams, TooFewFrames
 from .calibrate import Pattern, calibrate_chessboard, calibrate_empty_platform
 from .calibration import from_json, nominal, to_json
 from .steps import list_steps, read_step
+from .sweep_checks import require_origin_height
 
 METHODS = ("chessboard", "empty-platform")
 
@@ -27,6 +31,9 @@ def run_calibration(
     method = params.get("method")
     if method not in METHODS:
         raise InvalidParams(f"ciclopCalibrate method must be one of {', '.join(METHODS)}")
+    # Checked first, so a pattern that cannot work is refused before any
+    # image is read.
+    pattern = read_pattern(params.get("pattern")) if method == "chessboard" else None
     frames_dir = Path(params["framesDir"])
     steps = list_steps(frames_dir)
     if not steps:
@@ -42,8 +49,8 @@ def run_calibration(
             raise Cancelled()
         notify("progress", {"stage": "calibrate", "ratio": ratio, "message": message})
 
-    if method == "chessboard":
-        result = calibrate_chessboard(frames_dir, base, read_pattern(params.get("pattern")), progress)
+    if pattern is not None:
+        result = calibrate_chessboard(frames_dir, base, pattern, progress)
     else:
         result = calibrate_empty_platform(frames_dir, base)
         progress(1.0, "calibrated")
@@ -51,8 +58,10 @@ def run_calibration(
 
 
 def read_pattern(raw: Any) -> Pattern:
+    """The printed pattern's settings. ``originHeight`` has no default: a
+    missing or zero value is refused with how to measure it."""
     if raw is None:
-        return Pattern()
+        raw = {}
     if not isinstance(raw, dict):
         raise InvalidParams("pattern must be an object")
     default = Pattern()
@@ -69,9 +78,9 @@ def read_pattern(raw: Any) -> Pattern:
             raise InvalidParams(f"pattern.{key} must be a length in millimeters")
         return float(value)
 
-    return Pattern(
-        columns=count("columns", default.columns),
-        rows=count("rows", default.rows),
-        square=length("square", default.square, 1.0),
-        origin_height=length("originHeight", default.origin_height, 0.0),
-    )
+    columns = count("columns", default.columns)
+    rows = count("rows", default.rows)
+    square = length("square", default.square, 1.0)
+    origin_height = length("originHeight", 0.0, 0.0)
+    require_origin_height(origin_height)
+    return Pattern(columns=columns, rows=rows, square=square, origin_height=origin_height)
