@@ -29,10 +29,22 @@ export interface FusionBackend {
   /**
    * Fuse one raw depth frame (`camera.width * camera.height` values) seen
    * from `pose`, camera to volume. With `crop`, pixels outside the cylinder
-   * are dropped first.
+   * are dropped first. `k` overrides the intrinsics for this frame (a rig of
+   * several sensors at one resolution); it must match `camera`'s size.
    */
-  integrate(raw: Uint16Array, pose: Mat4, crop?: TurntableCrop): void
+  integrate(raw: Uint16Array, pose: Mat4, crop?: TurntableCrop, k?: Intrinsics): void
   extractMesh(request?: MeshRequest): Promise<MeshData>
   reset(): void
   destroy(): void
+}
+
+/** The intrinsics for one frame: `k` if given, after checking its size. */
+export function frameIntrinsics(camera: Intrinsics, k?: Intrinsics): Intrinsics {
+  if (!k) return camera
+  if (k.width !== camera.width || k.height !== camera.height) {
+    throw new Error(
+      `frame intrinsics are ${k.width}x${k.height}, the engine's ${camera.width}x${camera.height}`,
+    )
+  }
+  return k
 }

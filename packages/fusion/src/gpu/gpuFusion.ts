@@ -16,7 +16,12 @@ import type { DepthInput } from '../camera/depthInput'
 import type { Intrinsics } from '../camera/intrinsics'
 import type { Mat4 } from '../math/mat4'
 import type { MeshData } from '../mesh/surfaceNets'
-import type { FusionBackend, MeshRequest, TurntableCrop } from '../session/backend'
+import {
+  type FusionBackend,
+  frameIntrinsics,
+  type MeshRequest,
+  type TurntableCrop,
+} from '../session/backend'
 import { type GridSpec, voxelCount } from '../volume/grid'
 import type { IntegrateOptions } from '../volume/tsdfVolume'
 import {
@@ -195,13 +200,17 @@ export class GpuFusion implements FusionBackend {
    * units) seen from `pose`, camera to volume. With `crop`, pixels outside
    * the turntable's cylinder are dropped after edge removal.
    */
-  integrate(raw: Uint16Array, pose: Mat4, crop?: TurntableCrop): void {
+  integrate(raw: Uint16Array, pose: Mat4, crop?: TurntableCrop, k?: Intrinsics): void {
     const { width, height } = this.camera
     if (raw.length !== width * height) {
       throw new Error(`depth frame has ${raw.length} values, expected ${width}x${height}`)
     }
     this.writeRaw(raw)
-    this.device.queue.writeBuffer(this.cameraUniform, 0, packCamera(this.camera, pose))
+    this.device.queue.writeBuffer(
+      this.cameraUniform,
+      0,
+      packCamera(frameIntrinsics(this.camera, k), pose),
+    )
     if (crop) {
       this.device.queue.writeBuffer(this.cropUniform, 0, packCrop(crop.axis, crop.cylinder))
     }

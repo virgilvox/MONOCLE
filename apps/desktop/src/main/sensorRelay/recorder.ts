@@ -6,7 +6,7 @@
  *   frames.jsonl        one line per frame: file, sensor index, times, tags
  *   depth/000000.png    16-bit millimetres, one file per frame
  *
- * About 0.3 to 0.4 GB a minute at 640x480 and 30 fps. Frames queue in memory
+ * About 0.6 GB a minute of noisy 640x480 depth at 30 fps. Frames queue in memory
  * while the disk catches up; nothing is dropped.
  */
 

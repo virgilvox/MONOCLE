@@ -13,7 +13,12 @@ import { extractSurfaceNets, type MeshData } from '../mesh/surfaceNets'
 import { cropToCylinder } from '../pose/turntable'
 import type { GridSpec } from '../volume/grid'
 import { type IntegrateOptions, TsdfVolume } from '../volume/tsdfVolume'
-import type { FusionBackend, MeshRequest, TurntableCrop } from './backend'
+import {
+  type FusionBackend,
+  frameIntrinsics,
+  type MeshRequest,
+  type TurntableCrop,
+} from './backend'
 
 export interface CpuFusionOptions {
   grid: GridSpec
@@ -37,8 +42,9 @@ export class CpuFusion implements FusionBackend {
     this.volume = new TsdfVolume(options.grid)
   }
 
-  integrate(raw: Uint16Array, pose: Mat4, crop?: TurntableCrop): void {
-    const { camera: k, depth: input, fuse } = this.options
+  integrate(raw: Uint16Array, pose: Mat4, crop?: TurntableCrop, frameK?: Intrinsics): void {
+    const { depth: input, fuse } = this.options
+    const k = frameIntrinsics(this.camera, frameK)
     let depth = fromRawDepth(
       raw,
       k.width,
