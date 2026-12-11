@@ -49,6 +49,9 @@ pushed. Remaining work, in the order it should happen:
 1. **A real Ciclop (needs the owner at the scanner).** Everything Ciclop was
    built from the Horus sources and checked against a simulated board and
    synthetic scans only; see "Ciclop scanner" below for the list to try.
+   After that, give the object engine the board's exact angles as poses for
+   a turntable scan (only the RGB-D engine takes known poses today, through
+   `sensor_poses.json`).
 2. **Real captures (needs the owner at the camera).** One webcam turntable
    scan with "Turn the object", plus the three Phase 1 captures. Run the app
    with `MONOCLE_KEEP_SESSIONS=1`, then `score-capture`. The empty-scene mask
@@ -501,12 +504,16 @@ A full review of the branch found 11 issues; all are fixed.
 ## What it is
 
 Webcam-first 3D scanning suite. One ordinary webcam in, a printable mesh out. No
-depth sensor, no markers required, everything on-device. The default Object scan
-is a markerless monocular walk-around (Depth Anything V2 depth + ORB visual
-odometry + Open3D TSDF fusion); a single sharp frame gives a quick 2.5D mesh, and
-Depth Anything 3 is an optional higher-quality multi-view model. Plus a live
-in-renderer depth preview, color capture, a real 3D viewport, and export to
-STL/PLY/GLB/OBJ/USDZ/3MF.
+depth sensor, no markers required, everything on-device. First launch asks what
+the user scans with: a webcam, a Ciclop 3D scanner, or a depth camera
+recording. The webcam Object scan asks per scan whether the camera moves or the
+object turns, and runs the object engine (Depth Anything depth, masked ORB
+tracking with PnP and bundle adjustment, TSDF fusion of the object), or Depth
+Anything 3 in one multi-view pass for a moving camera on a GPU. A single sharp
+frame gives a quick 2.5D mesh. A Ciclop runs as a turntable for the same AI path
+or as a laser scanner measured in millimetres. Depth recordings (Stray Scanner,
+TUM, ETH3D) fuse measured depth. Plus a live depth preview, an optional live
+mesh, a real 3D viewport, and export to STL/PLY/GLB/OBJ/USDZ/3MF.
 
 ## Status
 
@@ -673,29 +680,33 @@ with backoff, kill on quit, reconstruct timeout, cancel.
 
 ## Backends
 
-Declared in `sidecar/monocle_sidecar/models.toml`, chosen by scan preset or the
-Advanced "Depth model" picker:
+Declared in `sidecar/monocle_sidecar/models.toml`. The first-run setup (or
+Change on the Scan step) picks the method and, for an Object scan, the depth
+model; Settings has a backend picker under Advanced:
 
 - `synthetic` - writes a known sphere, no camera or model. The pipeline smoke
-  test, run from the "Run synthetic test" button under Advanced / Diagnostics.
+  test, run from Settings.
 - `depth-anything-v2-small` - Apache-2.0, `depth` extra. Single-view depth mesh
-  (the Quick depth snapshot preset).
-- `depth-anything-v2-walk` - the DEFAULT (Object scan preset). A monocular
-  walk-around fused from Depth Anything V2 depth + ORB visual-odometry pose +
-  Open3D TSDF. `backends/walkaround.py` has two paths: the DEFAULT
-  `_reconstruct_live` runs the greedy `live.py::LiveWalkFusion` engine (the
-  verified-working reference, commit 90f5cd9), and an OPT-IN `_reconstruct_two_pass`
-  runs the loop-closed `pose/orb_pgo.py` estimator (VO chain + loop closure +
-  pose-graph optimization). The two-pass is opt-in only, reached only when a caller
-  injects an estimator (tests; the `loopClosure` request param was removed in
-  Phase 0), because it regressed hard
-  on real captures (it decouples calibration from chaining and cascaded to ~1 of
-  50 frames placed, exploding the volume). Needs the `depth` extra plus Open3D
-  from `reconstruct`.
-- `depth-anything-3` - multi-view transformer, higher quality but needs torch and
-  is slow on CPU. Selectable in Advanced. Requires the on-demand DA3 pack (below)
-  or a dev venv with torch; unavailable on macOS < 14. Checkpoint size
-  (base/large/giant) picks the model; base is Apache-2.0, large/giant are CC-BY-NC.
+  (the quick snapshot).
+- `depth-anything-v2-walk` - the DEFAULT, the Object scan
+  (`RECOMMENDED_BACKEND` in `lib/capability.ts`). `backends/walkaround.py` runs
+  the cached walk recipe (`pipelines/walk.py`: fuse, finish, export), and
+  `pipelines/scan_engine.py::engine_kind` picks the engine in one place: the
+  RGB-D engine for a depth recording, DA3 multi-view for a moving camera when
+  DA3 runs on a GPU (or when the user chose V3), otherwise the object engine
+  (`tracking/object_fusion.py::ObjectScanFusion`). A turned object always
+  runs the object engine. The request carries `motion` (`camera` or
+  `object`) and `depthModel` (`auto`, `da2`, `da3`). An opt-in
+  `_reconstruct_two_pass` (loop-closed `pose/orb_pgo.py`) is reached only when
+  a test injects an estimator; it regressed on real captures. Needs the
+  `depth` extra plus Open3D.
+- `depth-anything-3` - the standalone multi-view backend, in the Settings
+  picker; the Object scan reaches DA3 through the engine choice above
+  instead. Requires the on-demand DA3 pack (below) or a dev venv with torch.
+  Checkpoint size (base/large/giant) picks the model; base is Apache-2.0,
+  large/giant are CC-BY-NC.
+- `ciclop-laser` - triangulates a Ciclop laser scan (`ciclop/`, see "Ciclop
+  scanner" above). Chosen by the Ciclop laser mode, never from the picker.
 
 The on-demand **DA3 pack** (`apps/desktop/src/main/da3/`) downloads the multi-view
 torch stack + DA3-BASE weights into user app-data (`<userData>/da3`) with the
@@ -703,14 +714,16 @@ bundled interpreter's own pip, so wheels match the platform. `support.ts` gates 
 to platforms where torch has a GPU path (Apple Silicon macOS 12.3+, x64 Windows,
 x64 Linux) and pins torch 2.4.1 on macOS 12 and 13 (`torchPins`); elsewhere the
 UI shows a plain reason. `pack.ts` installs, downloads
-weights with progress, and exposes `env()` (PYTHONPATH + MONOCLE_DA3_CKPT); the
-supervisor takes a per-launch env function and restarts to pick up the pack. UI is
-the `Da3PackPanel` in Advanced. Because DA3 does not run on this macOS 12 box, the
-adaptive default (`recommendedDefault`) returns the walk-around here.
+weights with progress, and exposes `env()` (PYTHONPATH + MONOCLE_DA3_CKPT, the
+pack placed after the app's own packages so its Open3D never shadows the
+app's); the supervisor takes a per-launch env function and restarts to pick up
+the pack. UI is the `Da3PackPanel`, in Settings under Advanced and in the setup
+when the user picks V3.
 
-Live reconstruction (experimental): the "Live reconstruct" toggle on a
-multi-view scan streams a mesh that forms as you capture, via the
-`liveReconstruct` RPC over the same `live.py` engine.
+Live reconstruction (optional): a toggle on the Scan step streams a preview
+mesh while capturing, through the `liveReconstruct` RPC (`server.py::_run_live`,
+the engine from `scan_engine.build_engine` at a smaller depth size). The final
+scan computes its own depth at full size.
 
 ## Environment notes (important)
 
@@ -731,15 +744,13 @@ multi-view scan streams a mesh that forms as you capture, via the
   `apps/desktop/src/renderer/public/models/` (gitignored) and are fetched by
   `pnpm --filter @monoclejs/desktop fetch:models`. The renderer is served from a
   custom `app://` scheme in packaged builds so absolute fetches resolve.
-- Running in dev with real reconstruction: the interpreter resolver prefers the
-  bundled interpreter (`apps/desktop/resources/python`, `depth` extra only), so
-  DA3 and the walk backend (which need Open3D from `reconstruct`) fail under it.
-  Point the app at the full venv and bypass Turbo (which strips the env var):
-  `MONOCLE_PYTHON=/abs/sidecar/.venv/bin/python pnpm -C apps/desktop exec
-electron-vite dev`. In `ps` the venv interpreter shows the framework base path
+- Running in dev: the interpreter resolver (`main/python.ts`) prefers
+  `sidecar/.venv` over the bundled interpreter when the app is not packaged,
+  so `pnpm dev` in `apps/desktop` runs the full stack. `MONOCLE_PYTHON`
+  overrides it (run electron-vite directly; Turbo strips the variable). In
+  `ps` the venv interpreter shows the framework base path
   (`/Library/Frameworks/Python.framework/.../Python`), not `.venv/bin/python`;
-  confirm the venv is active with `lsof -p <pid> | grep sidecar/.venv`. Smoothing
-  this in dev is an open task.
+  confirm the venv is active with `lsof -p <pid> | grep sidecar/.venv`.
 - Verifying scan quality (learned the hard way): MEASURE THE IN-MEMORY open3d
   mesh, not the written file. STL/3MF export in MILLIMETERS (GLB/USDZ in meters)
   and STL stores unmerged per-triangle vertices, so reading `meshPath` back shows
@@ -755,11 +766,14 @@ monocle-scan-*/frames` for reproducing a scan without a webcam.
 ## Testing, CI, release
 
 - `pnpm typecheck` / `pnpm test` / `pnpm exec prettier --check .` across the
-  workspace; sidecar tests via `cd sidecar && .venv/bin/python -m pytest tests`.
+  workspace. Sidecar fast tier from `sidecar/`:
+  `.venv/bin/python -m pytest -q -m "not walk and not slow"`. The `walk` and
+  `slow` tiers run real models; run one heavy job at a time on this machine.
+  As of 2026-12-10: desktop 289 tests, protocol 11, sidecar fast tier 449.
 - `.github/workflows/ci.yml` runs typecheck/test/format/build on push and PR.
-- `.github/workflows/release.yml` builds installers for macOS (arm64 + Intel),
-  Windows, and Linux AppImage (x64 + arm64) on a `v*.*.*` tag; code-signing
-  secrets and the full list are in [BUILD.md](BUILD.md). Every platform bundles
+- `.github/workflows/release.yml` builds installers for macOS (Apple Silicon
+  only), Windows x64, and Linux AppImage (x64 + arm64) on a `v*.*.*` tag;
+  code-signing secrets and the full list are in [BUILD.md](BUILD.md). Every platform bundles
   the lean `walk` interpreter (`--extras walk`). The "Verify the bundled
   interpreter" step is the release gate: it confirms numpy links OpenBLAS (not
   macOS-14 Accelerate) and scans every bundled wheel's macOS platform tag, failing
@@ -784,17 +798,13 @@ bundled.
 
 Remaining, from the latest adversarial audit and earlier ranked lists:
 
-- Walk-around pose drifts (no loop closure), and its scale is arbitrary; a full
-  orbit does not close. Loop closure exists (`pose/orb_pgo.py` +
-  `loop_closure.py` + `pose_graph.py`) but is opt-in and not yet robust on real
-  noisy captures (it decoupled calibration from chaining and cascaded to ~1 frame
-  placed). Making it a reliable improvement over the greedy default, rather than a
-  regression, is open. See Next focus and [SLAM.md](SLAM.md).
-- Depth-camera (Orbbec Astra) support is a pinned future direction: metric depth
-  from a real sensor would kill the monocular scale ambiguity that the walk-around
-  fights. Blocked mainly on the driver (OpenNI2/Orbbec SDK) on macOS 12 arm64;
-  the record-then-import path (drive the camera on Linux, fuse anywhere) is the
-  low-risk first step. Exact Astra model still to be identified.
+- Webcam scans have no loop closure and an arbitrary scale (the object's
+  median depth is set to 0.4 m); only a Ciclop laser scan with a real
+  calibration and a depth recording are measured. Loop closure exists
+  (`pose/orb_pgo.py` + `loop_closure.py` + `pose_graph.py`) but is opt-in and
+  regressed on real captures. See [SLAM.md](SLAM.md).
+- Live depth cameras: recordings import, live capture is not built (see
+  "Depth cameras: next step" above).
 - The live-depth worker assumes the model's depth output resolution equals the
   square input edge (true for DA2/DA3 today); a future export at a different
   resolution would misalign silently. Size the buffer from the reported
