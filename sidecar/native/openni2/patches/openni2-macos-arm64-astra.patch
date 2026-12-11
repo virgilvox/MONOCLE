@@ -1,0 +1,79 @@
+diff --git a/Source/Drivers/PS1080/DDK/XnShiftToDepth.cpp b/Source/Drivers/PS1080/DDK/XnShiftToDepth.cpp
+index 643ace5..92e5155 100644
+--- a/Source/Drivers/PS1080/DDK/XnShiftToDepth.cpp
++++ b/Source/Drivers/PS1080/DDK/XnShiftToDepth.cpp
+@@ -65,7 +65,10 @@ XnStatus XnShiftToDepthUpdate(XnShiftToDepthTables* pShiftToDepth, const XnShift
+ 	XnDouble dPlanePixelSize = pConfig->fZeroPlanePixelSize;
+ 	XnDouble dPlaneDsr = pConfig->nZeroPlaneDistance;
+ 	XnDouble dPlaneDcl = pConfig->fEmitterDCmosDistance;
+-	XnInt32 nConstShift = pConfig->nParamCoeff * pConfig->nConstShift;
++	// Orbbec units that report ConstShift 201 have the projector right of the
++	// CMOS: the shift runs the other way (from Orbbec's OpenNI2 driver).
++	XnBool bProjectorRight = (pConfig->nConstShift == 201);
++	XnInt32 nConstShift = pConfig->nParamCoeff * (bProjectorRight ? pConfig->nConstShift - 1 : pConfig->nConstShift);
+ 
+ 	dPlanePixelSize *= pConfig->nPixelSizeFactor;
+ 	nConstShift /= pConfig->nPixelSizeFactor;
+@@ -84,6 +87,10 @@ XnStatus XnShiftToDepthUpdate(XnShiftToDepthTables* pShiftToDepth, const XnShift
+ 	for (nIndex = 1; nIndex < pConfig->nDeviceMaxShiftValue; nIndex++)
+ 	{
+ 		nShiftValue = (XnInt16)nIndex;
++		if (bProjectorRight)
++		{
++			nShiftValue = 1603 - nShiftValue;
++		}
+ 
+ 		dFixedRefX = (XnDouble)(nShiftValue - nConstShift) / (XnDouble)pConfig->nParamCoeff;
+ 		dFixedRefX -= 0.375;
+diff --git a/Source/Drivers/PS1080/Sensor/XnDeviceEnumeration.cpp b/Source/Drivers/PS1080/Sensor/XnDeviceEnumeration.cpp
+index 5cfda9e..db9b902 100644
+--- a/Source/Drivers/PS1080/Sensor/XnDeviceEnumeration.cpp
++++ b/Source/Drivers/PS1080/Sensor/XnDeviceEnumeration.cpp
+@@ -37,6 +37,8 @@ XnDeviceEnumeration::XnUsbId XnDeviceEnumeration::ms_supportedProducts[] =
+ 	{ 0x1D27, 0x0600 },
+ 	{ 0x1D27, 0x0601 },
+ 	{ 0x1D27, 0x0609 },
++	{ 0x2BC5, 0x0401 },
++	{ 0x2BC5, 0x0403 },
+ };
+ 
+ XnUInt32 XnDeviceEnumeration::ms_supportedProductsCount = sizeof(XnDeviceEnumeration::ms_supportedProducts) / sizeof(XnDeviceEnumeration::ms_supportedProducts[0]);
+diff --git a/ThirdParty/PSCommon/BuildSystem/CommonDefs.mak b/ThirdParty/PSCommon/BuildSystem/CommonDefs.mak
+index dd88b04..42573c0 100644
+--- a/ThirdParty/PSCommon/BuildSystem/CommonDefs.mak
++++ b/ThirdParty/PSCommon/BuildSystem/CommonDefs.mak
+@@ -8,7 +8,9 @@ endif
+ 
+ # find out the platform on which we're running
+ MACHINE = $(shell uname -m)
+-ifneq (,$(findstring x86_64,$(MACHINE)))
++ifeq ($(MACHINE),arm64)
++	HOST_PLATFORM = Arm64
++else ifneq (,$(findstring x86_64,$(MACHINE)))
+ 	HOST_PLATFORM = x64
+ else ifneq (,$(findstring x86,$(MACHINE)))
+ 	HOST_PLATFORM = x86
+diff --git a/ThirdParty/PSCommon/BuildSystem/Platform.Arm64 b/ThirdParty/PSCommon/BuildSystem/Platform.Arm64
+new file mode 100644
+index 0000000..08fca17
+--- /dev/null
++++ b/ThirdParty/PSCommon/BuildSystem/Platform.Arm64
+@@ -0,0 +1,5 @@
++# Apple Silicon (macOS arm64)
++export GLUT_SUPPORTED=1
++P=$(LIBUSB_PREFIX)
++CFLAGS += -arch arm64 -O2 -I$(P)/include -Wno-error -std=c++11
++LDFLAGS += -arch arm64 -L$(P)/lib -Wl,-rpath,$(P)/lib
+diff --git a/ThirdParty/PSCommon/XnLib/Source/Linux/XnLinuxUSB.cpp b/ThirdParty/PSCommon/XnLib/Source/Linux/XnLinuxUSB.cpp
+index 3db8048..593e61d 100644
+--- a/ThirdParty/PSCommon/XnLib/Source/Linux/XnLinuxUSB.cpp
++++ b/ThirdParty/PSCommon/XnLib/Source/Linux/XnLinuxUSB.cpp
+@@ -754,7 +754,7 @@ XN_C_API XnStatus xnUSBOpenDeviceByPath(const XnUSBConnectionString strDevicePat
+ 	XnUInt8 nAddress = 0;
+ 	sscanf(strDevicePath, "%hx/%hx@%hhu/%hhu", &nVendorID, &nProductID, &nBus, &nAddress);
+ 	
+-	if (nVendorID == 0 || nProductID == 0 || nBus == 0 || nAddress == 0)
++	if (nVendorID == 0 || nProductID == 0 || nAddress == 0)
+ 	{
+ 		XN_LOG_WARNING_RETURN(XN_STATUS_USB_DEVICE_OPEN_FAILED, "Invalid connection string: %s", strDevicePath);
+ 	}

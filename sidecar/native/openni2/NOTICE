@@ -1,0 +1,14 @@
+OpenNI2 (structureio/OpenNI2, commit 3b787cc), Apache License 2.0.
+Copyright PrimeSense Ltd. and Occipital, Inc.
+
+patches/openni2-macos-arm64-astra.patch combines:
+
+- The Apple Silicon build and the bus 0 fix from 2urn/orbbec-astra-apple-silicon
+  (Apache License 2.0): an Arm64 platform file for the PSCommon build system,
+  and accepting libusb's bus number 0 on macOS.
+- The Orbbec Astra (2bc5:0401) and Astra Pro (2bc5:0403) product ids.
+- The shift-to-depth branch for units reporting ConstShift 201, from Orbbec's
+  OpenNI2 driver as preserved in clalancette/OpenNI2 (Apache License 2.0).
+
+libusb 1.0.30 is built from its release tarball and is LGPL 2.1; it stays a
+separate, replaceable dynamic library.
