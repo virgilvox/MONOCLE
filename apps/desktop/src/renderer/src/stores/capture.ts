@@ -7,16 +7,19 @@ import type {
 } from '@monoclejs/protocol'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { humanReconstructError } from '../lib/errors'
+import { humanReconstructError, type ErrorContext } from '../lib/errors'
 import { formatFromPath, type MeshFormat } from '../lib/meshFormat'
 import { coerceOutput, DA3_BACKEND, GAUSSIAN_CHECKPOINT } from '../lib/outputs'
 import { DEFAULT_PRESET, SCAN_PRESETS, type Quality } from '../lib/presets'
 import { resolveScanBackend } from '../lib/scanEngine'
+import { useCiclopStore } from './ciclop'
 import { useEngineStore } from './engine'
 import type { ReconstructRequest } from '../../../shared/ipc'
 
 /** The dependency-free backend the pipeline smoke test runs. */
 const SYNTHETIC_BACKEND = 'synthetic'
+/** The Ciclop laser scan: no model, the scanner's own triangulation. */
+export const CICLOP_LASER_BACKEND = 'ciclop-laser'
 
 /**
  * Holds the current capture session: the chosen preset, an optional backend
@@ -55,6 +58,8 @@ export const useCaptureStore = defineStore('capture', () => {
   // wrong engine; imported media has no empty scene, so it is always 'camera'.
   const sessionMotion = ref<CaptureMotion>('camera')
   const frameCount = ref(0)
+  // Turntable steps of a Ciclop laser scan staged so far (stripes, not frames).
+  const laserStepCount = ref(0)
   // Empty-scene images staged for a turn-the-object scan.
   const backgroundCount = ref(0)
   // The user skipped the empty scene (the object was already in place). The
@@ -231,6 +236,7 @@ export const useCaptureStore = defineStore('capture', () => {
    * leaving the old mesh in the preview and the workflow reading as finished. */
   async function beginScan(): Promise<void> {
     frameCount.value = 0
+    laserStepCount.value = 0
     backgroundCount.value = 0
     emptySceneSkipped.value = false
     objectPlaced.value = false
@@ -279,20 +285,49 @@ export const useCaptureStore = defineStore('capture', () => {
     })
   }
 
-  /** Run a reconstruction on the sidecar with the active preset's settings. */
-  async function runReconstruction(): Promise<void> {
-    await reconstructWith({
-      backend: effectiveBackend.value,
-      quality: quality.value,
-      color: color.value,
-      // Only Depth Anything 3 has selectable checkpoint sizes.
-      checkpoint: usesCheckpoint.value ? effectiveCheckpoint.value : undefined,
-      device: device.value,
-      output: effectiveOutput.value,
-      sessionId: sessionId.value ?? undefined,
-      motion: sessionMotion.value,
-      depthModel: depthModel.value,
+  /** Stage one Ciclop laser step: the stripes found at one turntable angle. */
+  async function stageLaserStep(json: Uint8Array): Promise<void> {
+    const id = sessionId.value
+    if (!id) return
+    laserStepCount.value = await window.api.session.stageFrame({
+      sessionId: id,
+      data: json,
+      kind: 'laser',
     })
+  }
+
+  /** Stage the camera's intrinsics (a Ciclop knows them; a webcam does not). */
+  async function stageIntrinsics(json: Uint8Array): Promise<void> {
+    const id = sessionId.value
+    if (!id) return
+    await window.api.session.stageFrame({ sessionId: id, data: json, kind: 'intrinsics' })
+  }
+
+  /** True when something was captured to reconstruct: frames, or laser steps. */
+  const hasCapture = computed(() => frameCount.value > 0 || laserStepCount.value > 0)
+
+  /** Run a reconstruction on the sidecar with the active preset's settings.
+   * The context only shapes the advice when it fails. */
+  async function runReconstruction(context: ErrorContext = {}): Promise<void> {
+    await reconstructWith(
+      {
+        backend: effectiveBackend.value,
+        quality: quality.value,
+        color: color.value,
+        // Only Depth Anything 3 has selectable checkpoint sizes.
+        checkpoint: usesCheckpoint.value ? effectiveCheckpoint.value : undefined,
+        device: device.value,
+        output: effectiveOutput.value,
+        sessionId: sessionId.value ?? undefined,
+        motion: sessionMotion.value,
+        depthModel: depthModel.value,
+        ciclop:
+          effectiveBackend.value === CICLOP_LASER_BACKEND
+            ? { ...useCiclopStore().scanOptions }
+            : undefined,
+      },
+      context,
+    )
   }
 
   /**
@@ -311,7 +346,10 @@ export const useCaptureStore = defineStore('capture', () => {
     })
   }
 
-  async function reconstructWith(request: ReconstructRequest): Promise<void> {
+  async function reconstructWith(
+    request: ReconstructRequest,
+    context: ErrorContext = {},
+  ): Promise<void> {
     // Every run starts its bar from empty: an import that just finished left
     // its own 100% behind, and so does the previous run.
     useEngineStore().resetProgress()
@@ -336,7 +374,9 @@ export const useCaptureStore = defineStore('capture', () => {
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause)
       // A user cancel is not a failure: clear the busy state without a red error.
-      reconstructError.value = /cancel/i.test(message) ? null : humanReconstructError(message)
+      reconstructError.value = /cancel/i.test(message)
+        ? null
+        : humanReconstructError(message, context)
     } finally {
       reconstructing.value = false
     }
@@ -355,6 +395,7 @@ export const useCaptureStore = defineStore('capture', () => {
 
     importing.value = true
     frameCount.value = 0
+    laserStepCount.value = 0
     backgroundCount.value = 0
     emptySceneSkipped.value = false
     objectPlaced.value = false
@@ -425,6 +466,8 @@ export const useCaptureStore = defineStore('capture', () => {
     confirmPlacement,
     setMotion,
     stageBackground,
+    stageLaserStep,
+    stageIntrinsics,
     backendOverride,
     qualityOverride,
     colorOverride,
@@ -439,6 +482,8 @@ export const useCaptureStore = defineStore('capture', () => {
     canGaussian,
     hasOverrides,
     frameCount,
+    laserStepCount,
+    hasCapture,
     scanning,
     sessionId,
     reconstructing,

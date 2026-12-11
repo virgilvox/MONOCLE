@@ -17,6 +17,7 @@ import StatusBar from './components/StatusBar.vue'
 import UpdateBanner from './components/UpdateBanner.vue'
 import WorkflowStepper from './components/WorkflowStepper.vue'
 import { useCamera } from './composables/useCamera'
+import { provideCiclopRun, useCiclopRun } from './composables/useCiclopRun'
 import { useEngineHealth } from './composables/useEngineHealth'
 import { useLiveReconstruction } from './composables/useLiveReconstruction'
 import { useMachineProfile } from './composables/useMachineProfile'
@@ -26,6 +27,7 @@ import { useStageTabs } from './composables/useStageTabs'
 import { useWorkflowSteps } from './composables/useWorkflowSteps'
 import { objectScanDetail } from './lib/scanEngine'
 import { useCaptureStore } from './stores/capture'
+import { useCiclopStore } from './stores/ciclop'
 import { useDa3Store } from './stores/da3'
 import { useEngineStore } from './stores/engine'
 import { useSetupStore } from './stores/setup'
@@ -44,18 +46,31 @@ const { stageView, stageTabsEl, selectTab, tabDisabled, onTabsKeydown } = useSta
   live.liveActive,
 )
 
+const setup = useSetupStore()
+const ciclop = useCiclopStore()
+const grab = async () => (await stage.value?.grab()) ?? null
+const ciclopRun = useCiclopRun({ grab })
+provideCiclopRun(ciclopRun)
+
 const session = createScanSession({
   camera,
-  grab: async () => (await stage.value?.grab()) ?? null,
+  grab,
   showCamera: () => (stageView.value = 'camera'),
   liveEnabled: live.liveEnabled,
   canLive: live.canLive,
   startLive: live.startLive,
   stopLive: live.stopLive,
+  ciclop: {
+    run: ciclopRun,
+    mode: () => setup.activeCiclopMode,
+  },
+  // The Ciclop's C270 is calibrated at its full 1280 x 960.
+  cameraSize: () => (setup.scanner === 'ciclop' ? { width: 1280, height: 960 } : undefined),
 })
 provideScanSession(session)
 
-const setup = useSetupStore()
+// A Ciclop's camera is mounted on its side; Horus turns it upright.
+const cameraRotation = computed(() => (setup.scanner === 'ciclop' ? ciclop.settings.rotation : 0))
 const { savedCameraDeviceId } = usePersistedSettings({
   liveEnabled: live.liveEnabled,
   cameraDeviceId: camera.activeDeviceId,
@@ -145,9 +160,11 @@ onBeforeUnmount(() => session.dispose())
         :tab-disabled="tabDisabled"
         :stream="camera.stream.value"
         :camera-active="camera.active.value"
+        :rotation="cameraRotation"
+        :driven="setup.activeCiclopMode !== null"
         :scanning="capture.scanning"
         :strategy="capture.captureStrategy"
-        :staged="capture.frameCount"
+        :staged="capture.frameCount || capture.laserStepCount"
         :target="capture.targetFrames"
         :reason="session.gateReason.value"
         :motion="capture.sessionMotion"

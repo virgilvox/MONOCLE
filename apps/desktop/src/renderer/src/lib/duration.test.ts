@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estimateRemainingMs, formatDuration } from './duration'
+import { estimateRemainingMs, formatDuration, roughDuration } from './duration'
 
 describe('formatDuration', () => {
   it('formats sub-hour durations as m:ss with padded seconds', () => {
@@ -44,5 +44,13 @@ describe('estimateRemainingMs', () => {
   it('returns null without any elapsed time', () => {
     expect(estimateRemainingMs(0, 0.5)).toBeNull()
     expect(estimateRemainingMs(-10, 0.5)).toBeNull()
+  })
+})
+
+describe('roughDuration', () => {
+  it('rounds to whole minutes in words', () => {
+    expect(roughDuration(29)).toBe('under a minute')
+    expect(roughDuration(80)).toBe('a minute')
+    expect(roughDuration(290)).toBe('5 minutes')
   })
 })

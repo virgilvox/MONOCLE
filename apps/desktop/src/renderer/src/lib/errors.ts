@@ -42,15 +42,30 @@ const RECONSTRUCT_GUIDANCE: Record<string, string> = {
     'The reconstruction took too long and was stopped. Try fewer frames, or a faster method in Advanced.',
 }
 
+/** Where a turntable turned the object, the hand-held advice does not apply. */
+const TURNTABLE_GUIDANCE: Record<string, string> = {
+  'too-few-frames': 'Too few views were captured. Let the turntable finish a full turn.',
+  'empty-result':
+    'That scan produced no geometry. Check the object sits in the middle of the platform and is lit evenly, then scan again.',
+}
+
+/** How the capture was made, where that changes the advice. */
+export interface ErrorContext {
+  /** A Ciclop's turntable turned the object. */
+  onTurntable?: boolean
+}
+
 /**
  * Turn a raw reconstruction error into one plain, actionable sentence. A failure
  * the sidecar typed (`[kind] ...`, see shared/jobs.ts) maps by kind; older or
  * untyped messages fall back to matching known wording; anything else keeps its
  * unwrapped detail behind a friendly lead-in instead of the raw wrapped string.
  */
-export function humanReconstructError(raw: string): string {
+export function humanReconstructError(raw: string, context: ErrorContext = {}): string {
   const { kind, detail } = readErrorTag(unwrapIpcError(raw))
-  const guidance = kind ? RECONSTRUCT_GUIDANCE[kind] : undefined
+  const guidance = kind
+    ? ((context.onTurntable ? TURNTABLE_GUIDANCE[kind] : undefined) ?? RECONSTRUCT_GUIDANCE[kind])
+    : undefined
   if (guidance) return guidance
   const m = detail.toLowerCase()
   if (m.includes('no frames'))
@@ -65,6 +80,18 @@ export function humanReconstructError(raw: string): string {
     return 'This method needs components that are not installed in this build. Try the default method.'
   if (!detail) return 'Reconstruction failed.'
   return `Reconstruction failed: ${detail}`
+}
+
+/**
+ * Turn a failed Ciclop calibration into one sentence. The sidecar's calibration
+ * messages already say what was wrong and what to check, so they are kept,
+ * minus the plumbing.
+ */
+export function humanCalibrationError(raw: string): string {
+  const { detail } = readErrorTag(unwrapIpcError(raw))
+  if (!detail) return 'The calibration failed.'
+  const sentence = detail.charAt(0).toUpperCase() + detail.slice(1)
+  return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`
 }
 
 /**

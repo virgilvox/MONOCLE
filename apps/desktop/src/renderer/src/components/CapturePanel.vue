@@ -5,6 +5,9 @@
  * one main action at a time. After a scan: reconstruct what was captured.
  */
 import { computed } from 'vue'
+import CiclopBoard from './ciclop/CiclopBoard.vue'
+import CiclopRunProgress from './ciclop/CiclopRunProgress.vue'
+import CiclopScan from './ciclop/CiclopScan.vue'
 import DeviceSelect from './DeviceSelect.vue'
 import Icon from './Icon.vue'
 import ImportMedia from './ImportMedia.vue'
@@ -15,6 +18,7 @@ import type { useCamera } from '../composables/useCamera'
 import { useScanSession } from '../composables/useScanSession'
 import { useCaptureStore } from '../stores/capture'
 import { useEngineStore } from '../stores/engine'
+import { useSetupStore } from '../stores/setup'
 
 const props = defineProps<{
   camera: ReturnType<typeof useCamera>
@@ -26,6 +30,8 @@ const emit = defineEmits<{ 'update:liveEnabled': [value: boolean] }>()
 const capture = useCaptureStore()
 const engine = useEngineStore()
 const session = useScanSession()
+const setup = useSetupStore()
+const ciclopMode = computed(() => setup.activeCiclopMode)
 
 const cameraActive = computed(() => props.camera.active.value)
 const turning = computed(
@@ -38,6 +44,10 @@ const enough = computed(
   () => capture.targetFrames > 0 && capture.frameCount >= capture.targetFrames,
 )
 const captured = computed(() => !capture.scanning && capture.frameCount > 0)
+const scanTitle = computed(() => {
+  if (ciclopMode.value === 'laser') return 'Laser scan'
+  return turning.value ? 'Turning the object' : 'Moving the camera'
+})
 </script>
 
 <template>
@@ -55,7 +65,12 @@ const captured = computed(() => !capture.scanning && capture.frameCount > 0)
         @change="session.startCamera"
       />
 
-      <section class="panel">
+      <template v-if="ciclopMode">
+        <CiclopBoard />
+        <CiclopScan :mode="ciclopMode" :camera-active="cameraActive" />
+      </template>
+
+      <section v-else class="panel">
         <h2>What moves</h2>
         <div class="stack">
           <MotionChoice
@@ -96,6 +111,7 @@ const captured = computed(() => !capture.scanning && capture.frameCount > 0)
       </section>
 
       <ImportMedia
+        v-if="!ciclopMode"
         :importing="capture.importing"
         :reconstructing="capture.reconstructing"
         :ready="engine.status === 'ready'"
@@ -106,10 +122,11 @@ const captured = computed(() => !capture.scanning && capture.frameCount > 0)
 
     <!-- During a scan -->
     <section v-else class="panel">
-      <h2>{{ turning ? 'Turning the object' : 'Moving the camera' }}</h2>
+      <h2>{{ scanTitle }}</h2>
       <div class="stack">
         <ScanPhases
-          v-if="turning"
+          v-if="turning && ciclopMode !== 'laser'"
+          :on-turntable="ciclopMode === 'turntable'"
           :phase="capture.needsEmptyScene ? 'empty' : capture.needsPlacement ? 'place' : 'turn'"
         />
 
@@ -127,8 +144,11 @@ const captured = computed(() => !capture.scanning && capture.frameCount > 0)
             }}
           </button>
           <p class="faint hint">
-            With the object out of view, the scan learns what the background looks like and keeps
-            only what is new.
+            {{
+              ciclopMode
+                ? 'With the platform clear, the scan learns what the scanner looks like empty and keeps only the object.'
+                : 'With the object out of view, the scan learns what the background looks like and keeps only what is new.'
+            }}
           </p>
           <button
             class="quiet"
@@ -143,10 +163,18 @@ const captured = computed(() => !capture.scanning && capture.frameCount > 0)
         <template v-else-if="capture.needsPlacement">
           <button class="cta" @click="session.objectPlaced">
             <Icon name="play" :size="16" />
-            The object is back, start
+            {{ ciclopMode ? 'The object is in place, start' : 'The object is back, start' }}
           </button>
-          <p class="faint hint">Nothing is captured until you press start.</p>
+          <p class="faint hint">
+            {{
+              ciclopMode
+                ? 'The turntable starts turning when you press start.'
+                : 'Nothing is captured until you press start.'
+            }}
+          </p>
         </template>
+
+        <CiclopRunProgress v-else-if="capturing && ciclopMode" :stoppable="false" />
 
         <template v-else-if="capturing">
           <div class="count">

@@ -4,6 +4,7 @@
  * preset, model and quality overrides, what this machine can run, and the
  * engine's diagnostics. Opened from the header; Done returns to the step.
  */
+import { computed } from 'vue'
 import AdvancedControls from './AdvancedControls.vue'
 import CapabilityList from './CapabilityList.vue'
 import Disclosure from './Disclosure.vue'
@@ -15,7 +16,7 @@ import ScanPresetPicker from './ScanPresetPicker.vue'
 import type { GpuCapabilities } from '../composables/useGpu'
 import { useScanSession } from '../composables/useScanSession'
 import type { MachineProfile } from '../lib/capability'
-import { useCaptureStore } from '../stores/capture'
+import { CICLOP_LASER_BACKEND, useCaptureStore } from '../stores/capture'
 import { useEngineStore } from '../stores/engine'
 
 defineProps<{ profile: MachineProfile; capabilities: GpuCapabilities; engineDetail: string }>()
@@ -24,6 +25,12 @@ const emit = defineEmits<{ close: [] }>()
 const capture = useCaptureStore()
 const engine = useEngineStore()
 const session = useScanSession()
+
+// The laser scan needs a Ciclop's laser data, so it is a model to pick only
+// while it is the one in use; the Ciclop method chooses it.
+const pickableBackends = computed(() =>
+  engine.backends.filter((b) => b.id !== CICLOP_LASER_BACKEND || b.id === capture.effectiveBackend),
+)
 </script>
 
 <template>
@@ -54,7 +61,7 @@ const session = useScanSession()
       @output="capture.setOutput"
     />
     <AdvancedControls
-      :backends="engine.backends"
+      :backends="pickableBackends"
       :effective-backend="capture.effectiveBackend"
       :default-backend="capture.defaultBackend"
       :preset-quality="capture.activePreset.quality"

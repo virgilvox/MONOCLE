@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   humanDa3InstallError,
+  humanCalibrationError,
   humanReconstructError,
   isDa3CancelMessage,
   unwrapIpcError,
@@ -132,5 +133,22 @@ describe('isDa3CancelMessage', () => {
     expect(isDa3CancelMessage('fetch failed')).toBe(false)
     expect(isDa3CancelMessage('ENOSPC: no space left on device')).toBe(false)
     expect(isDa3CancelMessage('pip install exited with code 1')).toBe(false)
+  })
+})
+
+describe('turntable and calibration errors', () => {
+  it('gives turntable advice instead of hand-held advice', () => {
+    const raw = '[empty-result] empty mesh'
+    expect(humanReconstructError(raw)).toMatch(/slower sweep/)
+    expect(humanReconstructError(raw, { onTurntable: true })).toMatch(/middle of the platform/)
+    // Kinds without turntable wording keep the usual guidance.
+    expect(humanReconstructError('[timeout] x', { onTurntable: true })).toMatch(/too long/)
+  })
+
+  it('keeps the sidecar calibration message, minus the plumbing', () => {
+    const raw =
+      "Error invoking remote method 'ciclop:calibrate': RpcError: [too-few-frames] the pattern was found in 2 of 61 images; it needs 6"
+    expect(humanCalibrationError(raw)).toBe('The pattern was found in 2 of 61 images; it needs 6.')
+    expect(humanCalibrationError('')).toBe('The calibration failed.')
   })
 })

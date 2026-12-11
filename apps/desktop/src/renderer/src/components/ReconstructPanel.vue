@@ -17,7 +17,8 @@ const props = defineProps<{
   result: ReconstructResult | null
   error: string | null
   savedPath: string | null
-  presetLabel: string
+  /** The scan method, as the Scan step names it. */
+  methodLabel: string
 }>()
 
 const emit = defineEmits<{
@@ -135,7 +136,7 @@ function onSave(): void {
     <h2>Reconstruct</h2>
     <div class="stack">
       <p class="faint preset-line">
-        Using <span class="strong">{{ presetLabel }}</span>
+        Using <span class="strong">{{ methodLabel }}</span>
       </p>
 
       <!-- Beside a result with no frames to rerun, a disabled button is noise. -->
@@ -206,7 +207,8 @@ function onSave(): void {
 
         <p v-if="result.boundingBoxMm" class="size">
           <span class="numeric">{{ sizeLabel }}</span>
-          <span class="faint"> mm, estimated. Rescale in your slicer if needed.</span>
+          <span v-if="result.measured" class="faint"> mm, measured.</span>
+          <span v-else class="faint"> mm, estimated. Rescale in your slicer if needed.</span>
         </p>
 
         <label class="field">

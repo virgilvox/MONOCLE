@@ -35,6 +35,11 @@ export const useSetupStore = defineStore('setup', () => {
     }),
   )
 
+  /** The Ciclop mode in use, or null when the scanner is not a Ciclop. */
+  const activeCiclopMode = computed<CiclopMode | null>(() =>
+    scanner.value === 'ciclop' ? ciclopMode.value : null,
+  )
+
   /** Switch hardware. Picks that hardware's first method, so the scan
    * settings never describe a method the hardware does not have. */
   function chooseScanner(kind: ScannerKind): void {
@@ -83,6 +88,7 @@ export const useSetupStore = defineStore('setup', () => {
     setupDone,
     open,
     method,
+    activeCiclopMode,
     chooseScanner,
     chooseMethod,
     chooseDepthModel,

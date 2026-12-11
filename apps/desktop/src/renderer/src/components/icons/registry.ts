@@ -11,11 +11,13 @@ import {
   Check,
   ChevronRight,
   Cpu,
+  Disc3,
   Download,
   DownloadCloud,
   FolderInput,
   FolderOpen,
   Gauge,
+  Grid3x3,
   Grip,
   Info,
   Layers,
@@ -27,6 +29,8 @@ import {
   Plus,
   Rotate3d,
   RotateCcw,
+  RotateCw,
+  Ruler,
   Scan,
   Settings,
   Settings2,
@@ -35,7 +39,10 @@ import {
   Square,
   Sun,
   TriangleAlert,
+  Unplug,
+  Usb,
   X,
+  Zap,
 } from '@lucide/vue'
 import { opticalGlyphs } from './optical'
 
@@ -63,6 +70,16 @@ export const icons = {
   settings: Settings,
   back: ArrowLeft,
   'new-scan': Plus,
+
+  // The Ciclop scanner.
+  usb: Usb,
+  unplug: Unplug,
+  laser: Zap,
+  turntable: Disc3,
+  'turn-back': RotateCcw,
+  'turn-on': RotateCw,
+  calibrate: Grid3x3,
+  measure: Ruler,
 
   // Viewer modes and toggles.
   shaded: 'lens',

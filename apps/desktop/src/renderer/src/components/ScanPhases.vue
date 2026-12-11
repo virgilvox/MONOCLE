@@ -3,21 +3,32 @@
  * The three phases of a turned-object scan, so the user sees where they are
  * and what comes next instead of meeting each step as a surprise.
  */
+import { computed } from 'vue'
 import Icon from './Icon.vue'
 
 export type ScanPhase = 'empty' | 'place' | 'turn'
 
-const props = defineProps<{ phase: ScanPhase }>()
+const props = defineProps<{
+  phase: ScanPhase
+  /** A Ciclop's turntable does the turning. */
+  onTurntable?: boolean
+}>()
 
-const PHASES: { id: ScanPhase; label: string }[] = [
+const BY_HAND: { id: ScanPhase; label: string }[] = [
   { id: 'empty', label: 'Take the object out of view' },
   { id: 'place', label: 'Put it back' },
   { id: 'turn', label: 'Turn it slowly, a full circle' },
 ]
+const TURNTABLE: { id: ScanPhase; label: string }[] = [
+  { id: 'empty', label: 'Clear the platform' },
+  { id: 'place', label: 'Put the object in the middle' },
+  { id: 'turn', label: 'The turntable turns it' },
+]
+const PHASES = computed(() => (props.onTurntable ? TURNTABLE : BY_HAND))
 
 function state(id: ScanPhase): 'done' | 'now' | 'next' {
-  const at = PHASES.findIndex((p) => p.id === props.phase)
-  const index = PHASES.findIndex((p) => p.id === id)
+  const at = PHASES.value.findIndex((p) => p.id === props.phase)
+  const index = PHASES.value.findIndex((p) => p.id === id)
   return index < at ? 'done' : index === at ? 'now' : 'next'
 }
 </script>

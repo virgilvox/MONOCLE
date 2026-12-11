@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Icon from './Icon.vue'
+import { rotateFrame, type Rotation } from '../lib/frameRotation'
 
-const props = defineProps<{
-  stream: MediaStream | null
-  active: boolean
-  scanning: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    stream: MediaStream | null
+    active: boolean
+    scanning: boolean
+    /** Turn the camera image clockwise (a Ciclop's camera is on its side). */
+    rotation?: Rotation
+  }>(),
+  { rotation: 0 },
+)
+
+const sideways = computed(() => props.rotation === 90 || props.rotation === 270)
 
 const video = ref<HTMLVideoElement | null>(null)
 
@@ -17,11 +25,11 @@ watch(
   },
 )
 
-/** Grab the current video frame as an ImageBitmap, or null when idle. */
+/** Grab the current video frame, turned upright, or null when idle. */
 async function grab(): Promise<ImageBitmap | null> {
   const element = video.value
   if (!element || element.readyState < 2) return null
-  return createImageBitmap(element)
+  return rotateFrame(element, element.videoWidth, element.videoHeight, props.rotation)
 }
 
 defineExpose({ grab })
@@ -29,7 +37,14 @@ defineExpose({ grab })
 
 <template>
   <div class="viewport">
-    <video ref="video" autoplay playsinline muted></video>
+    <video
+      ref="video"
+      :class="{ sideways }"
+      :style="rotation ? { '--turn': `${rotation}deg` } : undefined"
+      autoplay
+      playsinline
+      muted
+    ></video>
 
     <!-- Instrument framing: a measured grid, corner brackets, a center
          reticle, and a vignette, so the camera reads as a viewfinder. -->
@@ -61,6 +76,7 @@ defineExpose({ grab })
 <style scoped>
 .viewport {
   position: relative;
+  container-type: size;
   width: 100%;
   height: 100%;
   min-height: 360px;
@@ -75,6 +91,17 @@ video {
   height: 100%;
   object-fit: contain;
   display: block;
+  transform: rotate(var(--turn, 0deg));
+}
+/* A quarter turn swaps the box: size it to the viewport's height by width,
+   then turn it about its center. */
+video.sideways {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100cqh;
+  height: 100cqw;
+  transform: translate(-50%, -50%) rotate(var(--turn));
 }
 
 .grid {

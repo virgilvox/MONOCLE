@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import {
+  decodeCiclopSettings,
+  DEFAULT_CICLOP_SETTINGS,
+  encodeCiclopSettings,
+  laserIndices,
+} from './settings'
+
+const calibration = {
+  version: 1,
+  source: 'chessboard',
+  camera: {
+    fx: 1430,
+    fy: 1430,
+    cx: 480,
+    cy: 620,
+    width: 960,
+    height: 1280,
+    distortion: [0, 0, 0, 0, 0],
+  },
+  platform: {
+    rotation: [
+      [0, 1, 0],
+      [0, 0, -1],
+      [-1, 0, 0],
+    ],
+    translation: [-5, 90, 320],
+  },
+  lasers: [null, { normal: [1, 0, 0], distance: 3, rms: 0.1 }],
+  direction: 1,
+  report: { poses: 40 },
+}
+
+describe('Ciclop settings', () => {
+  it('round-trips every field', () => {
+    const settings = {
+      ...DEFAULT_CICLOP_SETTINGS,
+      rotation: 270 as const,
+      views: 48 as const,
+      laserStep: 0.45 as const,
+      lasers: 'right' as const,
+      pattern: { columns: 9, rows: 6, square: 20, originHeight: 11.5 },
+      calibration: calibration as never,
+      calibratedAt: '2026-12-10T10:00:00.000Z',
+    }
+    expect(decodeCiclopSettings(encodeCiclopSettings(settings))).toEqual(settings)
+  })
+
+  it('drops only the damaged fields', () => {
+    const raw = JSON.stringify({
+      version: 1,
+      rotation: 45,
+      views: 36,
+      laserStep: 0.3,
+      lasers: 'middle',
+      pattern: { columns: 2, rows: 7, square: 'big' },
+      calibration: { version: 1, source: 'guess' },
+    })
+    const settings = decodeCiclopSettings(raw)
+    expect(settings.rotation).toBe(90)
+    expect(settings.laserStep).toBe(DEFAULT_CICLOP_SETTINGS.laserStep)
+    expect(settings.lasers).toBe('both')
+    expect(settings.pattern).toEqual({ columns: 11, rows: 7, square: 13, originHeight: 0 })
+    expect(settings.calibration).toBeNull()
+  })
+
+  it('ignores another version and unreadable text', () => {
+    expect(decodeCiclopSettings('{"version":2,"rotation":0}')).toEqual(DEFAULT_CICLOP_SETTINGS)
+    expect(decodeCiclopSettings('{')).toEqual(DEFAULT_CICLOP_SETTINGS)
+  })
+
+  it('maps the laser choice to the board lasers', () => {
+    expect(laserIndices('both')).toEqual([0, 1])
+    expect(laserIndices('left')).toEqual([0])
+  })
+})

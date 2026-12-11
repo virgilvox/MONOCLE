@@ -16,6 +16,7 @@ import StatusIndicator from './StatusIndicator.vue'
 import type { GateReason } from '../composables/useKeyframeGate'
 import { STAGE_TABS, type StageView } from '../composables/useStageTabs'
 import type { MeshFormat } from '../lib/meshFormat'
+import type { Rotation } from '../lib/frameRotation'
 import type { CaptureStrategy, Quality } from '../lib/presets'
 
 defineProps<{
@@ -23,6 +24,10 @@ defineProps<{
   tabDisabled: (id: StageView) => boolean
   stream: MediaStream | null
   cameraActive: boolean
+  /** Clockwise turn of the camera image. */
+  rotation?: Rotation
+  /** The capture is driven by a scanner, so the hand-held guidance is moot. */
+  driven?: boolean
   scanning: boolean
   strategy: CaptureStrategy
   staged: number
@@ -52,8 +57,15 @@ defineExpose({ grab: async () => (await cameraView.value?.grab()) ?? null })
   <div class="stage">
     <div id="stage-panel" class="stage-body" role="tabpanel" :aria-labelledby="`stage-tab-${view}`">
       <div v-show="view === 'camera'" class="layer">
-        <CameraView ref="cameraView" :stream="stream" :active="cameraActive" :scanning="scanning" />
+        <CameraView
+          ref="cameraView"
+          :stream="stream"
+          :active="cameraActive"
+          :scanning="scanning"
+          :rotation="rotation ?? 0"
+        />
         <CaptureHud
+          v-if="!driven"
           :scanning="scanning"
           :strategy="strategy"
           :staged="staged"

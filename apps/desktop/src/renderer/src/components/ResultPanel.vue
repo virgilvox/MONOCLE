@@ -6,12 +6,15 @@
 import Icon from './Icon.vue'
 import ReconstructPanel from './ReconstructPanel.vue'
 import { useScanSession } from '../composables/useScanSession'
+import { methodInfo } from '../lib/methods'
 import { useCaptureStore } from '../stores/capture'
 import { useEngineStore } from '../stores/engine'
+import { useSetupStore } from '../stores/setup'
 
 const capture = useCaptureStore()
 const engine = useEngineStore()
 const session = useScanSession()
+const setup = useSetupStore()
 </script>
 
 <template>
@@ -24,7 +27,7 @@ const session = useScanSession()
       :result="capture.result"
       :error="capture.reconstructError"
       :saved-path="capture.savedPath"
-      :preset-label="capture.activePreset.label"
+      :method-label="methodInfo(setup.method).label"
       @reconstruct="session.reconstruct"
       @cancel="session.cancelReconstruct"
       @save="(r) => capture.saveArtifact(r.sourcePath, r.defaultName)"

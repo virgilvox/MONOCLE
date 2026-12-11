@@ -158,7 +158,8 @@ export function settingsFor(id: MethodId): MethodSettings {
     case 'ciclop-turntable':
       return { presetId: 'object-scan', backendOverride: null, motionLock: 'object' }
     case 'ciclop-laser':
-      return { presetId: 'object-scan', backendOverride: null, motionLock: 'object' }
+      // No model: the scanner's own triangulation.
+      return { presetId: 'object-scan', backendOverride: 'ciclop-laser', motionLock: 'object' }
     case 'depth-import':
       return { presetId: 'object-scan', backendOverride: null, motionLock: 'camera' }
     case 'object':

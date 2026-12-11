@@ -26,3 +26,11 @@ export function estimateRemainingMs(elapsedMs: number, ratio: number): number | 
   if (!Number.isFinite(ratio) || ratio < 0.05 || ratio >= 1) return null
   return Math.round((elapsedMs * (1 - ratio)) / ratio)
 }
+
+/** A rough duration in words, for an estimate before a run: "under a
+ * minute", "a minute", "5 minutes". */
+export function roughDuration(seconds: number): string {
+  if (seconds < 60) return 'under a minute'
+  const minutes = Math.round(seconds / 60)
+  return minutes === 1 ? 'a minute' : `${minutes} minutes`
+}

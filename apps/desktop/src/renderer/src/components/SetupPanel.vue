@@ -10,6 +10,7 @@ import { computed } from 'vue'
 import ChoiceList, { type Choice } from './ChoiceList.vue'
 import Da3PackPanel from './Da3PackPanel.vue'
 import Icon from './Icon.vue'
+import Segmented from './Segmented.vue'
 import {
   DEPTH_MODELS,
   methodInfo,
@@ -89,20 +90,13 @@ function pickModel(model: DepthModel): void {
 
       <div v-if="setup.method === 'object'" class="model">
         <span class="faint small">Depth model</span>
-        <div class="segmented" role="radiogroup" aria-label="Depth model">
-          <button
-            v-for="model in DEPTH_MODELS"
-            :key="model.id"
-            type="button"
-            role="radio"
-            :aria-checked="capture.depthModel === model.id"
-            :class="{ active: capture.depthModel === model.id }"
-            :disabled="capture.scanning"
-            @click="pickModel(model.id)"
-          >
-            {{ model.label }}
-          </button>
-        </div>
+        <Segmented
+          label="Depth model"
+          :options="DEPTH_MODELS.map((m) => ({ value: m.id, label: m.label }))"
+          :model-value="capture.depthModel"
+          :disabled="capture.scanning"
+          @update:model-value="pickModel"
+        />
         <p class="faint small">
           <template v-if="capture.depthModel === 'auto'"
             >On this machine: {{ engineDetail }}.</template
@@ -174,29 +168,5 @@ h3 {
 .small {
   font-size: var(--text-xs);
   line-height: 1.4;
-}
-.segmented {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border: var(--stroke-1) solid var(--line);
-  border-radius: var(--r-md);
-  overflow: hidden;
-}
-.segmented button {
-  padding: var(--space-2) var(--space-1);
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink-lo);
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-.segmented button + button {
-  border-left: var(--stroke-1) solid var(--line);
-}
-.segmented button.active {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--ink-hi);
-  font-weight: var(--weight-semibold);
 }
 </style>

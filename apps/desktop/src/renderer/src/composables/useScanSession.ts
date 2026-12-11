@@ -9,6 +9,7 @@
 import { computed, inject, provide, type InjectionKey, type Ref } from 'vue'
 import { useCamera } from './useCamera'
 import { useCaptureLoop } from './useCaptureLoop'
+import type { CiclopRun } from './useCiclopRun'
 import { useCaptureStore } from '../stores/capture'
 import { useEngineStore } from '../stores/engine'
 
@@ -22,6 +23,10 @@ export interface ScanSessionOptions {
   canLive: Ref<boolean>
   startLive: () => void
   stopLive: () => void
+  /** The Ciclop's runs, and which one the chosen method uses (null: none). */
+  ciclop?: { run: CiclopRun; mode: () => 'turntable' | 'laser' | null }
+  /** The capture size the scanner wants, when it is not the default. */
+  cameraSize?: () => { width: number; height: number } | undefined
 }
 
 export function createScanSession(options: ScanSessionOptions) {
@@ -34,12 +39,14 @@ export function createScanSession(options: ScanSessionOptions) {
     () =>
       engine.status === 'ready' &&
       !capture.reconstructing &&
-      (capture.captureStrategy === 'synthetic' || capture.frameCount > 0),
+      (capture.captureStrategy === 'synthetic' || capture.hasCapture),
   )
+
+  const ciclopMode = (): 'turntable' | 'laser' | null => options.ciclop?.mode() ?? null
 
   async function startCamera(deviceId: string | undefined): Promise<void> {
     await window.api.requestCameraAccess()
-    await options.camera.start(deviceId)
+    await options.camera.start(deviceId, options.cameraSize?.())
   }
 
   // True while a scan is starting or stopping. beginScan awaits the main
@@ -62,14 +69,36 @@ export function createScanSession(options: ScanSessionOptions) {
     loop.resetGate()
     options.showCamera()
     await capture.beginScan()
+    if (ciclopMode() === 'laser') {
+      // A laser scan needs no empty scene: the lasers find the object.
+      capture.skipEmptyScene()
+      void ciclopLaserScan()
+      return
+    }
     // A turn-the-object scan first captures the empty scene.
     if (!capture.needsEmptyScene) startCapturing()
   }
 
   function startCapturing(): void {
+    if (ciclopMode() === 'turntable') {
+      void ciclopTurntable()
+      return
+    }
     // The camera stays on screen with the live mesh as an inset over it.
     if (options.liveEnabled.value && options.canLive.value) options.startLive()
     loop.startLoop()
+  }
+
+  /** The Ciclop turns the object through its views, one frame each, and the
+   * scan ends on its own; a failure keeps the frames taken so far. */
+  async function ciclopTurntable(): Promise<void> {
+    await options.ciclop?.run.runTurntable()
+    if (capture.scanning) await stopScan()
+  }
+
+  async function ciclopLaserScan(): Promise<void> {
+    await options.ciclop?.run.runLaserScan()
+    if (capture.scanning) await stopScan()
   }
 
   async function captureEmptyScene(): Promise<void> {
@@ -91,6 +120,7 @@ export function createScanSession(options: ScanSessionOptions) {
   }
 
   async function stopScan(): Promise<void> {
+    options.ciclop?.run.cancel()
     loop.stopLoop()
     options.stopLive()
     await capture.endScan()
@@ -103,7 +133,7 @@ export function createScanSession(options: ScanSessionOptions) {
   async function reconstruct(): Promise<void> {
     // Clear the previous run's progress so the bar starts empty, not at 100%.
     engine.resetProgress()
-    await capture.runReconstruction()
+    await capture.runReconstruction({ onTurntable: Boolean(options.ciclop?.mode()) })
   }
 
   async function runSynthetic(): Promise<void> {
@@ -128,6 +158,7 @@ export function createScanSession(options: ScanSessionOptions) {
   }
 
   function dispose(): void {
+    options.ciclop?.run.cancel()
     loop.stopLoop()
     options.stopLive()
   }

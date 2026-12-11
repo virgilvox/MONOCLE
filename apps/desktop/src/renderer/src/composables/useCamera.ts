@@ -41,12 +41,14 @@ export function useCamera(media: MediaDevicesLike = navigator.mediaDevices) {
     devices.value = toCameraDevices(await media.enumerateDevices())
   }
 
-  async function start(deviceId?: string): Promise<void> {
+  /** Open a camera. `size` asks for a capture size (the Ciclop's C270 is
+   * calibrated at 1280 x 960); without it, 720p. */
+  async function start(deviceId?: string, size?: { width: number; height: number }): Promise<void> {
     stop()
     try {
       const video: MediaTrackConstraints = {
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
+        width: { ideal: size?.width ?? 1280 },
+        height: { ideal: size?.height ?? 720 },
         ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
       }
       const opened = await media.getUserMedia({ video, audio: false })
