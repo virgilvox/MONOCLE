@@ -13,6 +13,7 @@ vi.mock('node:child_process', () => ({
   spawn: () => hoisted.queue.shift(),
 }))
 
+import { encodeMessage, MessageDecoder, PROTOCOL_VERSION } from '@monoclejs/protocol'
 import { SidecarSupervisor, childTransport } from './sidecar'
 
 class FakeChild extends EventEmitter {
@@ -259,5 +260,83 @@ describe('SidecarSupervisor.restartWhenIdle', () => {
     const restart = vi.spyOn(supervisor, 'restart').mockResolvedValue()
     await supervisor.restartWhenIdle()
     expect(restart).toHaveBeenCalledTimes(1)
+  })
+})
+
+/** A child that answers the health handshake with the given protocol version. */
+function answeringChild(protocolVersion: number): FakeChild {
+  const child = new FakeChild()
+  const decoder = new MessageDecoder()
+  child.stdin.write = vi.fn((data: Uint8Array) => {
+    for (const message of decoder.push(data)) {
+      if (!('id' in message) || message.id === null) continue
+      const reply = encodeMessage({
+        jsonrpc: '2.0',
+        id: message.id,
+        result: { protocolVersion, torchDevice: 'cpu' },
+      })
+      queueMicrotask(() => child.stdout.emit('data', Buffer.from(reply)))
+    }
+    return true
+  })
+  return child
+}
+
+describe('SidecarSupervisor handshake', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    hoisted.queue.length = 0
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('is ready once the engine answers health with the same protocol', async () => {
+    hoisted.queue.push(answeringChild(PROTOCOL_VERSION))
+    const supervisor = new SidecarSupervisor('/tmp/sidecar', 'python')
+    await supervisor.start()
+    expect(supervisor.getStatus()).toBe('ready')
+    expect(supervisor.getDevice()).toBe('cpu')
+  })
+
+  it('refuses an engine that speaks another protocol, and retries', async () => {
+    const stale = answeringChild(PROTOCOL_VERSION - 1)
+    hoisted.queue.push(stale, answeringChild(PROTOCOL_VERSION))
+    const supervisor = new SidecarSupervisor('/tmp/sidecar', 'python')
+    const logs: string[] = []
+    supervisor.on('log', (note) => logs.push((note as { message: string }).message))
+    await supervisor.start()
+    expect(supervisor.getStatus()).toBe('error')
+    expect(stale.kill).toHaveBeenCalled()
+    expect(logs.some((line) => line.includes('does not match app protocol'))).toBe(true)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(supervisor.getStatus()).toBe('ready')
+  })
+
+  it('fails a start whose health never answers', async () => {
+    const silent = new FakeChild()
+    hoisted.queue.push(silent)
+    const supervisor = new SidecarSupervisor('/tmp/sidecar', 'python')
+    void supervisor.start()
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(supervisor.getStatus()).toBe('error')
+    expect(silent.kill).toHaveBeenCalled()
+  })
+
+  it('gives up after repeated failed starts instead of looping', async () => {
+    const children = Array.from({ length: 6 }, () => new FakeChild())
+    hoisted.queue.push(...children)
+    const supervisor = new SidecarSupervisor('/tmp/sidecar', 'python')
+    void supervisor.start()
+    // Fail whichever child is the current one, until no new one is spawned.
+    for (let round = 0; round < 6; round++) {
+      const current = children[children.length - hoisted.queue.length - 1]!
+      if (current.listenerCount('error') > 0) current.emit('error', new Error('no python'))
+      await vi.advanceTimersByTimeAsync(20_000)
+    }
+    // The first start and three retries; the rest are never spawned.
+    expect(hoisted.queue.length).toBe(2)
+    expect(supervisor.getStatus()).toBe('error')
   })
 })
