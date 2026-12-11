@@ -86,11 +86,18 @@ Left, in order:
    `pose/pose_graph.py`, `pose/loop_closure.py`, the second half of
    `backends/walkaround.py`, about 1,100 lines of tests) runs only when a test
    injects it. Remove it or put it behind a method.
-4. **Review leftovers.** R41 (the DA3 pack may install CPU-only torch on
+4. **macOS floor is 12.3, not 12.0.** The shipped 1.2.0 bundle's scipy
+   libraries are built for macOS 12.3 (`otool -l`, `LC_BUILD_VERSION minos`),
+   and `import open3d` loads scipy through scikit-learn, so the engine fails on
+   12.0 to 12.2. The wheel-tag gate in `release.yml` cannot see this: wheels
+   tagged `macosx_11_0` can carry libraries built for a newer macOS. Add a gate
+   that reads every bundled `.so` and `.dylib`'s minimum macOS, then either
+   state 12.3 as the floor (README now does) or keep scipy out of the import.
+5. **Review leftovers.** R41 (the DA3 pack may install CPU-only torch on
    Windows, unchecked), R42 (DA3 Large and Giant download inside the scan),
    R43's renderer items (progress notes carry no job id), and the review's
    test gaps for Vue components (no component harness yet).
-5. **Earlier plan items still open.** ChArUco board, snapshot relief with a
+6. **Earlier plan items still open.** ChArUco board, snapshot relief with a
    solid back, the finishing chain after crop and floor removal, Library and
    Review tools, DA3 windows aligned on geometry. See OVERHAUL-PLAN.md.
 

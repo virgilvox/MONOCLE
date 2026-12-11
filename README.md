@@ -15,8 +15,9 @@ a live depth preview that runs a depth model in the browser in real time.
 
 Working, actively developed. Signed and notarized installers are published by CI
 on a version tag: macOS (Apple Silicon), Windows, and Linux AppImage
-(x64 and arm64/Raspberry Pi). The bundled interpreter runs on macOS 12+ (it ships
-the OpenBLAS build of numpy/scipy, not the macOS-14-only Accelerate one). What is
+(x64 and arm64/Raspberry Pi). The bundled interpreter needs macOS 12.3 or newer:
+it ships the OpenBLAS build of numpy/scipy, not the macOS-14-only Accelerate one,
+and scipy's libraries (which Open3D loads) are built for 12.3. What is
 in place:
 
 - Live in-renderer depth preview (onnxruntime-web on WebGPU, in a Web Worker).
