@@ -107,7 +107,7 @@ def test_write_all_skips_3mf_when_lib3mf_absent(monkeypatch, caplog, tmp_path: P
     monkeypatch.setitem(sys.modules, "lib3mf", None)
     vertices, faces, colors = _square(np)
 
-    with caplog.at_level("INFO", logger="monocle_sidecar.outputs.export"):
+    with caplog.at_level("INFO", logger="monocle_sidecar.outputs.export_3mf"):
         result = export.write_all(tmp_path, "scan", vertices, faces, colors=colors)
 
     # write_all succeeded and the STL/PLY floor plus the GLB are present.
@@ -169,9 +169,9 @@ def test_clean_mesh_decimates_to_budget() -> None:
 
 def test_srgb_to_linear_u8_matches_the_spec() -> None:
     np = pytest.importorskip("numpy")
-    from monocle_sidecar.outputs.export import _srgb_to_linear_u8
+    from monocle_sidecar.outputs.export_glb import srgb_to_linear_u8
 
-    out = _srgb_to_linear_u8(np.array([[0, 0, 0], [255, 255, 255], [188, 188, 188]], dtype=np.uint8))
+    out = srgb_to_linear_u8(np.array([[0, 0, 0], [255, 255, 255], [188, 188, 188]], dtype=np.uint8))
     assert out[0].tolist() == [0, 0, 0]
     assert out[1].tolist() == [255, 255, 255]
     # sRGB 188 is ~0.737, which maps to ~0.5 linear, i.e. ~128 back in uint8.
