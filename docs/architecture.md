@@ -41,16 +41,21 @@ backends, never editing the engine.
   itself and masks against an empty-scene picture (ISNet if skipped).
   `pipelines/scan_engine.py` makes that choice. Depth Anything 3 multi-view is
   an optional downloaded pack, selectable in Advanced.
-- **Object sweep.** Same models, object-centric capture with masking.
 - **Ciclop laser scan.** `backends/ciclop_laser.py` over the
   `monocle_sidecar/ciclop/` package: laser lines found in the renderer are
   triangulated against calibrated laser planes, unturned by the table's
   angle, and meshed with Poisson. See "Ciclop scanner" below.
 - **Turntable.** The Ciclop's turntable mode: fixed camera, exact steps, one
-  frame each, through the turned-object path. The step angles are not yet
-  used as poses.
-- **Marker mat (fallback).** ChArUco/AprilTag pose plus silhouette carving or
-  monocular-depth TSDF. Runs anywhere, including low-end hardware.
+  frame each, and `turntable.json` with the angle of every frame. The
+  `TurntableHullFusion` engine (`ciclop/turntable_engine.py`) fits the camera
+  pose to the object's silhouettes from those angles (the calibration's
+  geometry when there is one), carves a visual hull, and meshes it with
+  Poisson. No depth model runs.
+- **Depth cameras.** Measured depth, no model: live capture from an OpenNI2
+  sensor (the sidecar's `sensors/` package streams it; each captured frame
+  stages the depth nearest its grab time), and imports of Stray Scanner, TUM
+  and ETH3D recordings. `RgbdScanFusion` (`rgbd/`) tracks and fuses them. See
+  [DEPTH-CAMERAS.md](DEPTH-CAMERAS.md).
 
 ## Ciclop scanner
 
@@ -79,8 +84,8 @@ in one process:
 Inference is divided by weight class:
 
 - **Renderer, light path.** Live monocular-depth preview and the interactive
-  point-cloud viewport run in the renderer via transformers.js / onnxruntime-web
-  on WebGPU, with a WASM+SIMD floor. Zero cross-process copies against the same
+  point-cloud viewport run in the renderer via onnxruntime-web on WebGPU, with a
+  WASM+SIMD floor. Zero cross-process copies against the same
   webcam stream. WebGL2 is the guaranteed rendering layer.
 - **Sidecar, heavy path.** Multi-view reconstruction (Depth Anything 3 class) and
   TSDF fusion / Poisson meshing run in a Python process on PyTorch MPS plus
@@ -96,10 +101,10 @@ Electron, three processes:
 
 Security defaults: `contextIsolation` and `sandbox` on, `nodeIntegration` off, a
 strict CSP, and a permission allowlist of media, plus Web Serial for the
-app's own origin (the Ciclop board). The renderer is cross-origin
-isolated (COOP/COEP set on both the packaged `app://` responses and the dev
-server), which is safe because everything it loads is local and lets the
-live-depth wasm fallback run multi-threaded off WebGPU.
+app's own origin (the Ciclop board). The renderer is deliberately not
+cross-origin isolated: COOP/COEP would let the live-depth wasm fallback run
+multi-threaded, but broke WebGPU in the depth worker on Apple Silicon and the
+whole live preview on macOS 12 (see `main/window.ts`).
 
 ## Sidecar protocol
 

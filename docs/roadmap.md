@@ -2,69 +2,48 @@
 
 Milestones are ordered by dependency, not date. Each builds on the last.
 
-## Current plan (post-v0.1.0, prioritized)
+## Where it stands (v1.2.0)
 
-v0.1.0 publishes signed and notarized installers for macOS (arm64 + Intel),
-Windows, and Linux AppImage (x64 + arm64), and the app now has an in-app
-auto-updater (electron-updater, `src/main/updater.ts` + `UpdateBanner.vue`). The
-four open workstreams, in priority order, each with a concrete first step. None
-forks the engine; each plugs into an existing seam.
+Installers: macOS arm64 (macOS 12 or newer), Windows x64, and Linux AppImage
+(x64 and arm64), with an in-app updater. Each release is built by
+`.github/workflows/release.yml` from a version tag and lands on GitHub as a
+draft to publish by hand. Every installer bundles its Python engine and both
+ONNX models it needs, so the Object scan and the Ciclop scans work offline.
 
-### 1. Reconstruction quality: close loops on the walk-around (core done)
+Scanners and methods:
 
-The default Object scan now runs a two-pass, loop-closed pipeline, fully
-commercial-safe (no new weights): `pose/pose_graph.py` (Open3D `global_optimization`,
-MIT, CPU), `pose/loop_closure.py` (ORB matches between temporally distant
-keyframes, verified with findEssentialMat/recoverPose and a min-inlier gate,
-loop-edge translation scaled to metric via the frozen depth affine), and the
-`orb-pgo` estimator, consumed by `backends/walkaround.py` in two passes: estimate
-optimized poses, then fuse at them through `PosedDepthFrame`/TSDF. MASt3R-SLAM
-stays the documented heavy option (GPU-first, CC-BY-NC weights).
+- **Webcam, Object scan** (the default): masks the object against the empty
+  scene, or with ISNet, takes depth from Depth Anything V2 (or Depth Anything 3
+  when its pack is installed, the machine has a GPU and the camera moves), and
+  fuses the masked views.
+- **Webcam, Depth Anything 3 whole scene and the quick depth snapshot.**
+- **Ciclop**: a turntable scan (the camera pose is fitted to the object's
+  silhouettes, then a visual hull is carved and meshed) and the classic laser
+  scan (calibrated triangulation of both lasers). The board is driven over Web
+  Serial.
+- **Depth cameras**: live capture from an OpenNI2 sensor such as the Orbbec
+  Astra Pro, and imports of Stray Scanner, TUM and ETH3D recordings, fused
+  with measured depth and no model.
 
-Remaining (from the adversarial audit, all lower severity):
+## Open work
 
-- Loop-edge metric fidelity degrades with loop distance: the single frozen depth
-  affine is extrapolated to a temporally distant loop-source frame where Depth
-  Anything V2's per-frame scale can differ, so a distant loop's translation can
-  sit on a slightly different scale than the odometry baselines. Down-weight
-  distant loop edges or re-normalize the loop-source depth scale.
-- `verify_essential`/`recoverPose` use the source frame's intrinsics for both
-  views (correct for the uniform single-camera capture the pose stage assumes;
-  pass the target intrinsics if mixed-resolution captures ever arrive).
-- Scale-drift mitigation (Sim(3) or periodic re-anchoring) and wiring an explicit
-  estimator choice into the UI are the natural follow-ons.
-
-### 2. Packaging and release maturity
-
-Auto-update shipped; the rest is guardrails. The desktop app versions via git
-tags (the vestigial Changesets apparatus is removed; the app is the only
-versioned product). Turn `bundle:python` into a hard health gate. `lib3mf`
-is now decoupled from the `walk`/`depth` extras into an opt-in `color-print`
-extra (the 3MF writer skips with a log when it is absent), so arm64 Linux can
-bundle a working interpreter. Put COOP/COEP behind an explicit opt-in and
-validate the wasm-thread live-depth path on a no-WebGPU target. **First step:**
-make `bundle:python` fail the build when the bundled interpreter health check fails.
-
-### 3. Output paths and package honesty
-
-The Gaussian-splat (`gs_ply`) and COLMAP output paths are wired but unproven, and
-three renderer honesty bugs remain (COLMAP empty-state, gs_ply preview, missing
-point counts). Add a CPU integration test on the Apache-2.0 DA3-BASE checkpoint
-that actually exercises point-cloud + COLMAP export, then fix the renderer gating.
-(The unused `@monoclejs/core` / `mesh-io` libraries are resolved: both are
-removed from the repo; they never sat on the app's Python reconstruction path.)
-**First step:** land the CPU BASE integration test that proves the DA3 export
-API before any UI change.
-
-### 4. New depth inputs behind one seam
-
-Add OpenNI2 depth cameras (Orbbec Astra, Structure) and stereo webcams as new
-backends via a single reusable `PosedDepthBackend` that treats depth as an
-on-disk metric artifact (16-bit mm) alongside RGB, fused through the existing
-`PosedDepthFrame` contract. Stereo webcams are the first shippable input
-(OpenCV `StereoSGBM`, BSD). **First step:** `backends/posed_depth.py` that globs
-`frame_*.png` + sibling metric `depth_*.png`, loads poses from the source, and fuses via
-the existing `integrate_depth_frames` path (mirroring `walkaround.py`).
+- **Hardware checks.** The live depth path is tested on synthetic data; the
+  Astra Pro's color to depth registration uses nominal values and needs a real
+  scan to confirm. The laser scan needs a calibration on a real Ciclop. The
+  turntable fit on the owner's Ciclop found the axis about 9 degrees off
+  vertical; the laser calibration should account for it.
+- **Unreachable code.** The two-pass, loop-closed walk-around (`pose/`,
+  `backends/walkaround.py` second pass, about 1,100 lines of tests) is no longer
+  on any scan path. Remove it or wire it back behind a method.
+- **Test gaps.** The Ciclop driver is tested only against a fake that mirrors
+  it; Vue components have no harness; see
+  [research/full-review-2026-12-10.md](research/full-review-2026-12-10.md)
+  section 5.
+- **Depth Anything 3 pack.** On Windows the pack installs torch from PyPI,
+  which has no GPU build (suspected, not checked). The Large and Giant
+  checkpoints download inside the scan with no progress.
+- **Outputs.** The Gaussian splat and COLMAP outputs of Depth Anything 3 are
+  wired but unproven on real scans.
 
 ## M0: Foundation and running shell (done)
 
@@ -77,7 +56,7 @@ the existing `integrate_depth_frames` path (mirroring `walkaround.py`).
   detection, scan-method picker, supervised sidecar with health handshake.
 - Python sidecar: dependency-free health and backend listing over stdio.
 
-## M1: Markerless depth pipeline (in progress)
+## M1: Markerless depth pipeline (done)
 
 Done:
 
@@ -180,20 +159,21 @@ See [DESIGN.md](DESIGN.md); the audit that drove it is [UX-AUDIT.md](UX-AUDIT.md
 ## M3: Additional methods
 
 - Pose / SLAM: the `poses.json` seam and the MASt3R stub were removed in the
-  overhaul (no backend used them); pose lives with each recipe. Next is the
-  masked PnP tracker in [OVERHAUL-PLAN.md](OVERHAUL-PLAN.md) Phase 3. See
+  overhaul (no backend used them); pose lives with each recipe. See
   [SLAM.md](SLAM.md).
-- Object-sweep masking pass for object-centric scans.
-- Turntable method: WebSerial motor control, known-angle pose, no marker in frame.
-- Marker-mat fallback: ChArUco pose plus silhouette carving for low-end hardware.
+- Object masking for turned-object scans (done: empty-scene difference, ISNet).
+- Turntable method (done: the Ciclop over Web Serial, silhouette pose fit and
+  visual hull, plus the laser scan).
+- Depth cameras (done: OpenNI2 live capture and RGB-D recording imports).
+- Not planned: a marker-mat fallback.
 
 ## M4: Output and polish
 
 - Mesh cleanup: largest-connected-component filter, decimation.
 - Gaussian-splat appearance pass exported next to the mesh.
-- Packaging: signed and notarized macOS arm64 build (done), Linux arm64 AppImage
-  (done), in-app auto-update via electron-updater (done). See the Current plan
-  above for the remaining release-maturity guardrails.
+- Packaging: macOS arm64 build, Linux arm64 AppImage, in-app auto-update via
+  electron-updater, and a release gate that starts the bundled engine (all
+  done).
 
 ## Cross-cutting
 

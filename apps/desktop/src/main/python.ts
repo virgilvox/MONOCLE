@@ -12,7 +12,7 @@ import { join } from 'node:path'
  * In development the order is deliberately flipped to prefer the sidecar's dev
  * virtualenv over the bundled interpreter, because the bundled tree carries only
  * the shippable extras (walk, no torch) while a dev venv typically has the full
- * stack (reconstruct + multiview + slam). Preferring the venv in dev means the
+ * stack (walk + multiview). Preferring the venv in dev means the
  * heavy backends (Depth Anything 3, the walk-around) run under `pnpm dev:desktop`
  * without a manual MONOCLE_PYTHON override.
  *

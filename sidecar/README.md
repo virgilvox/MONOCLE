@@ -21,7 +21,12 @@ and sidecar share one contract.
 monocle_sidecar/
   __main__.py        serve over stdio
   rpc.py             framing + JSON-RPC dispatch
-  server.py          method wiring (health, listBackends, reconstruct, cancel)
+  server.py          method wiring: health, listBackends, reconstruct, prepareMedia,
+                     liveReconstruct, ciclopCalibrate, depthSensors, depthStream,
+                     depthStage, cancel
+  warmup.py          load the live preview's models before the first frame needs them
+  extra_site.py      the DA3 pack's folder, added after the interpreter's own packages
+  progress.py        a job's overall progress, built from its stages
   jobs.py            long requests as cancellable jobs, keyed by the app's jobId
   errors.py          typed failures whose kind reaches the app as error data
   registry.py        loads models.toml, lazy-imports backends
@@ -73,11 +78,27 @@ monocle_sidecar/
                      by the recipe and the live preview
   live.py            DepthRunner, and LiveWalkFusion (the engine before Phase 3,
                      kept as the harness's comparison baseline)
+  media/             a video or photo folder to keyframes: ingest, select, stage
+  ciclop/            the Ciclop scanner
+    calibrate.py     calibration from the captured sweep: camera, platform, laser planes
+    triangulate.py   stripe pixels to points on the object
+    scan.py          a laser scan's point cloud from every step's stripes
+    turntable.py     a turntable scan without the lasers: views at known angles
+    silhouette_fit.py  the platform geometry fitted to the views' silhouettes
+    hull.py          the visual hull and its color from the views
+    turntable_engine.py  TurntableHullFusion, the engine for a turntable scan
+  sensors/           live depth sensors (OpenNI2 over ctypes, a fake for tests)
+    serve.py         the helper process that owns a sensor and streams it
+    registration.py  depth moved into the color camera's pixels
+    stage.py         a sensor's depth written beside each staged color frame
   backends/
     base.py          the Backend interface (+ require_mesh_output guard)
-    depth_anything_v2.py
+    depth_anything_v2.py  the quick depth snapshot: one frame to a mesh
+    walkaround.py    the Object scan, and the turntable and depth camera scans
+    ciclop_laser.py  the Ciclop laser scan
     multiview.py     Depth Anything 3: inference, device, mesh fusion
     da3_outputs.py   native DA3 exports (point cloud, COLMAP, Gaussian splat)
+    synthetic.py     a parametric sphere with no dependencies, for diagnostics
   pose/
     gates.py         the pinned live and offline feature-matching gate sets
   models.toml        backend registry
@@ -94,15 +115,15 @@ python3 -m monocle_sidecar   # then speak framed JSON-RPC on stdin
 The heavy paths need their extras:
 
 ```
-pip install -e '.[depth]'        # onnxruntime monocular depth
-pip install -e '.[reconstruct]'  # torch (MPS) + Open3D fusion
+pip install -e '.[walk]'         # what installers ship: the Object scan and Ciclop
+pip install -e '.[multiview]'    # optional: torch and Depth Anything 3
 pip install -e '.[color-print]'  # optional lib3mf for colored 3MF export
-pip install -e '.[dev]' && pytest
+pip install -e '.[dev]' && pytest -m "not walk"
 ```
 
-For distribution, build a one-directory bundle (PyInstaller or Nuitka) so torch
-and Open3D dylibs stay signed in place rather than re-extracting on each launch.
-`uv` is the recommended dev workflow once available on the machine.
+Installers do not freeze the sidecar. `apps/desktop/scripts/bundle-python.mjs`
+installs it into a relocatable python-build-standalone interpreter that ships
+in the app's resources; see [docs/BUILD.md](../docs/BUILD.md).
 
 ## Reconstruction outputs and device
 

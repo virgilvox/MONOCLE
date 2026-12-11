@@ -281,7 +281,8 @@ export interface MonocleApi {
   da3: {
     /** Current pack state: installed, installing, supported, size, reason. */
     getStatus(): Promise<Da3Status>
-    /** Start (or resume) the download and install. Rejects if unsupported. */
+    /** Start the download and install from scratch (an interrupted install is
+     * not resumed). Rejects if unsupported. */
     install(): Promise<void>
     /** Cancel an in-flight install and clean up the partial download. */
     cancel(): Promise<void>

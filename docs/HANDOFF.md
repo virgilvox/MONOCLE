@@ -460,7 +460,8 @@ The engine is built, measured, and in the app for turned objects. Read
 - `finishing/`: the walk recipe's finish stage now finds the axis the
   cameras circled, crops to a cylinder around it, and cuts the support
   (plate, board, table) before cleanup. No axis (short arc, hand-held
-  wander), no change. `FINISH_VERSION` is 2, so cached finishes rerun.
+  wander), no change. `FINISH_VERSION` was raised then (it is 3 now), so cached
+  finishes rerun.
 - Results: turntables from 0 frames placed to all 36 (mean F tracked 0.83
   exact depth, 0.55 Depth Anything V2); board turntables with empty-scene
   masks 0.99 and 0.44; orbits 0.97 and 0.38. The shipped engine on orbits
@@ -617,12 +618,15 @@ The v1.1.1 hardening pass (four commits on `main`, all verified green):
   rejection from a stopped session cannot tear down a newer one. App.vue was
   split into six composables and the capture store's data tables moved into
   focused lib modules. Progress bars have accessible names and live regions.
-- Model downloads. Every Hugging Face fetch (the DA3 pack, the build-time
-  bundler, dev `fetch:models`) is pinned to a commit SHA with per-file size and
-  sha256, hashed while streaming, and retried with HTTP Range resume; the DA3
-  install marker (v2) records the hashes so a truncated install re-verifies
-  instead of passing an existence check; both pip installs pin
-  `depth-anything-3==0.1.1`.
+- Model downloads. The DA3 pack's weights are pinned to a commit SHA with
+  per-file size and sha256, hashed while streaming, and resumed with HTTP
+  Range; its install marker (v2) records the hashes so a truncated install
+  re-verifies instead of passing an existence check; both pip installs pin
+  `depth-anything-3==0.1.1`. Dev `fetch:models` pins a revision and checks size
+  and sha256, with no retry. The installer's ONNX models (Depth Anything V2 and
+  ISNet) are pinned and hashed by `bundle-python.mjs`, which buffers each file
+  whole. The sidecar's own fallback fetch (`models/weights.py`) pins the same
+  revisions and does not hash.
 - Sidecar. The backend import happens inside the worker thread, so cancel works
   during a heavy first load; liveReconstruct maps Cancelled to -32001 like the
   other handlers; export writers log failures instead of silently dropping
@@ -638,8 +642,9 @@ Runtime-validated on this machine:
 
 - Depth Anything V2 single-view depth to a colored mesh (real ONNX inference).
 - Open3D TSDF fusion and the export matrix (STL, colored PLY, GLB, 3MF).
-- The Depth Anything V2 walk-around (the DEFAULT Object scan) fuses a real
-  capture into a bounded single body. The default path is the greedy
+- The Depth Anything V2 walk-around (the default Object scan until
+  `ObjectScanFusion` replaced it; now the harness's baseline) fused a real
+  capture into a bounded single body. That path is the greedy
   `live.py::LiveWalkFusion` engine: one disparity-to-depth affine calibrated from
   the first placed pair and frozen, each frame tracked against the last placed
   frame, every baseline derived from metric depth (`pose/metric_scale.py`), and
@@ -758,9 +763,10 @@ bundled interpreter's own pip, so wheels match the platform. `support.ts` gates 
 to platforms where torch has a GPU path (Apple Silicon macOS 12.3+, x64 Windows,
 x64 Linux) and pins torch 2.4.1 on macOS 12 and 13 (`torchPins`); elsewhere the
 UI shows a plain reason. `pack.ts` installs, downloads
-weights with progress, and exposes `env()` (PYTHONPATH + MONOCLE_DA3_CKPT, the
-pack placed after the app's own packages so its Open3D never shadows the
-app's); the supervisor takes a per-launch env function and restarts to pick up
+weights with progress, and exposes `env()` (MONOCLE_EXTRA_SITE +
+MONOCLE_DA3_CKPT; the sidecar appends the pack after the app's own packages so
+its Open3D, numpy and OpenCV never shadow the app's, and PYTHONPATH is never
+used); the supervisor takes a per-launch env function and restarts to pick up
 the pack. UI is the `Da3PackPanel`, in Settings under Advanced and in the setup
 when the user picks V3.
 
@@ -837,8 +843,9 @@ the `app://` path traversal, the scan-reset and empty-mesh bugs, the macOS 11-13
 release breakages (Status above), and the garbled Object scan. The Object-scan
 regression is the important recent one: commit 6c66635 had swapped the default
 onto the two-pass `orb_pgo` estimator, which garbled real captures; the fix
-(commit 77174c9) points the default back at the proven `LiveWalkFusion` and
-demotes the two-pass to opt-in. The installer is lean `walk` on every platform
+(commit 77174c9) pointed the default back at the proven `LiveWalkFusion` and
+demoted the two-pass to opt-in. `ObjectScanFusion` has since replaced both as
+the default. The installer is lean `walk` on every platform
 (~680 MB on mac arm64); the DA3 multi-view stack is the on-demand pack, not
 bundled.
 

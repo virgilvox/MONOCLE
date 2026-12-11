@@ -41,7 +41,7 @@ extraResources:
       - '!**/__pycache__/**'
       # torch ships thousands of tiny C++/CUDA headers and a test suite that are
       # dead weight at inference time. Excluding them shrinks the app by tens of
-      # MB and, crucially, keeps macOS code-signing from exhausting the open-file
+      # MB and keeps macOS code-signing from exhausting the open-file
       # limit on that header tree (EMFILE while signing torch/include/ATen/ops).
       - '!**/torch/include/**'
       - '!**/torch/test/**'

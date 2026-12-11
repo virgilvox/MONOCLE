@@ -94,9 +94,10 @@ One self-hosted line set plus a bespoke optical set, all on a 24px grid with a
 
 ## Layout and instrument framing
 
-The sidebar is tiered into a Workflow group, led by a light `WorkflowStepper`
-(preset, camera, capture, reconstruct) that lights the current step, and a
-demoted, collapsible Diagnostics group. The primary action carries the most
+The sidebar shows one workflow step at a time, picked in a light
+`WorkflowStepper`: Scan (camera, what moves, capture or import) and Result
+(build, review, save). A preset with no camera has only Result. Settings sit
+behind the header's Settings button, not in the path. The primary action carries the most
 weight. The camera, live-depth, and 3D surfaces share instrument framing: corner
 brackets, a measured grid, a recessed ground plane, a center reticle, and a
 vignette, so all three read as one viewfinder.
@@ -105,8 +106,10 @@ vignette, so all three read as one viewfinder.
 
 - `:focus-visible` draws one unmistakable ring on every keyboard-focused
   control; mouse clicks do not trigger it.
-- Stage tabs use `role="tab"` and `aria-selected`; the reconstruct progress bar
-  uses `role="progressbar"` with value attributes; disclosures use
+- Stage tabs use `role="tab"` and `aria-selected`. The workflow stepper is a
+  `nav` of buttons with `aria-current="step"` and a spoken state per step.
+  Toggle buttons carry `aria-pressed`. Progress bars use `role="progressbar"`
+  with a name and value attributes; disclosures use
   `aria-expanded` and `aria-controls`.
 - The contrast ladder passes AA at the 11 to 12px sizes the app uses.
 - `prefers-reduced-motion` is honored globally.

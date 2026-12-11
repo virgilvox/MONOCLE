@@ -61,11 +61,9 @@ and the known issues at the end of that file.
   depth snapshot, Object scan (multi-view), and a Synthetic test for checking the
   pipeline. An Advanced disclosure pins the backend, quality, or color without
   leaving the chosen preset.
-- **A considered interface.** A centralized design system gives MONOCLE a
-  precision-optics identity: graphite surfaces, an optical-cyan accent, a brass
-  signature, IBM Plex and Space Mono with tabular figures, a self-hosted icon
-  set with bespoke optical glyphs, and instrument framing on the camera and 3D
-  surfaces. It is documented in [docs/DESIGN.md](docs/DESIGN.md).
+- **One design system.** Colors, type (IBM Plex and Space Mono), spacing and
+  icons come from one set of tokens and a self-hosted icon set, documented in
+  [docs/DESIGN.md](docs/DESIGN.md).
 - **Color and print-ready export.** Vertex color is captured from the frame. The
   sidecar writes STL, colored PLY, GLB (for the viewer and interchange), and 3MF
   for color 3D printing.
@@ -100,7 +98,7 @@ sidecar extras).
 
 ```
 pnpm install
-pnpm build                 # build the libraries
+pnpm build:libs            # build the libraries (pnpm build builds everything)
 pnpm --filter @monoclejs/desktop fetch:models   # live-depth models (needed for the live preview in dev)
 pnpm dev:desktop           # launch the app with hot reload
 ```
@@ -111,12 +109,14 @@ sidecar extras:
 ```
 cd sidecar
 python3 -m venv .venv
-.venv/bin/pip install -e '.[depth]'        # onnxruntime monocular depth
-.venv/bin/pip install -e '.[reconstruct]'  # torch (MPS) + Open3D fusion
+.venv/bin/pip install -e '.[walk,dev]'     # what installers ship: the Object scan and Ciclop
+.venv/bin/pip install -e '.[multiview]'    # optional: torch and Depth Anything 3
 ```
 
-The app's supervisor prefers, in order, a `MONOCLE_PYTHON` override, a bundled
-interpreter, `sidecar/.venv`, then system Python. For a self-contained build that
+The app's supervisor uses a `MONOCLE_PYTHON` override if set. Otherwise a
+packaged app prefers its bundled interpreter, then `sidecar/.venv`; in
+development `sidecar/.venv` comes first, since it usually has more extras than
+the bundle. System Python is the last resort. For a self-contained build that
 needs no local Python, `pnpm --filter @monoclejs/desktop bundle:python` bundles a
 relocatable interpreter with the sidecar installed; see
 [docs/BUILD.md](docs/BUILD.md).

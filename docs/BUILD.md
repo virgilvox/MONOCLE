@@ -32,10 +32,11 @@ builds installers on a matrix:
 | ubuntu-24.04-arm | Linux `.AppImage`, arm64 (Raspberry Pi)      |
 | windows-latest   | Windows NSIS installer, x64                  |
 
-macOS is split into one job per architecture so the `bundle:python` step on each
-runner fetches the matching relocatable interpreter; a single job cannot bundle
-both arm64 and x64 interpreters at once. Each job runs `bundle:python` before
-packaging, so every published installer is self-contained. Builds succeed
+macOS ships arm64 only, from one job. Each job runs `bundle:python` for its own
+platform before packaging, so every published installer is self-contained, and
+then `scripts/check-bundle.py`, which imports the engine's native modules, checks
+the bundled models, and starts the engine once; a broken bundle stops the
+release before anything is published. Builds succeed
 unsigned when no signing secrets are set, so the pipeline works before you have
 certs.
 
@@ -46,8 +47,8 @@ Platform notes worth knowing:
   honor the `--arm64` arch filter, and it derives the package filename from the
   scoped name `@monoclejs/desktop`. AppImage sidesteps all three and runs on
   Debian/Ubuntu and Raspberry Pi.
-- **Linux runners free ~20 GB first.** The bundled torch/DA3 interpreter plus the
-  AppImage staging exceed the runner's default disk, so a step reclaims the
+- **Linux runners free ~20 GB first.** The bundled interpreter plus the AppImage
+  staging can exceed the runner's default disk, so a step reclaims the
   preinstalled Android/dotnet/GHC/CodeQL toolchains before building.
 - **macOS raises the open-file limit** before signing (the interpreter has many
   small files; the default 256 limit hits EMFILE), and a verify step blocks the
@@ -118,20 +119,24 @@ bundle:python`) downloads a [python-build-standalone][pbs] `install_only`
 interpreter for the current platform, verifies its published SHA-256, extracts
 it to `apps/desktop/resources/python`, and `pip install`s the sidecar into it.
 electron-builder copies that tree into the app's resources, and the main process
-prefers it (`src/main/python.ts` resolves, in order: `MONOCLE_PYTHON` override,
-bundled interpreter, dev `.venv`, system Python).
+prefers it (`src/main/python.ts` resolves a `MONOCLE_PYTHON` override first; then
+a packaged app takes the bundled interpreter before a dev `.venv`, while a
+development run takes the `.venv` first; system Python is the last resort).
 
 - The default extra is `walk`: a lean build (~680 MB on macOS arm64) that runs
-  the default Object scan (DA2 depth + visual odometry + Open3D TSDF, no torch)
-  fully offline. The heavy Depth Anything 3 multi-view stack (torch + DA3 weights,
-  ~3 GB) is **not** bundled; the app downloads it on demand into user app-data
-  when the user opts in (`src/main/da3/pack.ts`), which also keeps the installer
-  off the macOS 12 floor since torch's arm64-macOS wheels are macOS 14+ anyway.
+  the Object scan (Depth Anything V2 depth, ISNet masking, Open3D fusion, no
+  torch) and the Ciclop scans offline: both ONNX models ship in the installer,
+  pinned to a revision and hash. The heavy Depth Anything 3 multi-view stack
+  (torch + DA3 weights, ~3 GB) is **not** bundled; the app downloads it on demand
+  into user app-data when the user opts in (`src/main/da3/pack.ts`). It needs
+  macOS 12.3 or newer for the GPU.
   Pass `--extras walk,multiview` to bundle DA3 into the installer instead.
 - The on-demand DA3 pack installs with the bundled interpreter's own pip into
   `<userData>/da3` (macOS `~/Library/Application Support/MONOCLE`, Windows
   `%APPDATA%`, Linux `~/.config`), so wheels match the platform and arch, and the
-  sidecar picks it up via `PYTHONPATH` + `MONOCLE_DA3_CKPT` on its next restart.
+  sidecar picks it up via `MONOCLE_EXTRA_SITE` + `MONOCLE_DA3_CKPT` on its next
+  restart (never `PYTHONPATH`, which would let the pack's copies of numpy and
+  OpenCV shadow the bundled ones).
   The mac entitlements enable `disable-library-validation` so the signed
   interpreter can load those runtime-installed native wheels.
 - When `--extras walk,multiview` is passed, the multi-view install is

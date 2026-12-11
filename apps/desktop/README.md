@@ -17,11 +17,11 @@ Python inference sidecar. Private to the repo, never published.
 ## Security posture
 
 `contextIsolation` and `sandbox` are on, `nodeIntegration` is off, a strict CSP
-is applied to the session, and the permission handler allows only media. The
-camera prompt is driven natively on macOS via `systemPreferences`. Cross-origin
-isolation headers (COOP/COEP) are set on both the packaged `app://` origin and
-the dev server; since every resource is local this is safe, and it lets the
-live-depth wasm path use SharedArrayBuffer threads on machines without WebGPU.
+is applied to the session, and the permission handler allows media, plus Web
+Serial for the app's own origin (the Ciclop board). The camera prompt is driven
+natively on macOS via `systemPreferences`. The renderer is deliberately not
+cross-origin isolated: COOP/COEP broke WebGPU in the depth worker on Apple
+Silicon (see `src/main/window.ts`).
 
 ## Rendering tiers
 
