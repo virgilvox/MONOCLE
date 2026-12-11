@@ -46,25 +46,27 @@ jobs:
         working-directory: sidecar
         run: python -m pytest tests -q
 
+  # Every test, with what installers ship: the walk tier, and the unmarked tests
+  # that need cv2, Open3D or onnxruntime and skip in the bare job above.
   sidecar-walk:
-    name: Sidecar walk tier (synthetic scans)
+    name: Sidecar full suite (walk extra)
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      # The Depth Anything V2 small weights (~100 MB) download once and are
-      # reused across runs.
+      # The Depth Anything V2 small and ISNet weights (~270 MB) download once
+      # and are reused across runs.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: hf-depth-anything-v2-small-onnx-v1
+          key: hf-da2-small-isnet-onnx-v2
       - name: Install the walk extra
         working-directory: sidecar
         run: |
           python -m pip install --upgrade pip
-          python -m pip install ".[walk]" pytest scipy
-      - name: Run the walk tier
+          python -m pip install ".[walk]" pytest
+      - name: Run every test
         working-directory: sidecar
-        run: python -m pytest tests -q -m walk
+        run: python -m pytest tests -q
