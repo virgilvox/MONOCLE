@@ -6,7 +6,8 @@ one frame and one scale, but that scale is not guaranteed metric, so fusion size
 its voxel grid to the batch (see _fuse). This backend is a thin adapter: load
 frames, run the model, wrap each view as a PosedDepthFrame, fuse, and export.
 
-The DA3 weights are CC-BY-NC-4.0, hence commercial_use = false in the registry.
+The default checkpoint, DA3-BASE, is Apache-2.0, hence commercial_use = true in
+the registry. LARGE and GIANT are CC-BY-NC-4.0 and only run when asked for.
 Model code and weights live behind the optional 'reconstruct' extra plus the
 'depth-anything-3' package; until those are present every heavy path raises a
 clear RuntimeError, so the app can still list and select this backend.
@@ -297,7 +298,7 @@ def _load_da3_model(torch: Any, device: str, dtype: str, checkpoint: str | None 
     # cv2's runtime initializes before Open3D's, Open3D's TSDF integration
     # segfaults (OMP #179) the instant it enters a parallel region; pycolmap's
     # duplicate libomp otherwise aborts the process outright (OMP #15). Importing
-    # open3d here -- before the DA3 import drags in cv2 -- pins Open3D's OpenMP
+    # open3d here, before the DA3 import drags in cv2, pins Open3D's OpenMP
     # first so the runtimes coexist, and KMP_DUPLICATE_LIB_OK lets the duplicate
     # libomp load rather than abort. Both env vars must be set before that first
     # OpenMP-bearing import, which is why this sits ahead of the DA3 import.

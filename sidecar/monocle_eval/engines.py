@@ -1,6 +1,7 @@
 """The reconstruction engines the harness compares, built for one fixture.
 
-    walk       LiveWalkFusion, the shipped Object scan
+    walk       LiveWalkFusion, the Object scan engine before ObjectScanFusion
+               replaced it, kept for comparison
     object     ObjectScanFusion with the fixture's true masks: the tracker and
                fusion alone, with perfect segmentation
     object-bg  ObjectScanFusion with masks from the empty-scene frame

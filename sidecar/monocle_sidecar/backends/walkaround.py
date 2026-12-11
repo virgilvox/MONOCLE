@@ -2,14 +2,13 @@
 
 An object scan on the fast, Apache-2.0 depth model. It has two paths:
 
-Default (greedy LiveWalkFusion, the working reference from commit 90f5cd9). Fuse
-the whole capture with the same engine the live preview uses: calibrate one depth
-affine from the first pair that places, freeze it, track each frame against the
-last placed frame, derive every baseline from metric depth, and integrate nothing
-on a tracking failure. A fixed surface then lands at one world position in every
-view and the volume converges to a bounded single body rather than a smear. This
-is the path used unless a caller injects an estimator, because on real captures
-it reconstructs a coherent object where the two-pass path below did not.
+Default: the Object scan recipe (``pipelines/walk.py``), cached fuse, finish
+and export stages. The fuse stage runs the engine ``pipelines/scan_engine``
+picks for how the capture moved: ObjectScanFusion, the same engine as the
+live preview, with Depth Anything 3 in its place for a moving camera when DA3
+can run on a GPU, the RGB-D engine for a depth-camera capture, and the visual
+hull for a Ciclop turntable capture. This is the path used unless a caller
+injects an estimator.
 
 Opt-in two-pass loop-closed (reached only when a caller injects an estimator;
 there is deliberately no request param for it until loop closure is a verified
@@ -97,13 +96,12 @@ class WalkaroundBackend(Backend):
                 "sweep with the camera or the object moving."
             )
 
-        # Default to the proven greedy LiveWalkFusion path. On a real capture it
-        # fuses a bounded single body; the two-pass loop-closed estimator, by
-        # contrast, cascaded to 1-of-50 frames placed and exploded the volume on the
-        # same frames because it restarts tracking from frame 0 against a decoupled
-        # frozen affine. The two-pass path stays reachable only through an injected
-        # estimator. A request param used to select it, but it built the estimator
-        # with loop closure off, so it promised a feature it never ran.
+        # Default to the cached Object scan recipe. The two-pass loop-closed
+        # estimator cascaded to 1-of-50 frames placed and exploded the volume on
+        # a real capture, because it restarts tracking from frame 0 against a
+        # decoupled frozen affine. It stays reachable only through an injected
+        # estimator. A request param used to select it, but it built the
+        # estimator with loop closure off, so it promised a feature it never ran.
         if self._estimator is None:
             cache_dir = Path(params["cacheDir"]) if params.get("cacheDir") else None
             return self._reconstruct_live(
@@ -135,9 +133,8 @@ class WalkaroundBackend(Backend):
         motion=DEFAULT_MOTION,
         depth_model=DEFAULT_DEPTH_MODEL,
     ) -> dict[str, Any]:
-        """Run the cached stages (``pipelines/walk.py``) with the engine for
-        ``motion``: LiveWalkFusion for a moving camera (the working reference
-        from commit 90f5cd9), ObjectScanFusion for a turned object."""
+        """Run the cached stages (``pipelines/walk.py``) with the engine
+        ``pipelines/scan_engine`` picks for ``motion`` and the capture."""
         from ..pipelines.walk import run_walk_recipe
 
         return run_walk_recipe(

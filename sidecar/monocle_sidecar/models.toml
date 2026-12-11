@@ -31,12 +31,12 @@ dtype = "fp16"
 id = "depth-anything-v2-walk"
 label = "Depth Anything V2 (walk-around)"
 module = "monocle_sidecar.backends.walkaround:WalkaroundBackend"
-# Two-pass object scan: the orb-pgo estimator recovers loop-closed camera poses
-# (ORB VO plus loop closure and global pose-graph optimization), then per keyframe
-# a Depth Anything V2 depth is fused into a TSDF at the optimized pose. Apache
-# weights; scale is still monocular (arbitrary absolute unit), but a revisited
-# viewpoint now closes instead of drifting open. Needs the depth extra plus Open3D
-# from the reconstruct extra.
+# The Object scan: cached fuse, finish and export stages (pipelines/walk.py).
+# The fuse engine follows the capture (pipelines/scan_engine.py): ObjectScanFusion
+# on Depth Anything V2 depth, Depth Anything 3 for a moving camera when it can
+# run on a GPU, the RGB-D engine for a depth camera, the visual hull for a Ciclop
+# turntable. Apache weights on the default path. Needs the walk extra; the DA3
+# path also needs the Depth Anything 3 pack.
 license = "Apache-2.0"
 commercial_use = true
 mono = true

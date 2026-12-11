@@ -12,7 +12,9 @@ the masks come from, and the empty-scene frames when they are the source; ``fini
 quality tier. Asking again at another quality reruns only finish
 and export; reconstructing the same frames twice reruns only export. With a
 cache folder the per-frame depth is cached as well (see ``live.DepthRunner``),
-so a live scan's depth carries over to the Object scan run after it.
+so a fuse that runs again on the same frames skips the depth model. A live
+scan's depth does not carry over: the preview runs the model at a smaller
+input, which is part of the key.
 
 Without a cache folder every stage runs in a temporary one that is removed at
 the end, so callers that inject their own engine (the evaluation harness feeds

@@ -59,9 +59,11 @@ class DepthRunner:
     here would be the very inconsistency that garbled fusion.
 
     With ``cache_dir``, each frame's grid disparity is stored under a key built
-    from its pixels, the model, and the grid size. A live scan and the Object
-    scan run after it on the same session share that folder, so the final
-    reconstruction does not run the model again on frames live already saw.
+    from its pixels, the model, its input size, and the grid size. A live scan
+    and the Object scan share the session's folder but not its entries: the
+    live preview runs the model at a smaller input (``LIVE_INPUT_SIZE``), so
+    the final scan computes its own depth. What the cache saves is a fuse that
+    runs again on the same frames, after a cancel or with other settings.
     """
 
     def __init__(
