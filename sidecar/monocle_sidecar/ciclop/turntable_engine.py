@@ -75,7 +75,10 @@ class TurntableHullFusion:
             )
         height, width = self._rgbs[0].shape[:2]
         calibration = self._record.calibration
-        measured = calibration is not None and calibration.source != "nominal"
+        # Only the chessboard sweep measures the camera and platform; an
+        # empty-platform calibration fits the lasers alone, so its geometry is
+        # still searched from the views.
+        measured = calibration is not None and calibration.measured
         base = geometry_from_calibration(calibration if measured else nominal(width, height), width, height)
         report(0.05, "fitting the platform to the views")
         geometry = fit_geometry(base, self._masks, self._angles, search=not measured)

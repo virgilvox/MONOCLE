@@ -56,8 +56,7 @@ def box_masks(geometry) -> list[np.ndarray]:
 
 
 def needs_hull_libraries() -> None:
-    """The hull is carved with scipy and meshed with Open3D, both extras."""
-    pytest.importorskip("scipy")
+    """The hull is carved and meshed with Open3D (no scipy: installers lack it)."""
     pytest.importorskip("open3d")
 
 
@@ -183,3 +182,36 @@ def test_a_turned_object_with_an_angle_record_runs_the_turntable_engine(tmp_path
     write_record(tmp_path, ANGLES)
     assert engine_kind("object", tmp_path, "auto") == "turntable"
     assert engine_kind("camera", tmp_path, "auto") != "turntable"
+
+
+@pytest.mark.parametrize(("source", "searched"), [("chessboard", False), ("empty-platform", True)])
+def test_only_a_chessboard_calibration_skips_the_geometry_search(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str, searched: bool
+) -> None:
+    from monocle_sidecar.ciclop import turntable_engine
+    from monocle_sidecar.ciclop.calibration import nominal, to_json
+
+    calibration = to_json(nominal(WIDTH, HEIGHT))
+    calibration["source"] = source
+    write_record(tmp_path, ANGLES, calibration)
+    seen: list[bool] = []
+
+    class Stop(Exception):
+        pass
+
+    def fake_fit(base, masks, angles, *, search):
+        seen.append(search)
+        raise Stop
+
+    monkeypatch.setattr(turntable_engine, "fit_geometry", fake_fit)
+    masks = box_masks(truth())
+    engine = turntable_engine.TurntableHullFusion(tmp_path, lambda path, _rgb: masks[0])
+    for index in range(len(ANGLES)):
+        path = tmp_path / f"frame_{index:05d}.png"
+        cv2 = pytest.importorskip("cv2")
+        cv2.imwrite(str(path), np.zeros((HEIGHT, WIDTH, 3), np.uint8))
+        engine.add_frame(path)
+    with pytest.raises(Stop):
+        engine.finish()
+    assert seen == [searched]
+

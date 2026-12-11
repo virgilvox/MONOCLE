@@ -460,7 +460,7 @@ The engine is built, measured, and in the app for turned objects. Read
 - `finishing/`: the walk recipe's finish stage now finds the axis the
   cameras circled, crops to a cylinder around it, and cuts the support
   (plate, board, table) before cleanup. No axis (short arc, hand-held
-  wander), no change. `FINISH_VERSION` was raised then (it is 3 now), so cached
+  wander), no change. `FINISH_VERSION` was raised then (it has been raised since), so cached
   finishes rerun.
 - Results: turntables from 0 frames placed to all 36 (mean F tracked 0.83
   exact depth, 0.55 Depth Anything V2); board turntables with empty-scene
@@ -817,10 +817,11 @@ monocle-scan-*/frames` for reproducing a scan without a webcam.
 
 - `pnpm typecheck` / `pnpm test` / `pnpm exec prettier --check .` across the
   workspace. Sidecar from `sidecar/`:
-  `.venv/bin/python -m pytest -q -m "not walk and not slow"`. There is no
-  `slow` marker, and unmarked tests still load Depth Anything V2 and ISNet
-  (Core ML compiles), so this tier is not light: run it alone, never next to
-  another model job or a big build on this machine.
+  `.venv/bin/python -m pytest -q -m "not walk and not slow"`. Markers are
+  strict: `walk` runs the Object scan end to end on synthetic fixtures, `slow`
+  loads real Depth Anything V2 or ISNet weights (see sidecar/README.md). Run
+  any sidecar tier alone on this machine, never next to another model job or a
+  big build.
   As of 2026-12-10: desktop 289 tests, protocol 11, sidecar fast tier 449.
 - `.github/workflows/ci.yml` runs typecheck/test/format/build on push and PR.
 - `.github/workflows/release.yml` builds installers for macOS (Apple Silicon
