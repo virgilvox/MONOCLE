@@ -23,6 +23,7 @@ def _write_frame(path, rng):
     Image.fromarray(array).save(path)
 
 
+@pytest.mark.slow
 def test_live_walk_fusion_forms_a_growing_mesh(tmp_path):
     pytest.importorskip("cv2")
     pytest.importorskip("open3d")

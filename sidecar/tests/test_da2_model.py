@@ -53,6 +53,7 @@ def test_the_model_loads_once_per_process(monkeypatch, tmp_path: Path):
     assert built == [str(weights)]
 
 
+@pytest.mark.slow
 def test_disparity_matches_the_frame_size():
     pytest.importorskip("onnxruntime")
     pytest.importorskip("PIL")

@@ -112,6 +112,10 @@ build-backend = "hatchling.build"
 packages = ["monocle_sidecar"]
 
 [tool.pytest.ini_options]
+# A mistyped marker is an error, not a warning, so a heavy test cannot slip
+# into the fast tier by a typo.
+addopts = "--strict-markers"
 markers = [
   "walk: runs the default recipe end to end on synthetic fixtures (needs the walk extra; DA2 tests also need the model weights)",
+  "slow: loads real model weights (Depth Anything V2, ISNet) or runs a real engine on them; skipped when the weights are absent",
 ]

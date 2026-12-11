@@ -44,8 +44,7 @@ def truth():
 
 
 def box_masks(geometry) -> list[np.ndarray]:
-    import cv2
-
+    cv2 = pytest.importorskip("cv2")
     masks = []
     for angle in ANGLES:
         u, v, _ = geometry.project(BOX, angle)
@@ -54,6 +53,12 @@ def box_masks(geometry) -> list[np.ndarray]:
         cv2.fillConvexPoly(mask, cv2.convexHull(corners), 1)
         masks.append(mask.astype(bool))
     return masks
+
+
+def needs_hull_libraries() -> None:
+    """The hull is carved with scipy and meshed with Open3D, both extras."""
+    pytest.importorskip("scipy")
+    pytest.importorskip("open3d")
 
 
 def write_record(folder: Path, angles, calibration=None) -> None:
@@ -113,6 +118,7 @@ def test_a_measured_calibration_only_chooses_the_direction() -> None:
 
 
 def test_the_hull_of_the_box_has_its_size() -> None:
+    needs_hull_libraries()
     geometry = truth()
     occupancy, grid = visual_hull(box_masks(geometry), ANGLES, geometry, voxel_mm=2.0)
     points = grid.at(np.argwhere(occupancy))
@@ -124,6 +130,7 @@ def test_the_hull_of_the_box_has_its_size() -> None:
 
 
 def test_an_empty_hull_has_no_surface() -> None:
+    needs_hull_libraries()
     geometry = stock()
     occupancy, grid = visual_hull([np.zeros((HEIGHT, WIDTH), bool)] * 3, ANGLES[:3], geometry, voxel_mm=4.0)
     assert not occupancy.any()
@@ -131,6 +138,7 @@ def test_an_empty_hull_has_no_surface() -> None:
 
 
 def test_the_engine_places_every_view_and_meshes_the_object(tmp_path: Path) -> None:
+    needs_hull_libraries()
     from PIL import Image
 
     from monocle_sidecar.ciclop.turntable_engine import TurntableHullFusion

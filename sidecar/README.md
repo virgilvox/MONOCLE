@@ -118,12 +118,28 @@ The heavy paths need their extras:
 pip install -e '.[walk]'         # what installers ship: the Object scan and Ciclop
 pip install -e '.[multiview]'    # optional: torch and Depth Anything 3
 pip install -e '.[color-print]'  # optional lib3mf for colored 3MF export
-pip install -e '.[dev]' && pytest -m "not walk"
+pip install -e '.[dev]' && pytest -m "not walk and not slow"
 ```
 
 Installers do not freeze the sidecar. `apps/desktop/scripts/bundle-python.mjs`
 installs it into a relocatable python-build-standalone interpreter that ships
 in the app's resources; see [docs/BUILD.md](../docs/BUILD.md).
+
+## Tests
+
+The suite has three tiers, chosen with markers (unknown markers are an error):
+
+```
+pytest -m "not walk and not slow"   # fast: pure logic, fakes, synthetic data
+pytest -m walk                      # the Object scan end to end on synthetic fixtures
+pytest -m slow                      # loads real Depth Anything V2 or ISNet weights
+```
+
+The fast tier runs with only pytest, numpy and Pillow installed. A test that
+needs OpenCV, Open3D, onnxruntime or scipy skips itself when the library is
+missing, so install the walk extra (and scipy) to run all of it. `slow` tests
+also skip when the weights are not cached; on a small machine run them on
+their own, since each one holds a model in memory.
 
 ## Reconstruction outputs and device
 

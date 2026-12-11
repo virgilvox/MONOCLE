@@ -188,6 +188,7 @@ def test_two_pass_backend_raises_when_scale_uncalibratable(tmp_path):
         )
 
 
+@pytest.mark.slow
 def test_walkaround_backend_produces_a_mesh(tmp_path):
     pytest.importorskip("cv2")
     pytest.importorskip("open3d")
