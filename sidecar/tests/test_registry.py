@@ -11,10 +11,14 @@ from monocle_sidecar import registry as registry_module
 from monocle_sidecar.registry import Registry
 
 
-def test_unknown_backend_raises_with_the_id_named() -> None:
+def test_unknown_backend_is_invalid_params_with_the_id_named() -> None:
+    from monocle_sidecar.errors import InvalidParams, error_kind
+
     registry = Registry.load()
-    with pytest.raises(KeyError, match="unknown backend: nope"):
-        registry.instantiate("nope")
+    for lookup in (registry.instantiate, registry.config):
+        with pytest.raises(InvalidParams, match="unknown backend: nope") as raised:
+            lookup("nope")
+        assert error_kind(raised.value) == "invalid-params"
 
 
 def test_instantiate_caches_one_instance_per_backend() -> None:

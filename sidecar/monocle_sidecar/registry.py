@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .backends.base import Backend, BackendConfig, backend_info
+from .errors import InvalidParams
 
 _MODELS_FILE = Path(__file__).with_name("models.toml")
 
@@ -32,10 +33,12 @@ class Registry:
         return cls(configs)
 
     def config(self, backend_id: str) -> BackendConfig:
-        """The parsed config for one backend. Raises KeyError for an unknown id."""
+        """The parsed config for one backend. Raises InvalidParams for an
+        unknown id, so the app is told it asked for something that does not
+        exist rather than shown an internal error."""
         config = self._configs.get(backend_id)
         if config is None:
-            raise KeyError(f"unknown backend: {backend_id}")
+            raise InvalidParams(f"unknown backend: {backend_id}")
         return config
 
     def describe_all(self) -> list[dict[str, Any]]:
@@ -45,10 +48,7 @@ class Registry:
         with self._instances_lock:
             if backend_id in self._instances:
                 return self._instances[backend_id]
-            config = self._configs.get(backend_id)
-            if config is None:
-                raise KeyError(f"unknown backend: {backend_id}")
-            backend = _import_backend(config)
+            backend = _import_backend(self.config(backend_id))
             self._instances[backend_id] = backend
             return backend
 
