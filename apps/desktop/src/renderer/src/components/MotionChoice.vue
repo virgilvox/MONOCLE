@@ -62,6 +62,8 @@ const OPTIONS: { id: CaptureMotion; label: string; hint: string; icon: IconName 
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  /* Top-aligned, so cards of different heights line up their titles. */
+  justify-content: flex-start;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border: var(--stroke-1) solid var(--line);
