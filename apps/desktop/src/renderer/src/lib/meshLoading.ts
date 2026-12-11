@@ -46,12 +46,18 @@ export function loadMeshArtifact(
   ) as ArrayBuffer
 
   if (format === 'glb') {
-    new GLTFLoader().parse(
-      buffer,
-      '',
-      (gltf) => handlers.onLoad({ mesh: gltf.scene, points: null }),
-      () => handlers.onError(),
-    )
+    try {
+      new GLTFLoader().parse(
+        buffer,
+        '',
+        (gltf) => handlers.onLoad({ mesh: gltf.scene, points: null }),
+        () => handlers.onError(),
+      )
+    } catch {
+      // Bytes without the glTF magic are read as JSON, which throws here
+      // rather than reaching the error callback.
+      handlers.onError()
+    }
     return
   }
 
