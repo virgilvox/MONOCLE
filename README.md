@@ -41,9 +41,10 @@ and the known issues at the end of that file.
 
 ## Screenshots
 
-| Capture                                         | 3D preview                                     |
-| ----------------------------------------------- | ---------------------------------------------- |
-| ![Capture view](docs/screenshots/02-camera.png) | ![3D preview](docs/screenshots/01-preview.png) |
+| Capture                                         | 3D preview                                        |
+| ----------------------------------------------- | ------------------------------------------------- |
+| ![Capture view](docs/screenshots/02-camera.png) | ![3D preview](docs/screenshots/01-preview.png)    |
+| ![First launch](docs/screenshots/00-setup.png)  | ![Ciclop scanner](docs/screenshots/04-ciclop.png) |
 
 ## Features
 

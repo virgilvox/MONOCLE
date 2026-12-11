@@ -59,8 +59,11 @@ await step('finish setup', () =>
   page.getByRole('button', { name: /start scanning/i }).click({ timeout: 6000 }),
 )
 
+// Finishing setup starts the camera; start it here only if that did not.
 await step('start camera', async () => {
-  await page.getByRole('button', { name: /start camera/i }).click({ timeout: 6000 })
+  await page.waitForTimeout(1500)
+  const start = page.getByRole('button', { name: /start camera/i })
+  if (await start.isVisible()) await start.click({ timeout: 6000 })
   await page.waitForTimeout(2500)
 })
 
@@ -99,6 +102,25 @@ await step('open live depth tab', async () => {
   await page.waitForTimeout(13000)
 })
 await shot('03-live-depth.png')
+
+// The Ciclop scanner, with the simulated board standing in for the hardware
+// (see CiclopBoard.vue: the flag shows Simulate a board in a packaged build).
+await step('ciclop', async () => {
+  await page.evaluate(() => localStorage.setItem('monocle.ciclop.simulate', '1'))
+  await page.reload()
+  await page.waitForTimeout(2000)
+  await tab('Camera').click({ timeout: 5000 })
+  await page.getByRole('button', { name: /^change$/i }).click({ timeout: 5000 })
+  await page.getByRole('radio', { name: /ciclop/i }).click({ timeout: 5000 })
+  await page.getByRole('radio', { name: /turntable with ai depth/i }).click({ timeout: 5000 })
+  await page.getByRole('button', { name: /^(done|start scanning)$/i }).click({ timeout: 5000 })
+  await page.getByRole('button', { name: /simulate a board/i }).click({ timeout: 5000 })
+  await page.getByText(/simulated board/i).waitFor({ timeout: 10000 })
+  const start = page.getByRole('button', { name: /^start camera$/i })
+  if (await start.isVisible()) await start.click()
+  await page.waitForTimeout(1500)
+})
+await shot('04-ciclop.png')
 
 await app.close()
 await rm(userData, { recursive: true, force: true })
