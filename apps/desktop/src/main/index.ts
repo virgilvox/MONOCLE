@@ -6,7 +6,7 @@ import { app, BrowserWindow, net, protocol } from 'electron'
 import { Da3Pack } from './da3/pack'
 import { registerIpc } from './ipc'
 import { installPermissionHandler } from './permissions'
-import { installSerialSupport } from './serial'
+import { disableBluetoothSerial, installSerialSupport } from './serial'
 import { resolvePython } from './python'
 import type { SessionManager } from './session'
 import { SidecarSupervisor } from './sidecar'
@@ -19,6 +19,8 @@ import { APP_SCHEME, applyContentSecurityPolicy, createMainWindow } from './wind
 if (!app.isPackaged && process.env.MONOCLE_USER_DATA) {
   app.setPath('userData', process.env.MONOCLE_USER_DATA)
 }
+
+disableBluetoothSerial()
 
 // Register the app:// scheme as a standard, secure, fetch-capable origin. This
 // must run before the app is ready. In a packaged build the renderer is served

@@ -1,7 +1,7 @@
-import { session, type SerialPort, type WebContents } from 'electron'
+import { app, session, type SerialPort, type WebContents } from 'electron'
 import { Channel, type SerialPortOption } from '../shared/ipc'
 import { handleTrusted, isTrustedSenderUrl } from './ipcGuard'
-import { choosePort, portLabel } from './serialPorts'
+import { BLUETOOTH_SERIAL_FEATURE, choosePort, portLabel, withDisabledFeature } from './serialPorts'
 
 /**
  * Web Serial for the Ciclop board. Chromium asks the embedder which port a
@@ -12,6 +12,15 @@ import { choosePort, portLabel } from './serialPorts'
  * Only the app's own renderer may use serial at all, through the permission
  * and device handlers below.
  */
+/** Keep Web Serial to USB ports. Must run before the app is ready. */
+export function disableBluetoothSerial(): void {
+  const current = app.commandLine.getSwitchValue('disable-features')
+  app.commandLine.appendSwitch(
+    'disable-features',
+    withDisabledFeature(current, BLUETOOTH_SERIAL_FEATURE),
+  )
+}
+
 export function installSerialSupport(): void {
   const ses = session.defaultSession
   let pending: ((portId: string) => void) | null = null

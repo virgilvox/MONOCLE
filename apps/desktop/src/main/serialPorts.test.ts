@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { choosePort, portLabel, type PortInfo } from './serialPorts'
+import {
+  BLUETOOTH_SERIAL_FEATURE,
+  choosePort,
+  portLabel,
+  withDisabledFeature,
+  type PortInfo,
+} from './serialPorts'
 
 const bluetooth: PortInfo = { portId: 'bt', portName: 'cu.Bluetooth-Incoming-Port' }
 const ftdi: PortInfo = {
@@ -36,5 +42,16 @@ describe('portLabel', () => {
     expect(portLabel(uno)).toBe('cu.usbmodem1 (Arduino)')
     expect(portLabel(ftdi)).toBe('FT231X USB UART (FTDI)')
     expect(portLabel(bluetooth)).toBe('cu.Bluetooth-Incoming-Port')
+  })
+})
+
+describe('withDisabledFeature', () => {
+  it('adds the feature to an empty switch', () => {
+    expect(withDisabledFeature('', BLUETOOTH_SERIAL_FEATURE)).toBe(BLUETOOTH_SERIAL_FEATURE)
+  })
+
+  it('keeps features already disabled and does not repeat one', () => {
+    expect(withDisabledFeature('A, B', 'C')).toBe('A,B,C')
+    expect(withDisabledFeature('A,C', 'C')).toBe('A,C')
   })
 })

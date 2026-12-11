@@ -64,6 +64,9 @@ mac:
   extendInfo:
     NSCameraUsageDescription: MONOCLE uses your camera to capture frames for 3D scanning.
     NSMicrophoneUsageDescription: MONOCLE does not record audio; this is present only for capture APIs.
+    # Web Serial's Bluetooth listing is switched off (main/serial.ts). This key
+    # keeps macOS from killing the app if anything still asks for Bluetooth.
+    NSBluetoothAlwaysUsageDescription: MONOCLE only talks to scanners over USB and does not use Bluetooth.
   # No arch list: the arch comes from the electron-builder CLI flag, so each CI
   # job builds only the arch whose Python interpreter bundle:python staged on
   # that runner. Hardcoding [arm64, x64] here made the Apple Silicon job also

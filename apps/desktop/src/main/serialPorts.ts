@@ -59,3 +59,21 @@ export function portLabel(port: PortInfo): string {
   const name = port.displayName || port.portName
   return vendor && !name.includes(vendor) ? `${name} (${vendor})` : name
 }
+
+/**
+ * The Chromium feature that makes Web Serial list Bluetooth serial devices.
+ * Listing them starts a Bluetooth inquiry, and on macOS an app without a
+ * Bluetooth usage description is killed by the privacy system the moment that
+ * happens (the Ciclop Connect crash). The Ciclop is USB only, so it is off.
+ */
+export const BLUETOOTH_SERIAL_FEATURE = 'EnableBluetoothSerialPortProfileInSerialApi'
+
+/** The `disable-features` value with `feature` added to what is already there. */
+export function withDisabledFeature(current: string, feature: string): string {
+  const features = current
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+  if (!features.includes(feature)) features.push(feature)
+  return features.join(',')
+}
