@@ -80,7 +80,7 @@ class ObjectScanFusion:
         import cv2
 
         if depth_runner is None:
-            from ..live import DepthRunner
+            from ..depth_runner import DepthRunner
 
             depth_runner = DepthRunner(frames_dir=frames_dir)
         track_masked = track_on == "object" and mask_provider is not None

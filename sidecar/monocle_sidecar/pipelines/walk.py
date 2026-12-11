@@ -11,7 +11,7 @@
 the masks come from, and the empty-scene frames when they are the source; ``finish`` by the fuse key and the
 quality tier. Asking again at another quality reruns only finish
 and export; reconstructing the same frames twice reruns only export. With a
-cache folder the per-frame depth is cached as well (see ``live.DepthRunner``),
+cache folder the per-frame depth is cached as well (see ``depth_runner.DepthRunner``),
 so a fuse that runs again on the same frames skips the depth model. A live
 scan's depth does not carry over: the preview runs the model at a smaller
 input, which is part of the key.
@@ -134,7 +134,7 @@ def _cache_root(cache_dir: Path | None):
 
 def _default_engine(depth_cache: Path | None, motion: str, depth_model: str) -> EngineFactory:
     def build(frames_dir: Path) -> Any:
-        from ..live import DepthRunner
+        from ..depth_runner import DepthRunner
         from .scan_engine import engine_kind
 
         # Only the object-scan engine runs Depth Anything V2. Building its

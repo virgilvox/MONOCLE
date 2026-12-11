@@ -142,7 +142,7 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
 
     Returns a summary when the app cancels (which ends a live scan).
     """
-    from .live import DepthRunner
+    from .depth_runner import DepthRunner
     from .outputs.mesh_export import write_preview
     from .pipelines.scan_engine import PreviewThrottle, build_engine, require_motion
 

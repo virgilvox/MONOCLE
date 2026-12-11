@@ -254,7 +254,7 @@ class OrbPgoPoseEstimator(PoseEstimator):
         return disparities
 
     def _make_depth_runner(self, frames: Sequence[FrameRef]):
-        from ..live import DepthRunner
+        from ..depth_runner import DepthRunner
 
         frames_dir = Path(frames[0].image).parent
         return DepthRunner(frames_dir=frames_dir)

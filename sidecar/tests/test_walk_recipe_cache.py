@@ -64,7 +64,8 @@ def test_a_new_quality_reruns_only_finish_and_export(frames, tmp_path, monkeypat
 
 
 def test_live_depth_carries_over_to_the_object_scan(frames, tmp_path, monkeypatch):
-    from monocle_sidecar.live import DepthRunner, LiveWalkFusion
+    from monocle_sidecar.depth_runner import DepthRunner
+    from monocle_sidecar.live import LiveWalkFusion
     from monocle_sidecar.models.depth import da2_onnx
 
     cache = tmp_path / "cache"

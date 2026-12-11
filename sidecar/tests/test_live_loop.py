@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from monocle_sidecar import live, server
+from monocle_sidecar import depth_runner, server
 from monocle_sidecar.tracking import object_fusion
 from monocle_sidecar.outputs import mesh_export
 
@@ -36,7 +36,7 @@ def _stage(frames: Path, index: int) -> None:
 
 def test_frames_landing_out_of_order_are_all_fused(monkeypatch, tmp_path):
     monkeypatch.setattr(object_fusion, "ObjectScanFusion", _FakeFusion)
-    monkeypatch.setattr(live, "DepthRunner", lambda **_kwargs: None)
+    monkeypatch.setattr(depth_runner, "DepthRunner", lambda **_kwargs: None)
     monkeypatch.setattr(mesh_export, "write_preview", lambda mesh, path: path.write_text("ply"))
     monkeypatch.setattr(server.time, "sleep", lambda _s: None)
     frames = tmp_path / "frames"
@@ -65,7 +65,7 @@ def test_frames_landing_out_of_order_are_all_fused(monkeypatch, tmp_path):
 
 def test_a_partial_staging_file_is_not_a_frame(monkeypatch, tmp_path):
     monkeypatch.setattr(object_fusion, "ObjectScanFusion", _FakeFusion)
-    monkeypatch.setattr(live, "DepthRunner", lambda **_kwargs: None)
+    monkeypatch.setattr(depth_runner, "DepthRunner", lambda **_kwargs: None)
     monkeypatch.setattr(mesh_export, "write_preview", lambda mesh, path: path.write_text("ply"))
     monkeypatch.setattr(server.time, "sleep", lambda _s: None)
     frames = tmp_path / "frames"
@@ -86,7 +86,7 @@ def test_the_live_preview_runs_depth_at_the_smaller_input(monkeypatch, tmp_path)
 
     asked: list[dict] = []
     monkeypatch.setattr(object_fusion, "ObjectScanFusion", _FakeFusion)
-    monkeypatch.setattr(live, "DepthRunner", lambda **kwargs: asked.append(kwargs))
+    monkeypatch.setattr(depth_runner, "DepthRunner", lambda **kwargs: asked.append(kwargs))
     monkeypatch.setattr(mesh_export, "write_preview", lambda mesh, path: path.write_text("ply"))
     monkeypatch.setattr(server.time, "sleep", lambda _s: None)
     frames = tmp_path / "frames"

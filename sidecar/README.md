@@ -76,8 +76,9 @@ monocle_sidecar/
     walk.py          the Object scan recipe: fuse, finish, export as cached stages
     scan_engine.py   the fusion engine for what moved (camera or object), shared
                      by the recipe and the live preview
-  live.py            DepthRunner, and LiveWalkFusion (the engine before Phase 3,
-                     kept as the harness's comparison baseline)
+  depth_runner.py    DepthRunner: per-frame Depth Anything V2 disparity on the fusion grid
+  live.py            LiveWalkFusion (the engine before Phase 3, kept as the
+                     harness's comparison baseline)
   media/             a video or photo folder to keyframes: ingest, select, stage
   ciclop/            the Ciclop scanner
     calibrate.py     calibration from the captured sweep: camera, platform, laser planes

@@ -41,7 +41,7 @@ def run_fixture(
             recorded then excludes inference for every run after the first.
     """
     from monocle_sidecar.backends.walkaround import WalkaroundBackend
-    from monocle_sidecar.live import DepthRunner
+    from monocle_sidecar.depth_runner import DepthRunner
     from monocle_sidecar.registry import Registry
 
     if depth not in DEPTH_SOURCES:

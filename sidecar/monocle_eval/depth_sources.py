@@ -1,7 +1,7 @@
 """Depth runners the evaluation plugs into the live fusion engine.
 
 ``LiveWalkFusion`` takes any object with ``run(image) -> (disparity, rgb, intr)``
-(see ``monocle_sidecar.live.DepthRunner``). Two stand-ins live here:
+(see ``monocle_sidecar.depth_runner.DepthRunner``). Two stand-ins live here:
 
 * ``GroundTruthDepth`` returns the fixture's exact inverse depth. Running the
   recipe with it isolates tracking and fusion from depth-model error.
@@ -23,7 +23,7 @@ import numpy as np
 from .fixtures import Fixture
 
 # The live engine samples depth and color at a bounded working size. These match
-# monocle_sidecar.live.DepthRunner so ground truth lands on the same grid.
+# monocle_sidecar.depth_runner.DepthRunner so ground truth lands on the same grid.
 MESH_MAX_DIM = 224
 # Disparity given to pixels with no surface: far enough that the engine's depth
 # window (at most 2 m after its scale normalization) always discards them.
