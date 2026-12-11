@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import Icon from './Icon.vue'
 import type { IconName } from './icons/registry'
+import type { ViewerBackground, ViewMode } from '../lib/viewer/meshScene'
 
-export type ViewMode = 'shaded' | 'wireframe' | 'points'
-export type ViewerBackground = 'dark' | 'light'
+export type { ViewerBackground, ViewMode }
 
 const props = defineProps<{
   mode: ViewMode
