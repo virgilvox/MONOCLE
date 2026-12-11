@@ -1,7 +1,7 @@
 {
   "name": "@monoclejs/fusion",
   "version": "0.1.0",
-  "description": "Real-time depth fusion for MONOCLE: SDF camera tracking and a TSDF volume, as a CPU reference and WebGPU kernels.",
+  "description": "Real-time depth fusion for MONOCLE: a TSDF volume, poses from known sources, and opt-in SDF tracking, as a CPU reference and WebGPU kernels.",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -14,6 +14,11 @@
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js",
       "require": "./dist/testing/index.cjs"
+    },
+    "./gpu": {
+      "types": "./dist/gpu/index.d.ts",
+      "import": "./dist/gpu/index.js",
+      "require": "./dist/gpu/index.cjs"
     }
   },
   "main": "./dist/index.cjs",

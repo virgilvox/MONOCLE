@@ -111,24 +111,24 @@ itself (`sensors/serve.py`, `wire.py`, `openni2.py`, `fake.py`) stays as is.
 
 `packages/fusion/src`, one responsibility per module:
 
-| Module                                                                  | What it does                                                                     | Status                            |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------- |
-| `math/mat4`, `math/se3`                                                 | column-major rigid poses, SE(3) exponential, axis rotations                      | done                              |
-| `math/eigen`, `math/normalEquations`                                    | symmetric eigen, packed 6x6 normal equations, Cholesky                           | done                              |
-| `camera/intrinsics`, `camera/depthImage`                                | pinholes per pyramid level, metres from raw depth                                | done                              |
-| `camera/preprocess`                                                     | bilateral filter, depth-edge removal, pyramid                                    | done, retune to the notes' values |
-| `camera/noise`, `camera/normals`                                        | Nguyen axial and lateral noise, normals and incidence                            | done                              |
-| `volume/grid`, `volume/tsdfVolume`, `volume/weights`, `volume/sampling` | dense TSDF, noise-weighted integrate, bilinear depth lookup, trilinear sampling  | done                              |
-| `mesh/surfaceNets`                                                      | closed, outward-facing mesh from the TSDF                                        | done                              |
-| `raycast/raycast`                                                       | shaded preview image                                                             | done                              |
-| `pose/turntable`                                                        | pose from motor angle, cylinder crop                                             | done                              |
-| `calibrate/planes`, `calibrate/axisFromPlanes`, `calibrate/boardSweep`  | turntable axis from a board turned through motor angles, depth only              | done                              |
-| `track/sdfTracker`, `track/motion`, `track/robust`                      | opt-in SDF tracking, 6-DOF or one axis                                           | done on CPU                       |
-| `track/gate`                                                            | frame quality: inlier share, normalised residual, conditioning, pose jump        | phase 5                           |
-| `session/fusionSession`                                                 | per-frame orchestration over a backend: preprocess, pose, gate, integrate, stats | phase 1                           |
-| `gpu/*`                                                                 | WGSL kernels and their host wrappers, same interfaces as the CPU                 | phase 1                           |
-| `eval/*`                                                                | ATE without scale, mesh accuracy and completeness                                | phase 6                           |
-| `testing/scenes`                                                        | analytic scenes rendered to exact depth                                          | done                              |
+| Module                                                                  | What it does                                                                    | Status                            |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------- |
+| `math/mat4`, `math/se3`                                                 | column-major rigid poses, SE(3) exponential, axis rotations                     | done                              |
+| `math/eigen`, `math/normalEquations`                                    | symmetric eigen, packed 6x6 normal equations, Cholesky                          | done                              |
+| `camera/intrinsics`, `camera/depthImage`, `camera/depthInput`           | pinholes per pyramid level, metres from raw depth, the raw unit and range       | done                              |
+| `camera/preprocess`                                                     | bilateral filter, depth-edge removal, pyramid                                   | done, retune to the notes' values |
+| `camera/noise`, `camera/normals`                                        | Nguyen axial and lateral noise, normals and incidence                           | done                              |
+| `volume/grid`, `volume/tsdfVolume`, `volume/weights`, `volume/sampling` | dense TSDF, noise-weighted integrate, bilinear depth lookup, trilinear sampling | done                              |
+| `mesh/surfaceNets`                                                      | closed, outward-facing mesh from the TSDF                                       | done                              |
+| `raycast/raycast`                                                       | shaded preview image                                                            | done                              |
+| `pose/turntable`                                                        | pose from motor angle, cylinder crop                                            | done                              |
+| `calibrate/planes`, `calibrate/axisFromPlanes`, `calibrate/boardSweep`  | turntable axis from a board turned through motor angles, depth only             | done                              |
+| `track/sdfTracker`, `track/motion`, `track/robust`                      | opt-in SDF tracking, 6-DOF or one axis (the one-axis turntable refinement too)  | done on CPU                       |
+| `track/gate`                                                            | frame quality: inlier share, normalised residual, conditioning, pose jump       | phase 5                           |
+| `session/backend`, `session/cpuBackend`, `session/fusionSession`        | one backend interface for both engines; frames placed by their pose source      | done                              |
+| `gpu/*` (subpath `@monoclejs/fusion/gpu`)                               | WGSL kernels, the `GpuFusion` engine, the self-test and benchmark               | done                              |
+| `eval/*`                                                                | ATE without scale, mesh accuracy and completeness                               | phase 6                           |
+| `testing/scenes`, `testing/rigs`                                        | analytic scenes rendered to exact depth; a turntable rig with a known axis      | done                              |
 
 ## 5. Phases
 
@@ -144,29 +144,50 @@ The modules marked done above, 36 tests. Measured on synthetic scenes:
 - Axis calibration from a rendered board sweep: within 0.5 degree and 1.5 mm.
 - Opt-in SDF tracking: 0.1 to 0.6 mm and under 0.1 degree per frame.
 
-### Phase 1: GPU engine
+### Phase 1: GPU engine (done)
 
-`packages/fusion/src/gpu`, kernels as WGSL strings beside thin host classes.
-Storage and kernels, following the measured choices:
+`packages/fusion/src/gpu`, kernels as WGSL strings beside one host class,
+`GpuFusion`, which implements the same backend interface as the CPU
+reference. `FusionSession` drives either backend and resolves each frame's
+pose from its source: given with the frame, or the motor angle with the
+cylinder crop. No source estimates a pose.
 
-| Kernel                   | Layout and dispatch                                                                                    | Budget on the M1            |
-| ------------------------ | ------------------------------------------------------------------------------------------------------ | --------------------------- |
-| upload + preprocess      | u16 depth in, f32 metres; edge mask; bilateral (tracking only)                                         | under 1 ms                  |
-| confidence               | per-pixel noise weight with the incidence cut                                                          | under 0.5 ms                |
-| integrate                | one invocation per voxel, 4x4x4 workgroups, distance and weight packed as `pack2x16float` in one u32   | about 2 ms at 256^3         |
-| copy to sampling texture | packed buffer to an `r32float` 3D texture, distance only, every few frames                             | to measure                  |
-| raycast preview          | hardware trilinear on the texture, step by stored distance                                             | 2 to 2.5 ms                 |
-| surface nets             | two passes with atomic append, read back only the mesh                                                 | 12 ms GPU, 24 ms end to end |
-| SDF tracker (phase 5)    | rows to seven `vec4` registers, two-pass tree reduction, single-invocation 6x6 solve, pose in a buffer | 1.5 to 4.9 ms               |
+| Kernel          | Layout and dispatch                                                                                 | Measured on the M1, 256^3, 640x480 |
+| --------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| convert         | u16 depth (two per u32) to f32 metres with the range cut                                            | in the integrate figure            |
+| edges           | zero pixels on depth steps, as `removeDepthEdges`                                                   | in the integrate figure            |
+| crop            | in place, the turntable cylinder, as `cropToCylinder`                                               | in the integrate figure            |
+| confidence      | noise weight with the incidence cut, as `pixelConfidence`                                           | in the integrate figure            |
+| integrate       | one invocation per voxel, 4x4x4 workgroups, distance and weight as `pack2x16float` in one u32       | 2.5 ms a frame with the above      |
+| raycast preview | per pixel, manual trilinear over the packed buffer, steps by stored distance, writes an rgba8 image | 3.8 ms                             |
+| surface nets    | cell pass with atomic append, quad pass, read back only the mesh                                    | 16.5 ms end to end, 66k vertices   |
+| SDF tracker     | phase 5                                                                                             |                                    |
 
-Testing: the CPU reference is the oracle. `apps/desktop/scripts/gpu-parity.mjs`
-launches the built app hidden (as `bench-webgpu-tsdf.mjs` does), runs each
-kernel on the shared synthetic scenes, and compares with the CPU results
-within tolerances: integrate voxels within 1e-3 normalised, raycast depth
-within half a voxel, mesh vertex counts equal. GitHub's runners have no GPU,
-so this runs on the M1 before a release; CI keeps the CPU tests.
+A live frame (integrate, then preview) takes 5.1 ms submitted and waited
+for (p99 6.3 ms) and 4.1 ms a frame back to back, against the 8 ms budget.
 
-Exit: parity passes; 256^3 integrate plus preview under 8 ms a frame.
+The preview samples the packed buffer with manual trilinear interpolation
+rather than an `r32float` texture with hardware filtering. It matches the CPU
+raycast to 0.1 micrometre and already fits the budget, so the texture copy
+stays an option for larger previews rather than a step.
+
+Testing: the CPU reference is the oracle. `runGpuSelfTest(device)` (exported
+from the `gpu` subpath, so the app can offer it as a GPU check) runs both
+engines through `FusionSession` on two analytic scenarios: a camera orbiting
+a still life (poses given), and a fixed camera over a turning platter (motor
+angles, crop on). It compares the preprocessed frame, the volume, the mesh
+and the preview, and measures the GPU mesh against the true surface.
+`apps/desktop/scripts/gpu-parity.mjs` runs it in a bare Electron window (no
+app build needed); `--bench` adds the timings above. GitHub's runners have no
+GPU, so it runs on the M1 before a release; CI keeps the CPU tests, which
+also cover the uniform layouts and the comparison maths.
+
+Measured agreement (limits in `selfTest/checks.ts`): voxels observed by one
+side only 2.3e-6 of the observed set, mean distance difference 1.1e-5 and
+p99 2.5e-4 (half-float rounding), identical mesh topology with vertices
+within 0.07 micrometre. The limits were checked against deliberate bugs: a
+half-pixel rounding error in integrate and a flipped triangle winding both
+fail the run.
 
 ### Phase 2: sensor relay and recording
 
@@ -198,6 +219,13 @@ the recording reads back bit-exact.
   re-fuses every kept frame with uncapped weights for the final model.
 - The fake sensor gains a turntable scene with a known, non-symmetric object
   and reports its angle, so the flow is tested end to end without hardware.
+- The pose is the motor angle and nothing else. Refining the angle against
+  the volume (the one-axis tracker) estimates a pose from the TSDF, so it sits
+  behind the markerless opt-in with the rest of the tracker.
+- Slip warning: compare live depth with the preview rendered at the
+  commanded angle and warn when the residual rises above the sensor noise.
+  It measures slip without estimating a pose; it goes to counsel with the
+  rest before it ships.
 
 Exit: on the fake turntable, the final mesh is within 1 mm mean of the true
 surface; on the owner's Astra Pro, a sphere of known diameter scans within
@@ -214,6 +242,9 @@ surface; on the owner's Astra Pro, a sphere of known diameter scans within
   in colour (pose) and in depth (plane) at three or more tilts.
 - Frames whose mat pose is poor (few markers, high reprojection error) are
   kept but not fused.
+- Colour latency matters here: the mat pose comes from the colour camera, and
+  at handheld speed every 10 ms of colour-to-depth offset moves the pose about
+  4 mm. Measure it first (open items) and pair frames by timestamp.
 
 Exit: a handheld orbit of a test object fuses without visible doubling; pose
 jitter under 1 mm and 0.2 degree on a still camera.
@@ -237,6 +268,12 @@ TUM fr3/cabinet tracked end to end.
 - The sidecar `monocle_eval` alignment gains a rigid mode for metric sources.
 - The sidecar rebuild job reads the recording and poses, fuses with uncapped
   weights, and hands the mesh to finishing.
+- Pose refinement in the rebuild follows the same line as live tracking.
+  Re-fusing with the recorded poses is outside the claims. SDF-2-SDF keyframe
+  refinement (the largest published accuracy gain) estimates poses from TSDF
+  data and ICP loop edges sit near Microsoft's ICP claims, so both run only
+  with the markerless opt-in. The default modes do not need them: a motor
+  angle or a mat pose does not drift.
 
 ### Phase 7: webcam and AI depth on the same core
 
@@ -253,3 +290,7 @@ depth camera path is proven.
   0.7 m from the platter and a 5 cm object spans about 48 pixels.
 - A sphere and a cube of known size, scanned on the Ciclop, as the regression
   ground truth.
+- For counsel: whether an off-by-default tracker is enough, or it should ship
+  as a separate download. A toggle reduces inducement exposure but not the
+  storage-medium claims or European supply of an essential means, because the
+  binary still contains the tracker.
