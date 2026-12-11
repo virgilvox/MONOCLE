@@ -105,10 +105,12 @@ export interface LiveReconstructRequest {
  */
 /**
  * What a session stages: camera frames, the empty scene of a turned-object
- * scan, a Ciclop's per-step laser stripes (JSON) and calibration images, and
- * the camera's intrinsics (one JSON file).
+ * scan, a Ciclop's per-step laser stripes (JSON) and calibration images, the
+ * camera's intrinsics (one JSON file), and a turntable scan's angle record
+ * (one JSON file).
  */
-export type StagedKind = 'frame' | 'background' | 'laser' | 'calibration' | 'intrinsics'
+export type StagedKind =
+  'frame' | 'background' | 'laser' | 'calibration' | 'intrinsics' | 'turntable'
 
 /** Stage a single encoded keyframe into an active capture session. */
 export interface StageFrameRequest {

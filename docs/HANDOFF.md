@@ -138,11 +138,20 @@ The owner reported six problems; all are fixed and committed:
 The owner has a bq Ciclop (Horus firmware 0.2, a GRBL fork, Logitech C270 on
 its side). MONOCLE drives it two ways, chosen in setup:
 
-- **Turntable with AI depth.** The lasers stay off. The run takes the empty
-  platform, waits for the object, then turns 360 degrees in 24, 36, or 48
-  exact steps with one forced frame each, plus `intrinsics.json` from the
-  calibration (or the C270's nominal focal length). Depth Anything builds
-  the model through the ordinary turned-object path.
+- **Turntable (no lasers).** The run takes the empty platform, waits for
+  the object, then turns 360 degrees in 24, 36, or 48 exact steps with one
+  forced frame each, plus `intrinsics.json` and `turntable.json` (the motor
+  angle of every frame and the calibration, rewritten after each frame).
+  With `turntable.json` present and motion `object`, the sidecar runs
+  `ciclop/turntable_engine.py` instead of Depth Anything: object masks from
+  the empty platform, the platform geometry corrected so the masks agree
+  (`silhouette_fit.py`: turn direction, axis tilt and roll, center; the
+  distance stays fixed because outlines cannot tell it), a visual hull at
+  1.5 mm that lets a voxel miss one view in twelve, a Poisson surface, and
+  each vertex colored from its most frontal view (`hull.py`). No model
+  runs; the owner's 24-view scan takes 15 s. The earlier path (Depth
+  Anything V2 plus tracking) placed 4 of 24 views on that scan. A hull
+  cannot see concavities: a cup comes back filled.
 - **Laser scan.** The Horus method: at each step, a laser-off frame and one
   frame per laser; the renderer finds each line (`lib/ciclop/stripe.ts`:
   red channel of on minus off, blurred, a weighted peak per row) and stages
@@ -187,9 +196,10 @@ real scanner:
    and the settle waits in `useCiclopRun` (`MOVE_SETTLE_MS`,
    `LASER_SETTLE_MS`) against the C270's exposure lag.
 4. Which side is "left": the firmware's laser 1 is index 0, shown as Left.
-5. A turntable scan's quality against a hand-turned one. The board's angles
-   are exact, but the object engine still estimates poses from the images;
-   giving it the known angles is the obvious next step.
+5. Turn direction: the turntable fit found the owner's platform turning
+   opposite to the stock calibration's `direction` (and its axis leaning 9
+   degrees toward the camera). The laser scan uses `direction` as
+   calibrated or stock; if a laser scan comes out smeared, check this first.
 
 ### Depth cameras: next step (2026-12-10)
 

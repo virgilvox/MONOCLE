@@ -15,6 +15,8 @@ const STAGED_FILE: Record<StagedKind, { prefix: string; ext: string; single?: bo
   laser: { prefix: 'laser', ext: 'json' },
   calibration: { prefix: 'calibration', ext: 'png' },
   intrinsics: { prefix: 'intrinsics', ext: 'json', single: true },
+  // ciclop/turntable.py reads the angle of every view from it.
+  turntable: { prefix: 'turntable', ext: 'json', single: true },
 }
 
 /** Whether an untrusted value from the renderer names a staged kind. */
@@ -30,7 +32,7 @@ export function stagedName(kind: StagedKind, index: number): string {
 }
 
 function emptyCounts(): Record<StagedKind, number> {
-  return { frame: 0, background: 0, laser: 0, calibration: 0, intrinsics: 0 }
+  return { frame: 0, background: 0, laser: 0, calibration: 0, intrinsics: 0, turntable: 0 }
 }
 
 /** The directories a capture session owns on disk. */

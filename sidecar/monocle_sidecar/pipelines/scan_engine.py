@@ -20,6 +20,11 @@ GPU (:func:`final_engine_kind`): one DA3 pass gives every view depth and a
 pose at one scale, which scored F 0.90 to 0.99 on the orbit fixtures against
 0.63 for ObjectScanFusion. Turned objects stay on ObjectScanFusion: with the
 room standing still, DA3 decides the camera never moved.
+
+A Ciclop turntable scan records the angle of every view (``turntable.json``)
+and runs its own engine, the visual hull at those angles
+(:mod:`..ciclop.turntable_engine`): tracking a turned object from monocular
+depth placed 4 of 24 views on a real scan.
 """
 
 from __future__ import annotations
@@ -41,7 +46,7 @@ MASK_SOURCES = ("empty-scene", "isnet")
 PREVIEW_INTERVAL_S = 2.0
 _TRACK_ON = {"camera": "scene", "object": "object"}
 # Final-scan engines; the env var forces one (for testing on a CPU-only box).
-ENGINE_KINDS = ("object-scan", "da3", "rgbd")
+ENGINE_KINDS = ("object-scan", "da3", "rgbd", "turntable")
 ENGINE_ENV = "MONOCLE_FINAL_ENGINE"
 # The depth model the user asked for (the request's ``depthModel``): ``auto``
 # takes DA3 for a moving camera on a GPU, ``da2`` always runs the object engine
@@ -143,10 +148,19 @@ def engine_kind(motion: str, frames_dir: Path, depth_model: str = DEFAULT_DEPTH_
     that runs always agree."""
     if is_depth_capture(frames_dir):
         return "rgbd"
+    if motion == "object" and is_turntable_capture(frames_dir):
+        return "turntable"
     kind = final_engine_kind(motion, depth_model=depth_model)
     if kind == "rgbd":
         raise InvalidParams(f"{ENGINE_ENV}=rgbd needs a depth-camera session, and {frames_dir} has no depth frames")
     return kind
+
+
+def is_turntable_capture(frames_dir: Path) -> bool:
+    """Whether a turntable recorded the angle of every view."""
+    from ..ciclop.turntable import has_turntable
+
+    return has_turntable(frames_dir)
 
 
 def build_rgbd_engine(frames_dir: Path) -> Any:
@@ -168,6 +182,10 @@ def build_final_engine(
     kind = engine_kind(motion, frames_dir, depth_model)
     if kind == "rgbd":
         return build_rgbd_engine(frames_dir)
+    if kind == "turntable":
+        from ..ciclop.turntable_engine import TurntableHullFusion
+
+        return TurntableHullFusion(frames_dir, _mask_provider(motion, frames_dir))
     if kind == "object-scan":
         return build_engine(motion, frames_dir, depth_runner)
     from .. import warmup

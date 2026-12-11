@@ -25,6 +25,7 @@ import {
   type Stop,
 } from '../lib/ciclop/sequence'
 import { laserIndices } from '../lib/ciclop/settings'
+import { turntableRecord } from '../lib/ciclop/turntableRecord'
 import {
   CALIBRATION_STRIPE,
   findStripe,
@@ -117,16 +118,22 @@ export function useCiclopRun(options: CiclopRunOptions) {
    */
   async function runTurntable(): Promise<boolean> {
     let intrinsicsStaged = false
-    return run('turntable', turntableStops(ciclop.settings.views), async () => {
+    const calibration = ciclop.plainCalibration()
+    const angles: number[] = []
+    return run('turntable', turntableStops(ciclop.settings.views), async (stop) => {
       await sleep(VIEW_SETTLE_MS)
       const bitmap = await grabOrThrow()
       try {
         if (!intrinsicsStaged) {
-          const camera = ciclopIntrinsics(bitmap.width, bitmap.height, ciclop.plainCalibration())
+          const camera = ciclopIntrinsics(bitmap.width, bitmap.height, calibration)
           await capture.stageIntrinsics(json(camera))
           intrinsicsStaged = true
         }
         await capture.stageFrame(await encodeBitmapToPng(bitmap))
+        // Rewritten after every frame, so a scan stopped early still has an
+        // angle for each frame it kept.
+        angles.push(stop.angle)
+        await capture.stageTurntable(json(turntableRecord(angles, calibration)))
       } finally {
         bitmap.close()
       }

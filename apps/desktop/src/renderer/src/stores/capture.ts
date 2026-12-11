@@ -303,6 +303,13 @@ export const useCaptureStore = defineStore('capture', () => {
     await window.api.session.stageFrame({ sessionId: id, data: json, kind: 'intrinsics' })
   }
 
+  /** Stage a turntable scan's angle record, replacing the last one. */
+  async function stageTurntable(json: Uint8Array): Promise<void> {
+    const id = sessionId.value
+    if (!id) return
+    await window.api.session.stageFrame({ sessionId: id, data: json, kind: 'turntable' })
+  }
+
   /** True when something was captured to reconstruct: frames, or laser steps. */
   const hasCapture = computed(() => frameCount.value > 0 || laserStepCount.value > 0)
 
@@ -468,6 +475,7 @@ export const useCaptureStore = defineStore('capture', () => {
     stageBackground,
     stageLaserStep,
     stageIntrinsics,
+    stageTurntable,
     backendOverride,
     qualityOverride,
     colorOverride,

@@ -50,11 +50,14 @@ describe('SessionManager', () => {
     // Intrinsics are one file: staging again replaces it.
     await sessions.stageFrame(sessionId, new Uint8Array([3]), 'intrinsics')
     await sessions.stageFrame(sessionId, new Uint8Array([4]), 'intrinsics')
+    await sessions.stageFrame(sessionId, new Uint8Array([5]), 'turntable')
+    await sessions.stageFrame(sessionId, new Uint8Array([6]), 'turntable')
 
     expect(readdirSync(framesDir).sort()).toEqual([
       'calibration_00000.png',
       'intrinsics.json',
       'laser_00000.json',
+      'turntable.json',
     ])
     sessions.cleanupAll()
   })

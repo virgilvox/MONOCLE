@@ -152,7 +152,11 @@ def _fuse_params(motion: str, frames_dir: Path, depth_model: str) -> dict[str, A
         return {"engine": "rgbd"}
     masks = mask_source(motion, frames_dir)
     params: dict[str, Any] = {"engine": kind, "motion": motion, "masks": masks}
-    if kind == "object-scan":
+    if kind == "turntable":
+        from ..ciclop.turntable import TURNTABLE_FILE
+
+        params["turntable"] = hash_file(Path(frames_dir) / TURNTABLE_FILE)
+    elif kind == "object-scan":
         from ..models.depth.da2_onnx import resolve_model_path
 
         model = Path(resolve_model_path())
@@ -210,13 +214,16 @@ def _fuse(
     o3d.io.write_triangle_mesh(str(folder / FUSED_MESH), mesh, write_vertex_colors=True)
     placed = {str(i): pose.tolist() for i, pose in getattr(engine, "placed_poses", {}).items()}
     (folder / PLACED_POSES).write_text(json.dumps(placed), encoding="utf-8")
-    return {"frames": len(frame_paths), "placed": len(placed)}
+    # An engine that fused only the object (the turntable hull) says so, and
+    # the finish stage then has no support surface to look for.
+    isolated = bool(getattr(engine, "isolated", False))
+    return {"frames": len(frame_paths), "placed": len(placed), "isolated": isolated}
 
 
 def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
     import numpy as np
 
-    from ..finishing.isolate import isolate_object
+    from ..finishing.isolate import Isolation, isolate_object
     from ..fusion.tsdf_volume import require_open3d
 
     from ..finishing.verdict import assess
@@ -225,7 +232,7 @@ def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
     mesh = _read_mesh(fused / FUSED_MESH)
     (folder / VERDICT).write_text(json.dumps({"warnings": assess(mesh)}), encoding="utf-8")
     poses = [np.asarray(pose, dtype=np.float64) for pose in read_placed_poses(fused).values()]
-    isolation = isolate_object(mesh, poses)
+    isolation = Isolation() if _fused_isolated(fused) else isolate_object(mesh, poses)
     if len(mesh.triangles) == 0:
         raise EmptyResult(
             "nothing was left after cutting away the surface the object stood on "
@@ -235,6 +242,14 @@ def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
     mesh = finish_fused_mesh(mesh, quality)
     o3d.io.write_triangle_mesh(str(folder / FINISHED_MESH), mesh, write_vertex_colors=True)
     return {"quality": quality, "triangles": len(mesh.triangles), "isolation": isolation.summary()}
+
+
+def _fused_isolated(fused: Path) -> bool:
+    status = fused / "status.json"
+    if not status.exists():
+        return False
+    meta = json.loads(status.read_text(encoding="utf-8")).get("meta", {})
+    return bool(meta.get("isolated", False))
 
 
 def _read_mesh(path: Path) -> Any:
