@@ -267,6 +267,9 @@ export interface MonocleApi {
   readArtifact(request: ReadArtifactRequest): Promise<Uint8Array>
   /** Reveal a file in the OS file manager (Finder/Explorer). */
   reveal(path: string): Promise<void>
+  /** Say whether the window holds a scan the user has not saved, so quitting,
+   * updating or closing the window asks first. */
+  setUnsavedWork(unsaved: boolean): Promise<void>
 
   /**
    * The optional Depth Anything 3 pack (PyTorch + DA3 runtime and weights),
@@ -359,6 +362,7 @@ export const Channel = {
   ExportArtifact: 'file:exportArtifact',
   ReadArtifact: 'file:read',
   Reveal: 'file:reveal',
+  SetUnsavedWork: 'app:setUnsavedWork',
   UpdateCheck: 'update:check',
   UpdateDownload: 'update:download',
   UpdateInstall: 'update:install',

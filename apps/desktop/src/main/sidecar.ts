@@ -70,6 +70,8 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
   private restartDelay = 500
   private restartAttempts = 0
   private restartTimer: ReturnType<typeof setTimeout> | null = null
+  /** A restart waiting for the running jobs to end (restartWhenIdle). */
+  private restartPending = false
 
   constructor(
     private readonly sidecarDir: string,
@@ -163,8 +165,29 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
    * pack's torch on its import path.
    */
   async restart(): Promise<void> {
+    this.restartPending = false
     await this.stop()
     await this.start()
+  }
+
+  /** True while any job (a build, an import, a live preview, a sensor
+   * stream) is running. */
+  busy(): boolean {
+    for (const running of this.jobs.values()) if (running.size > 0) return true
+    return false
+  }
+
+  /**
+   * Restart now if nothing is running, else as soon as the last job ends. For
+   * a change the engine only picks up on start (the DA3 pack installed or
+   * removed): restarting at once killed whatever scan was running.
+   */
+  async restartWhenIdle(): Promise<void> {
+    if (this.busy()) {
+      this.restartPending = true
+      return
+    }
+    await this.restart()
   }
 
   async listBackends(): Promise<BackendInfo[]> {
@@ -238,6 +261,7 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
       throw error
     } finally {
       running.delete(jobId)
+      if (this.restartPending && !this.busy()) void this.restart()
     }
   }
 

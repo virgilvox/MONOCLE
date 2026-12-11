@@ -323,6 +323,11 @@ export const useCaptureStore = defineStore('capture', () => {
   /** True when something was captured to reconstruct: frames, or laser steps. */
   const hasCapture = computed(() => frameCount.value > 0 || laserStepCount.value > 0)
 
+  /** A capture or a result the user has not saved: quitting would lose it. */
+  const hasUnsavedWork = computed(
+    () => (scanning.value || hasCapture.value || result.value !== null) && savedPath.value === null,
+  )
+
   /** Run a reconstruction on the sidecar with the active preset's settings.
    * The context only shapes the advice when it fails. */
   async function runReconstruction(context: ErrorContext = {}): Promise<void> {
@@ -488,6 +493,7 @@ export const useCaptureStore = defineStore('capture', () => {
     stageLaserStep,
     stageIntrinsics,
     stageTurntable,
+    hasUnsavedWork,
     backendOverride,
     qualityOverride,
     colorOverride,

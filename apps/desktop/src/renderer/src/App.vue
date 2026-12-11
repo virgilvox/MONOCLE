@@ -88,6 +88,13 @@ watch(
   },
 )
 
+// Main asks before quitting, updating or closing the window while this is true.
+watch(
+  () => capture.hasUnsavedWork,
+  (unsaved) => void window.api.setUnsavedWork(unsaved),
+  { immediate: true },
+)
+
 // Leaving the live depth method stops the sensor's stream.
 watch(
   () => setup.liveDepthCamera,

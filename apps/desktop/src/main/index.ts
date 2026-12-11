@@ -10,6 +10,7 @@ import { disableBluetoothSerial, installSerialSupport } from './serial'
 import { resolvePython } from './python'
 import type { SessionManager } from './session'
 import { SidecarSupervisor } from './sidecar'
+import { guardQuit, guardWindowClose } from './unsavedWork'
 import { registerUpdater } from './updater'
 import { APP_SCHEME, applyContentSecurityPolicy, createMainWindow } from './window'
 
@@ -94,13 +95,13 @@ app.whenReady().then(() => {
   installSerialSupport()
   applyContentSecurityPolicy()
   sessions = registerIpc(supervisor, da3Pack)
-  createMainWindow()
+  guardWindowClose(createMainWindow())
   // Check for app updates once the window exists, so the updater's events have
   // a renderer to reach. No-ops in dev and never installs on its own.
   registerUpdater()
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
+    if (BrowserWindow.getAllWindows().length === 0) guardWindowClose(createMainWindow())
   })
 })
 
@@ -125,6 +126,10 @@ function registerAppProtocol(): void {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
+
+// Quitting (and so installing an update) with an unsaved scan asks first:
+// will-quit below deletes the session folders.
+guardQuit()
 
 // Never orphan the sidecar (it can hold a multi-gigabyte model in memory) and
 // never leave capture temp dirs behind.

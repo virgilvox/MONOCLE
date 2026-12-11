@@ -389,6 +389,23 @@ describe('what moves during the scan', () => {
     }
   })
 
+  it('counts a capture or result as unsaved until it is saved', async () => {
+    fakeApi()
+    try {
+      const store = useCaptureStore()
+      expect(store.hasUnsavedWork).toBe(false)
+      await store.beginScan()
+      expect(store.hasUnsavedWork).toBe(true)
+      await store.stageFrame(new Uint8Array([1]))
+      await store.endScan()
+      expect(store.hasUnsavedWork).toBe(true)
+      store.savedPath = '/Users/me/scan.stl'
+      expect(store.hasUnsavedWork).toBe(false)
+    } finally {
+      dropApi()
+    }
+  })
+
   it('keeps the earlier capture when an import fails or is cancelled', async () => {
     fakeApi()
     try {

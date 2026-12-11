@@ -18,6 +18,7 @@ import {
 import { isJobKindList, tagError } from '../shared/jobs'
 import type { Da3Pack } from './da3/pack'
 import { depthStageRequest, depthStreamParams } from './depthParams'
+import { setUnsavedWork } from './unsavedWork'
 import { handleTrusted } from './ipcGuard'
 import { assertUnderTmp } from './paths'
 import { requestCameraAccess } from './permissions'
@@ -228,16 +229,23 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
 
   handleTrusted(Channel.Da3Status, () => da3Pack.status())
   handleTrusted(Channel.Da3Install, async () => {
-    // On success, respawn the sidecar so it imports the newly-installed torch and
-    // DA3 stack from the pack folder. A failure (unsupported platform, no wheel, network)
-    // rejects to the renderer, which surfaces the message.
+    // After a real install, respawn the sidecar so it imports the new torch and
+    // DA3 stack from the pack folder, once nothing is running. A failure
+    // (unsupported platform, no wheel, network) rejects to the renderer, which
+    // surfaces the message. A second invoke while installed changes nothing.
+    const before = da3Pack.isInstalled()
     await da3Pack.install()
-    await supervisor.restart()
+    if (!before && da3Pack.isInstalled()) await supervisor.restartWhenIdle()
   })
   handleTrusted(Channel.Da3Cancel, () => da3Pack.cancel())
   handleTrusted(Channel.Da3Remove, async () => {
+    const before = da3Pack.isInstalled()
     await da3Pack.remove()
-    await supervisor.restart()
+    if (before) await supervisor.restartWhenIdle()
+  })
+
+  handleTrusted(Channel.SetUnsavedWork, (_event, unsaved: unknown) => {
+    setUnsavedWork(unsaved === true)
   })
 
   handleTrusted(Channel.Reveal, async (_event, path: string) => {

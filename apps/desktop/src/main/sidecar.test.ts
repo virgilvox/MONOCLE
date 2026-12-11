@@ -205,3 +205,31 @@ describe('SidecarSupervisor jobs', () => {
     await expect(run).rejects.toThrow('[no-frames] no frames found in f')
   })
 })
+
+describe('SidecarSupervisor.restartWhenIdle', () => {
+  it('waits for running jobs to end before restarting', async () => {
+    const supervisor = new SidecarSupervisor('/tmp/sidecar', 'python')
+    const restart = vi.spyOn(supervisor, 'restart').mockResolvedValue()
+    const jobs = (supervisor as unknown as { jobs: Map<string, Set<string>> }).jobs
+    jobs.set('reconstruct', new Set(['reconstruct-1']))
+    await supervisor.restartWhenIdle()
+    expect(restart).not.toHaveBeenCalled()
+
+    // The job ends through runJob, which restarts once nothing is left.
+    jobs.get('reconstruct')!.clear()
+    const runJob = (
+      supervisor as unknown as {
+        runJob: (kind: string, start: (id: string) => Promise<number>) => Promise<number>
+      }
+    ).runJob.bind(supervisor)
+    await runJob('import', async () => 1)
+    expect(restart).toHaveBeenCalledTimes(1)
+  })
+
+  it('restarts at once when idle', async () => {
+    const supervisor = new SidecarSupervisor('/tmp/sidecar', 'python')
+    const restart = vi.spyOn(supervisor, 'restart').mockResolvedValue()
+    await supervisor.restartWhenIdle()
+    expect(restart).toHaveBeenCalledTimes(1)
+  })
+})

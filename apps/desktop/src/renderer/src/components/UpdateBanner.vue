@@ -126,7 +126,8 @@ function onDismiss(): void {
     </div>
 
     <p v-else-if="phase === 'downloaded'" class="detail">
-      Restart to finish installing. Your work is not affected.
+      Restart to finish installing. If a scan is not saved yet, you are asked before it is
+      discarded.
     </p>
 
     <p v-else-if="phase === 'error'" class="detail">

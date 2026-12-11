@@ -49,6 +49,7 @@ const api: MonocleApi = {
   exportArtifact: (request) => ipcRenderer.invoke(Channel.ExportArtifact, request),
   readArtifact: (request) => ipcRenderer.invoke(Channel.ReadArtifact, request),
   reveal: (path) => ipcRenderer.invoke(Channel.Reveal, path),
+  setUnsavedWork: (unsaved) => ipcRenderer.invoke(Channel.SetUnsavedWork, unsaved),
   da3: {
     getStatus: () => ipcRenderer.invoke(Channel.Da3Status),
     install: () => ipcRenderer.invoke(Channel.Da3Install),
