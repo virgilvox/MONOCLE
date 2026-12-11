@@ -31,8 +31,19 @@ def test_frames_module_imports_without_open3d() -> None:
 
 @pytest.mark.skipif(_HAS_OPEN3D, reason="guard only raises when Open3D is missing")
 def test_integrate_guard_names_reconstruct_extra() -> None:
+    import numpy as np
+
+    from monocle_sidecar.fusion.frames import PosedDepthFrame
+
+    # One real frame, so the call gets past the empty-list check to the guard.
+    frame = PosedDepthFrame(
+        depth=np.ones((4, 4), np.float32),
+        intrinsics={"fx": 4.0, "fy": 4.0, "cx": 2.0, "cy": 2.0, "width": 4, "height": 4},
+        pose=np.eye(4),
+        color=None,
+    )
     with pytest.raises(RuntimeError, match="reconstruct"):
-        tsdf.integrate_depth_frames([])
+        tsdf.integrate_depth_frames([frame])
 
 
 @pytest.mark.skipif(_HAS_OPEN3D, reason="guard only raises when Open3D is missing")
