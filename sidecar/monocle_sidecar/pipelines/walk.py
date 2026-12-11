@@ -42,7 +42,8 @@ from .scan_engine import DEFAULT_DEPTH_MODEL, DEFAULT_MOTION, build_final_engine
 # 3: empty-scene masks measure each pixel's noise; grainy cameras gave none.
 # 4: empty-scene masks take the color shift from the background, not the frame.
 FUSE_VERSION = 4
-FINISH_VERSION = 3
+# Finish 4: the "mostly empty" verdict judges a small mesh by its shape.
+FINISH_VERSION = 4
 
 FUSED_MESH = "fused.ply"
 PLACED_POSES = "placed.json"
