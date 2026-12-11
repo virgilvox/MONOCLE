@@ -62,6 +62,8 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
   private torchDevice: string | null = null
   /** Running job ids by kind, so cancel can target one kind of work. */
   private readonly jobs = new Map<JobKind, Set<string>>()
+  /** Each running job's settled promise, by id; see `settled`. */
+  private readonly jobEnds = new Map<string, Promise<unknown>>()
   private nextJobNumber = 1
   /** Bumped by every `cancel` naming a kind; see `watchCancel`. */
   private readonly cancelEpochs = new Map<JobKind, number>()
@@ -260,16 +262,43 @@ export class SidecarSupervisor extends Emitter<SupervisorEvents> {
     const running = this.jobs.get(kind) ?? new Set<string>()
     running.add(jobId)
     this.jobs.set(kind, running)
+    const request = start(jobId)
+    this.jobEnds.set(
+      jobId,
+      request.catch(() => undefined),
+    )
     try {
-      return await start(jobId)
+      return await request
     } catch (error) {
       const typed = errorKindOf(error)
       if (typed && error instanceof Error) throw new Error(tagError(typed, error.message))
       throw error
     } finally {
       running.delete(jobId)
+      this.jobEnds.delete(jobId)
       if (this.restartPending && !this.busy()) void this.restart()
     }
+  }
+
+  /**
+   * Wait until the running jobs of these kinds have ended, or `timeoutMs`
+   * passes; true if they ended. It stops nothing: cancel first. The sensor
+   * relay uses it so the sidecar's depth stream has let go of the sensor
+   * (its job ends after the helper exits) before the relay opens it.
+   */
+  async settled(kinds: readonly JobKind[], timeoutMs: number): Promise<boolean> {
+    const ends = kinds.flatMap((kind) =>
+      [...(this.jobs.get(kind) ?? [])].map((id) => this.jobEnds.get(id)),
+    )
+    if (ends.length === 0) return true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<false>(
+      (resolve) => (timer = setTimeout(() => resolve(false), timeoutMs)),
+    )
+    const ended = Promise.all(ends).then(() => true as const)
+    const result = await Promise.race([ended, timeout])
+    clearTimeout(timer)
+    return result
   }
 
   /**

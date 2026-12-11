@@ -4,7 +4,9 @@
     python -m monocle_sidecar.sensors.serve --sensor fake
     python -m monocle_sidecar.sensors.serve --list
 
-Frames go to stdout in the format of :mod:`.wire`. The helper stops when its
+Frames go to stdout in the format of :mod:`.wire`, written on their own
+thread (:mod:`.queued_writer`) so a reader that pauses does not make the
+sensor drop frames. The helper stops when its
 stdin closes (the sidecar went away or asked it to stop), so it never outlives
 the process that started it. ``--list`` prints the connected sensors as JSON
 and exits.
@@ -21,9 +23,10 @@ import json
 import os
 import sys
 import threading
-from typing import Any, BinaryIO
+from typing import Any
 
 from . import wire
+from .queued_writer import QueuedWriter
 
 SENSORS = ("openni2", "fake")
 # Once told to stop, the helper has this long to close the sensor. A driver
@@ -56,17 +59,13 @@ def open_stream(sensor: str, uri: str | None) -> tuple[Any, Any, dict[str, Any]]
     return runtime, stream, _meta(chosen["name"], chosen["uri"], stream)
 
 
-def stream_frames(stream: Any, out: BinaryIO, stop: threading.Event) -> None:
-    """Write frames to ``out`` until ``stop`` is set or ``out`` closes."""
+def stream_frames(stream: Any, writer: QueuedWriter, stop: threading.Event) -> None:
+    """Queue frames until ``stop`` is set or the reader goes away."""
     first = True
-    while not stop.is_set():
+    while not stop.is_set() and not writer.broken:
         frame = stream.read(FIRST_FRAME_TIMEOUT_MS) if first else stream.read()
         first = False
-        try:
-            out.write(wire.encode_frame(frame))
-            out.flush()
-        except (BrokenPipeError, ValueError):
-            return
+        writer.put_frame(wire.encode_frame(frame))
 
 
 def list_sensors() -> list[dict[str, Any]]:
@@ -95,21 +94,20 @@ def main(argv: list[str] | None = None) -> int:
 
     stop = threading.Event()
     threading.Thread(target=_stop_on_stdin_close, args=(stop,), daemon=True).start()
+    writer = QueuedWriter(out)
     runtime = stream = None
     try:
         runtime, stream, meta = open_stream(args.sensor, args.uri)
-        out.write(wire.encode_json(wire.META, meta))
-        out.flush()
-        stream_frames(stream, out, stop)
+        writer.put(wire.encode_json(wire.META, meta))
+        stream_frames(stream, writer, stop)
         return 0
-    except Exception as error:  # noqa: BLE001 - sent to the sidecar, then exit
-        try:
-            out.write(wire.encode_json(wire.FAIL, {"message": str(error)}))
-            out.flush()
-        except (BrokenPipeError, ValueError):
-            pass
+    except Exception as error:  # noqa: BLE001 - sent to the reader, then exit
+        writer.put(wire.encode_json(wire.FAIL, {"message": str(error)}))
         return 1
     finally:
+        # Everything goes through the writer, so a failure never lands in the
+        # middle of a frame; closing it sends what is still queued.
+        writer.close(EXIT_GRACE_S)
         if stream is not None:
             stream.close()
         if runtime is not None:

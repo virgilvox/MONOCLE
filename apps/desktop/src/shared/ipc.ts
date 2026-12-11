@@ -17,6 +17,7 @@ import type {
   ReconstructQuality,
   ReconstructResult,
 } from '@monoclejs/protocol'
+import type { FrameTags, RelayEvent, RelayStopResult, SensorRelayStartRequest } from './sensorRelay'
 import type { JobKind } from './jobs'
 
 /** Lifecycle of the inference sidecar as surfaced to the UI. */
@@ -309,6 +310,21 @@ export interface MonocleApi {
   }
 
   /**
+   * The sensor relay: streams a depth sensor at full rate to the page, and
+   * records it into a capture session when given one. After `start`, the
+   * frames port arrives as a window message of type SENSOR_PORT_MESSAGE.
+   * Starting it stops the sidecar's depth stream.
+   */
+  sensorRelay: {
+    start(request: SensorRelayStartRequest): Promise<void>
+    /** Resolves once the recording is closed; null when nothing was running. */
+    stop(): Promise<RelayStopResult | null>
+    /** Tags for the frames recorded from now on, such as the turntable angle. */
+    setTags(tags: FrameTags): Promise<void>
+    onEvent(listener: (event: RelayEvent) => void): () => void
+  }
+
+  /**
    * The Ciclop board's port choice. The board itself is driven from the
    * renderer with Web Serial; main only answers which port a
    * `navigator.serial.requestPort()` call gets. With one likely board it
@@ -380,12 +396,18 @@ export const Channel = {
   DepthSensors: 'depth:sensors',
   DepthStream: 'depth:stream',
   DepthStage: 'depth:stage',
+  SensorRelayStart: 'sensorRelay:start',
+  SensorRelayStop: 'sensorRelay:stop',
+  SensorRelayTags: 'sensorRelay:tags',
   // main -> renderer streams
   EventSidecarStatus: 'sidecar:event:status',
   EventSidecarProgress: 'sidecar:event:progress',
   EventSidecarLog: 'sidecar:event:log',
   EventSidecarMeshUpdate: 'sidecar:event:meshUpdate',
   EventDepthPreview: 'depth:event:preview',
+  EventSensorRelay: 'sensorRelay:event',
+  /** Carries the frames MessagePort; the preload re-posts it to the page. */
+  EventSensorPort: 'sensorRelay:event:port',
   EventUpdateAvailable: 'update:event:available',
   EventUpdateProgress: 'update:event:progress',
   EventUpdateDownloaded: 'update:event:downloaded',

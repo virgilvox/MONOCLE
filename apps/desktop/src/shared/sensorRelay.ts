@@ -1,0 +1,88 @@
+/**
+ * Types the sensor relay shares across processes: the relay (a utility
+ * process), main, the preload bridge, and the renderer's fusion worker.
+ *
+ * Frames travel from the relay to the worker over a MessagePort that main
+ * hands the renderer, so the main process's JavaScript thread is never on
+ * the frame path. Status travels relay -> main -> renderer over IPC.
+ */
+
+/** The depth sensor the helper opened. */
+export interface SensorMeta {
+  name: string
+  uri: string
+  width: number
+  height: number
+  /** 3x3 pinhole, row-major rows. */
+  k: number[][]
+}
+
+/** One depth frame as the sensor delivered it. */
+export interface DepthFrameMessage {
+  index: number
+  deviceTimeUs: number
+  /** Seconds since the epoch when the helper read the frame. */
+  hostTime: number
+  width: number
+  height: number
+  /** Millimetres, 0 = no reading. */
+  depth: Uint16Array
+}
+
+/** Per-frame facts known outside the sensor, written into the recording. */
+export interface FrameTags {
+  /** The turntable's angle in degrees while the frame was taken. */
+  degrees?: number
+}
+
+export interface RelayStats {
+  /** Frames read from the helper. */
+  received: number
+  /** Frames the sensor numbered but the relay never received. */
+  missed: number
+  /** Frames per second over the last report interval; in the final report, over the whole run. */
+  fps: number
+  recorded: number
+  /** The most frames waiting for the disk at once. */
+  recordPeakQueue: number
+}
+
+export interface RecordingSummary {
+  dir: string
+  frames: number
+  startedAt: string
+  endedAt: string
+  /** Why recording stopped early, if it did. */
+  error?: string
+}
+
+export type RelayEvent =
+  | { kind: 'meta'; meta: SensorMeta }
+  | { kind: 'stats'; stats: RelayStats }
+  | { kind: 'error'; message: string }
+  | { kind: 'stopped'; stats: RelayStats; recording: RecordingSummary | null }
+
+/** What the renderer asks for when it starts the relay. */
+export interface SensorRelayStartRequest {
+  sensor: 'openni2' | 'fake'
+  uri?: string
+  /** Record every frame into this capture session's folder. */
+  sessionId?: string
+}
+
+/** Messages on the frames port, relay to worker. */
+export type FramePortMessage =
+  { type: 'meta'; meta: SensorMeta } | { type: 'frame'; frame: DepthFrameMessage } | { type: 'end' }
+
+/**
+ * The preload bridge re-posts the frames port to the page as a window
+ * message with this type, since a MessagePort cannot cross the context
+ * bridge as an argument.
+ */
+export const SENSOR_PORT_MESSAGE = 'monocle:sensor-port'
+
+/** What stopping the relay reports: totals, and the recording if there was one. */
+export interface RelayStopResult {
+  stats: RelayStats
+  recording: RecordingSummary | null
+}

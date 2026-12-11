@@ -1,0 +1,132 @@
+/**
+ * The depth sensor through the relay: full-rate frames into the fusion
+ * worker, optionally recorded into a capture session. Replaces the sidecar's
+ * 5 Hz preview stream for scans that fuse live (docs/FUSION-PLAN.md).
+ *
+ * Main hands the frames port to the page as a window message; this hands it
+ * on to the worker, so frames never touch the page's main thread.
+ */
+
+import { getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
+import {
+  type FrameTags,
+  type RecordingSummary,
+  type RelayEvent,
+  type RelayStats,
+  SENSOR_PORT_MESSAGE,
+  type SensorMeta,
+  type SensorRelayStartRequest,
+} from '../../../shared/sensorRelay'
+import type { FrameStreamStats } from '../lib/frameStream'
+import { humanDeviceError } from '../lib/errors'
+import type { FusionWorkerReport, FusionWorkerRequest } from '../workers/fusionWorker'
+
+export type SensorRelayStatus = 'idle' | 'starting' | 'streaming' | 'stopping'
+
+/** The parts of a Worker this uses, so tests can stand one in. */
+export interface WorkerLike {
+  postMessage(message: FusionWorkerRequest, transfer: Transferable[]): void
+  onmessage: ((event: MessageEvent<FusionWorkerReport>) => void) | null
+  terminate(): void
+}
+
+function createFusionWorker(): WorkerLike {
+  return new Worker(new URL('../workers/fusionWorker.ts', import.meta.url), {
+    type: 'module',
+    name: 'fusion',
+  })
+}
+
+export function useSensorRelay(createWorker: () => WorkerLike = createFusionWorker) {
+  const status = ref<SensorRelayStatus>('idle')
+  const meta = shallowRef<SensorMeta | null>(null)
+  /** The relay's view: what it read from the sensor and recorded. */
+  const relayStats = shallowRef<RelayStats | null>(null)
+  /** The worker's view: what arrived, how late, and what went missing. */
+  const workerStats = shallowRef<FrameStreamStats | null>(null)
+  const recording = shallowRef<RecordingSummary | null>(null)
+  const error = ref<string | null>(null)
+  let worker: WorkerLike | null = null
+
+  const onWindowMessage = (event: MessageEvent): void => {
+    if (event.source !== window || event.data?.type !== SENSOR_PORT_MESSAGE) return
+    const port = event.ports[0]
+    if (!port) return
+    worker ??= startWorker()
+    worker.postMessage({ type: 'port', port }, [port])
+  }
+  window.addEventListener('message', onWindowMessage)
+
+  const unsubscribe = window.api.sensorRelay.onEvent((event: RelayEvent) => {
+    if (event.kind === 'meta') {
+      meta.value = event.meta
+      if (status.value === 'starting') status.value = 'streaming'
+    } else if (event.kind === 'stats') {
+      relayStats.value = event.stats
+    } else if (event.kind === 'error') {
+      error.value = humanDeviceError(event.message)
+    } else {
+      relayStats.value = event.stats
+      recording.value = event.recording
+      status.value = 'idle'
+    }
+  })
+  if (getCurrentScope()) onScopeDispose(dispose)
+
+  function startWorker(): WorkerLike {
+    const created = createWorker()
+    created.onmessage = (event) => {
+      if (event.data.type === 'stats') workerStats.value = event.data.stats
+    }
+    return created
+  }
+
+  /** Start streaming; with a session id, every frame is recorded into it. */
+  async function start(request: SensorRelayStartRequest): Promise<void> {
+    if (status.value !== 'idle') return
+    status.value = 'starting'
+    error.value = null
+    meta.value = null
+    relayStats.value = null
+    workerStats.value = null
+    recording.value = null
+    try {
+      await window.api.sensorRelay.start(request)
+    } catch (raw) {
+      error.value = humanDeviceError(raw instanceof Error ? raw.message : String(raw))
+      status.value = 'idle'
+    }
+  }
+
+  /** Stop streaming; resolves once any recording is closed. */
+  async function stop(): Promise<RecordingSummary | null> {
+    if (status.value === 'idle') return null
+    status.value = 'stopping'
+    try {
+      const result = await window.api.sensorRelay.stop()
+      if (result) {
+        relayStats.value = result.stats
+        recording.value = result.recording
+      }
+    } finally {
+      status.value = 'idle'
+    }
+    return recording.value
+  }
+
+  function setTags(tags: FrameTags): Promise<void> {
+    return window.api.sensorRelay.setTags(tags)
+  }
+
+  function dispose(): void {
+    unsubscribe()
+    window.removeEventListener('message', onWindowMessage)
+    void stop()
+    worker?.terminate()
+    worker = null
+  }
+
+  return { status, meta, relayStats, workerStats, recording, error, start, stop, setTags, dispose }
+}
+
+export type SensorRelay = ReturnType<typeof useSensorRelay>

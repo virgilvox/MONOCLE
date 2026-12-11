@@ -80,6 +80,17 @@ phases R0 to R6 replace the old Phase 4 to 6 order. Two owner decisions come
 first: the KinectFusion tracking patent question, and the Electron version
 (43 is the last that runs on macOS 12).
 
+The patent question is settled in
+[research/SDF tracking core and patents.md](research/SDF%20tracking%20core%20and%20patents.md)
+and the owner's choice: poses come from a known source by default (the
+Ciclop's motor angle, a marker mat, ARKit for imports) and SDF tracking is an
+opt-in. [FUSION-PLAN.md](FUSION-PLAN.md) is the working plan. Done so far:
+the CPU reference and GPU engine in `packages/fusion` (a live frame in 5.1 ms
+at 256^3 on the M1, checked against the CPU by `scripts/gpu-parity.mjs`), and
+the sensor relay that carries full-rate depth from the helper to a renderer
+worker and records it (`main/sensorRelay/`, checked by
+`scripts/relay-soak.mjs`). Next is phase 3, the depth camera on the Ciclop.
+
 Left, in order:
 
 1. **Hardware checks (need the owner).** Astra Pro color to depth

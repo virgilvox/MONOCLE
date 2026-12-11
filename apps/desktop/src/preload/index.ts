@@ -12,6 +12,7 @@ import {
   type UpdateDownloadProgress,
   type UpdateErrorInfo,
 } from '../shared/ipc'
+import { type RelayEvent, SENSOR_PORT_MESSAGE } from '../shared/sensorRelay'
 
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
   const handler = (_event: IpcRendererEvent, payload: T): void => listener(payload)
@@ -68,6 +69,12 @@ const api: MonocleApi = {
     onPreview: (listener) => subscribe<DepthPreviewNote>(Channel.EventDepthPreview, listener),
     stage: (request) => ipcRenderer.invoke(Channel.DepthStage, request),
   },
+  sensorRelay: {
+    start: (request) => ipcRenderer.invoke(Channel.SensorRelayStart, request),
+    stop: () => ipcRenderer.invoke(Channel.SensorRelayStop),
+    setTags: (tags) => ipcRenderer.invoke(Channel.SensorRelayTags, tags),
+    onEvent: (listener) => subscribe<RelayEvent>(Channel.EventSensorRelay, listener),
+  },
   serial: {
     choose: (portId) => ipcRenderer.invoke(Channel.SerialChoose, portId),
     onChoose: (listener) => subscribe<SerialPortOption[]>(Channel.EventSerialChoose, listener),
@@ -87,3 +94,15 @@ const api: MonocleApi = {
 }
 
 contextBridge.exposeInMainWorld('api', api)
+
+// A MessagePort cannot cross the context bridge as an argument, so the frames
+// port is re-posted to the page as a window message (Electron's documented
+// pattern). The page hands it to its fusion worker.
+// The preload's typings have no DOM, so the page's window is described here.
+const page = globalThis as unknown as {
+  postMessage(message: unknown, targetOrigin: string, transfer: unknown[]): void
+  location: { origin: string }
+}
+ipcRenderer.on(Channel.EventSensorPort, (event) => {
+  page.postMessage({ type: SENSOR_PORT_MESSAGE }, page.location.origin, event.ports)
+})

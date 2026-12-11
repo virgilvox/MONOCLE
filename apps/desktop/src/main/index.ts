@@ -2,12 +2,23 @@ import { existsSync } from 'node:fs'
 import { release } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, net, protocol } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  MessageChannelMain,
+  net,
+  powerSaveBlocker,
+  protocol,
+  utilityProcess,
+} from 'electron'
+import { Channel } from '../shared/ipc'
 import { Da3Pack } from './da3/pack'
 import { registerIpc } from './ipc'
 import { installPermissionHandler } from './permissions'
 import { disableBluetoothSerial, installSerialSupport } from './serial'
 import { resolvePython } from './python'
+import { helperLaunch, type SensorSource } from './sensorRelay/helper'
+import { type RelayChild, SensorRelayHost } from './sensorRelay/relayHost'
 import type { SessionManager } from './session'
 import { SidecarSupervisor } from './sidecar'
 import { guardQuit, guardWindowClose } from './unsavedWork'
@@ -89,12 +100,31 @@ const supervisor = new SidecarSupervisor(
 )
 let sessions: SessionManager | null = null
 
+// The depth sensor relay runs as a utility process built beside this file.
+const relayHost = new SensorRelayHost(
+  join(__dirname, 'relay.js'),
+  {
+    fork: (entry) =>
+      utilityProcess.fork(entry, [], {
+        serviceName: 'MONOCLE sensor relay',
+      }) as unknown as RelayChild,
+    channel: () => new MessageChannelMain(),
+    keepAwake: () => {
+      const id = powerSaveBlocker.start('prevent-app-suspension')
+      return () => powerSaveBlocker.stop(id)
+    },
+  },
+  Channel.EventSensorPort,
+)
+const relayLaunch = (sensor: SensorSource, uri?: string) =>
+  helperLaunch(python, sidecarDir, sensor, uri, process.env)
+
 app.whenReady().then(() => {
   registerAppProtocol()
   installPermissionHandler()
   installSerialSupport()
   applyContentSecurityPolicy()
-  sessions = registerIpc(supervisor, da3Pack)
+  sessions = registerIpc(supervisor, da3Pack, { host: relayHost, launch: relayLaunch })
   guardWindowClose(createMainWindow())
   // Check for app updates once the window exists, so the updater's events have
   // a renderer to reach. No-ops in dev and never installs on its own.
@@ -135,6 +165,7 @@ guardQuit()
 // never leave capture temp dirs behind.
 app.on('will-quit', () => {
   void supervisor.stop()
+  void relayHost.stop()
   for (const kept of sessions?.cleanupAll() ?? []) {
     console.log(`kept capture session ${kept}`)
   }

@@ -152,6 +152,27 @@ describe('SidecarSupervisor jobs', () => {
     expect(notes).toHaveLength(1)
   })
 
+  it('waits for cancelled jobs of a kind to end', async () => {
+    const { supervisor, pending } = readySupervisor()
+    expect(await supervisor.settled(['depth'], 10)).toBe(true)
+    const stream = supervisor.depthStream({ sensor: 'fake' })
+    void supervisor.liveReconstruct({ framesDir: 'f', outputDir: 'o' })
+    let done = false
+    const waiting = supervisor.settled(['depth'], 5000).then((ended) => {
+      done = true
+      return ended
+    })
+    await new Promise((r) => setTimeout(r, 10))
+    expect(done).toBe(false)
+    // The stream ending (even by an error) is what it waits for; the live job is another kind.
+    pending[0]!.reject(new Error('cancelled'))
+    await stream.catch(() => undefined)
+    expect(await waiting).toBe(true)
+    // A job that never ends runs out the clock.
+    void supervisor.depthStream({ sensor: 'fake' })
+    expect(await supervisor.settled(['depth'], 20)).toBe(false)
+  })
+
   it('drops a mesh update from a live job that has ended', async () => {
     const { supervisor, requests, pending } = readySupervisor()
     const shown: unknown[] = []

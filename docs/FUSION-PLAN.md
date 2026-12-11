@@ -78,7 +78,7 @@ This is engineering hygiene from a research pass, not legal advice.
         |                              |                       |
  utilityProcess "sensor relay" --------+--- angles ----------->|
   - parses frames                                              |
-  - records 16-bit PNG + frames.json                           |
+  - records 16-bit PNG + frames.jsonl                          |
   - posts each frame on a MessagePort  ----------------------> fusion worker (renderer)
                                                                 - one GPUDevice
                                                                 - preprocess, confidence
@@ -103,9 +103,11 @@ Why this shape (numbers from the WebGPU notes):
 - The whole Gauss-Newton loop of the opt-in tracker stays on the GPU (1.5 to
   4.9 ms a frame); a CPU solve with a readback per iteration costs 62 ms.
 
-Today the sidecar owns the sensor helper and sends 160x120 base64 previews
-at 5 Hz (`sensors/live.py`). That path is replaced by the relay; the helper
-itself (`sensors/serve.py`, `wire.py`, `openni2.py`, `fake.py`) stays as is.
+Before phase 2 the sidecar owned the sensor helper and sent 160x120 base64
+previews at 5 Hz (`sensors/live.py`). The relay replaces that path for live
+fusion; the sidecar's stream stays until phase 3 moves depth staging over.
+The helper itself (`sensors/serve.py`, `wire.py`, `openni2.py`, `fake.py`)
+is shared by both.
 
 ## 4. The package
 
@@ -189,21 +191,46 @@ within 0.07 micrometre. The limits were checked against deliberate bugs: a
 half-pixel rounding error in integrate and a flipped triangle winding both
 fail the run.
 
-### Phase 2: sensor relay and recording
+### Phase 2: sensor relay and recording (built; exit check pending a quiet machine)
 
-- `apps/desktop/src/main/sensorRelay/`: a `utilityProcess` that starts the
-  sensor helper (same interpreter resolution as the sidecar), parses the wire
-  format (a TypeScript port of `wire.py`), and posts frames to the fusion
-  worker's port. One message type per wire kind; frames carry index, device
-  time, host time.
-- Recording in the relay: every frame to `depth/NNNNN.png` (16-bit mm, deflate
-  level 1) plus `depth_frames.json` (index, host time, motor angle if any,
-  pose if any). About 0.3 to 0.4 GB a minute.
-- The renderer starts and stops the relay through IPC; the sidecar's
-  `depthStream` job and its base64 previews are retired.
+- `apps/desktop/src/main/sensorRelay/`: the relay is a `utilityProcess`
+  (built to `out/main/relay.js`). It starts the sensor helper with the
+  sidecar's interpreter, parses the wire format (`wire.ts`, a port of
+  `wire.py`), and posts each frame on a MessagePort whose other end the page
+  hands to the fusion worker (`workers/fusionWorker.ts`). Main forks the
+  process and sets up the channel (`relayHost.ts`) but is not on the frame
+  path. `MessagePortMain` cannot transfer an ArrayBuffer, so frames are
+  copied by structured clone, about 0.2 ms at 640x480.
+- Recording: given a capture session, the relay writes every frame to
+  `recording/depth/NNNNNN.png` in the session's frames folder (16-bit mm, Up
+  filter, zlib level 1), one line per frame to `recording/frames.jsonl` (file,
+  index, host time, device time, and tags such as the turntable angle), and
+  the sensor and its intrinsics to `recording/recording.json`. The simulated
+  sensor's frames compress to about 330 KB, 0.6 GB a minute. Compression runs on libuv's thread pool: done synchronously it
+  held the relay's event loop for 11 ms of each 33 ms frame, the pipe from
+  the helper went undrained, and the sensor fell behind.
+- The helper writes on its own thread through a one-second queue
+  (`sensors/queued_writer.py`), so a reader that pauses briefly costs no
+  frames. The simulated sensor keeps a fixed schedule and skips the frames it
+  was late for, as a real sensor drops frames nobody read; it renders in
+  12 ms instead of 45.
+- While it streams, the relay holds a power save blocker, so App Nap cannot
+  slow a scan whose window is behind another.
+- The renderer starts and stops the relay through IPC (`sensorRelay` in the
+  preload API, `useSensorRelay` in the page). A sensor opens for one process,
+  so starting the relay stops the sidecar's depth stream and the reverse.
+  The sidecar stream retires in phase 3, when depth staging for colour
+  captures moves to the relay.
 
-Exit: fake sensor streams to the worker at 30 fps with no drops for 5 minutes;
-the recording reads back bit-exact.
+Exit: `node apps/desktop/scripts/relay-soak.mjs` streams the simulated
+sensor through the built app for 5 minutes and checks that frames reach the
+page at the sensor's rate with none missed and that the recording reads back
+bit for bit. First 5-minute run (2026-12-11, M1, load average 10 to 16 from
+other work): 8,988 frames at 30.0 fps, mean latency 11 ms from helper to
+page, none lost after the helper, all recorded and read back bit for bit.
+The simulated sensor itself skipped 4 frames (0.04%) during stalls of up to
+170 ms; on its own at that load it skipped none in 10 s, with or without a
+reader. Rerun on an idle machine to close the check.
 
 ### Phase 3: depth camera on the Ciclop (first user-facing result)
 

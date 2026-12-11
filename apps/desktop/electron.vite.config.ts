@@ -11,7 +11,13 @@ export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin({ exclude: workspaceLibs })],
     build: {
-      rollupOptions: { input: { index: resolve('src/main/index.ts') } },
+      rollupOptions: {
+        input: {
+          index: resolve('src/main/index.ts'),
+          // The sensor relay's utility process (see src/main/sensorRelay).
+          relay: resolve('src/main/sensorRelay/relayProcess.ts'),
+        },
+      },
     },
   },
   preload: {

@@ -214,6 +214,8 @@ color, or 3MF for color printing.
 Light inference (the live depth preview) runs in the renderer via
 onnxruntime-web on WebGPU; heavy inference (multi-view reconstruction, TSDF
 fusion, meshing, export) runs in a supervised Python sidecar over JSON-RPC.
+A depth sensor streams at full rate through a utility process straight to a
+renderer worker, where `packages/fusion` fuses it on the GPU.
 
 The only workspace library the app depends on is `@monoclejs/protocol`, the
 JSON-RPC contract it speaks to the sidecar. Detail in

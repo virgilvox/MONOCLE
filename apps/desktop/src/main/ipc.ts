@@ -25,13 +25,21 @@ import { assertUnderTmp } from './paths'
 import { requestCameraAccess } from './permissions'
 import { isStagedKind, SessionManager } from './session'
 import type { SidecarSupervisor } from './sidecar'
+import type { HelperLaunch, SensorSource } from './sensorRelay/helper'
+import { registerSensorRelayIpc } from './sensorRelay/ipc'
+import type { SensorRelayHost } from './sensorRelay/relayHost'
 
 /**
  * Register every IPC handler and wire supervisor events out to the renderer.
  * Returns the SessionManager so the caller can clean up temp dirs on quit.
  */
-export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): SessionManager {
+export function registerIpc(
+  supervisor: SidecarSupervisor,
+  da3Pack: Da3Pack,
+  relay: { host: SensorRelayHost; launch(sensor: SensorSource, uri?: string): HelperLaunch },
+): SessionManager {
   const sessions = new SessionManager(process.env.MONOCLE_KEEP_SESSIONS === '1')
+  registerSensorRelayIpc({ ...relay, sessions, supervisor })
   // Maps an opaque token to a dialog-approved media path. The renderer only ever
   // sees the token, so it cannot ask the sidecar to read an arbitrary file.
   const approvedMedia = new Map<string, string>()
@@ -180,7 +188,10 @@ export function registerIpc(supervisor: SidecarSupervisor, da3Pack: Da3Pack): Se
   handleTrusted(Channel.DepthSensors, () => supervisor.depthSensors())
 
   handleTrusted(Channel.DepthStream, async (_event, request: unknown) => {
-    await supervisor.depthStream(depthStreamParams(request))
+    const params = depthStreamParams(request)
+    // The sensor opens for one process: the relay lets go first.
+    await relay.host.stop()
+    await supervisor.depthStream(params)
   })
 
   handleTrusted(Channel.DepthStage, async (_event, raw: unknown) => {

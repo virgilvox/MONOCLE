@@ -54,7 +54,8 @@ backends, never editing the engine.
 - **Depth cameras.** Measured depth, no model: live capture from an OpenNI2
   sensor (the sidecar's `sensors/` package streams it; each captured frame
   stages the depth nearest its grab time), and imports of Stray Scanner, TUM
-  and ETH3D recordings. `RgbdScanFusion` (`rgbd/`) tracks and fuses them. See
+  and ETH3D recordings. Live fusion takes full-rate depth from the sensor
+  relay instead (below). `RgbdScanFusion` (`rgbd/`) tracks and fuses them. See
   [DEPTH-CAMERAS.md](DEPTH-CAMERAS.md).
 
 ## Ciclop scanner
@@ -79,6 +80,39 @@ in one process:
   calibration adds `calibration_NNNNN.png`. `ciclopCalibrate` returns the
   calibration JSON, which the app keeps and sends with each laser scan.
 
+## Depth sensor relay
+
+Live fusion needs every depth frame at the sensor's rate, which a JSON-RPC
+preview cannot carry. The relay (`main/sensorRelay/`) moves frames from the
+sensor helper to the page's fusion worker without the main process's JS
+thread on the path:
+
+```
+sensor helper (Python) --stdout, wire.py format--> relay (utilityProcess)
+  relay --MessagePort--> preload --window message--> page --> fusion worker
+```
+
+- `relayHost.ts` (main) forks the relay for each stream and hands one end of
+  a `MessageChannelMain` to it and the other to the page. It holds a power
+  save blocker while streaming so App Nap cannot slow the sensor's pacing.
+- `relayProcess.ts` is the utility process: `relay.ts` runs the helper
+  (`helper.ts`), decodes the stream (`wire.ts`), and posts each frame on the
+  port. With a capture session it also records every frame (`recorder.ts`,
+  `png16.ts`) to `recording/` in the session's frames folder: 16-bit PNGs
+  in millimetres, `frames.jsonl`, and `recording.json`.
+- The helper writes on its own thread through a one-second queue
+  (`sensors/queued_writer.py`), so a reader that pauses briefly costs no
+  frames. Frames lost before the relay show as gaps in the sensor's frame
+  numbers, which the relay and the worker both count.
+- The page uses it through `useSensorRelay`; `workers/fusionWorker.ts` keeps
+  the stream's books (`lib/frameStream.ts`) and is where the GPU fusion
+  engine runs next.
+- A sensor opens for one process, so starting the relay stops the sidecar's
+  depth stream and the reverse.
+
+`apps/desktop/scripts/relay-soak.mjs` streams the simulated sensor through
+the built app and checks the rate, losses, and the recording.
+
 ## Inference split (hybrid)
 
 Inference is divided by weight class:
@@ -93,11 +127,15 @@ Inference is divided by weight class:
 
 ## App shell
 
-Electron, three processes:
+Electron, three processes, plus a utility process while a depth sensor
+streams:
 
-- **main** owns the window, camera permissions, and the `SidecarSupervisor`.
-- **preload** exposes a narrow typed `window.api` over `contextBridge`.
+- **main** owns the window, camera permissions, the `SidecarSupervisor`, and
+  the sensor relay's host.
+- **preload** exposes a narrow typed `window.api` over `contextBridge`, and
+  passes the relay's frames port on to the page.
 - **renderer** is the Vue app.
+- **relay** (`out/main/relay.js`) streams a depth sensor to the renderer.
 
 Security defaults: `contextIsolation` and `sandbox` on, `nodeIntegration` off, a
 strict CSP, and a permission allowlist of media, plus Web Serial for the
