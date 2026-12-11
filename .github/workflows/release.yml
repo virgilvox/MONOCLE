@@ -21,7 +21,10 @@ jobs:
       fail-fast: false
       matrix:
         # Each arch builds on a runner of that arch so bundle:python fetches the
-        # matching relocatable interpreter. Intel macOS is not built: the
+        # matching relocatable interpreter. Apple Silicon builds on macos-15:
+        # GitHub stopped accepting macos-14 jobs in December 2026. The build
+        # host's version does not reach users; the wheel-tag gate below holds
+        # every bundled wheel to the macOS 12 floor. Intel macOS is not built: the
         # macos-13 pool retired in December 2025 (jobs queue forever), and the
         # x64 installers shipped before that were built on the arm64 runner
         # with an arm64 interpreter inside, so they never actually worked on an
@@ -29,7 +32,7 @@ jobs:
         # exists through August 2027 and the build needs per-arch
         # latest-mac.yml merging on top.
         include:
-          - os: macos-14
+          - os: macos-15
             label: macOS (Apple Silicon)
             builder: --mac --arm64
           - os: ubuntu-22.04
@@ -176,7 +179,7 @@ jobs:
                   )
           PYEOF
 
-          # The release builds on macOS 14, where every bundled wheel imports fine,
+          # The release builds on macOS 15, where every bundled wheel imports fine,
           # so an import test cannot catch a wheel that will fail to load on the
           # app's macOS 12 support floor. Three separate releases shipped broken
           # this way: v1.0.0's onnxruntime (macosx_14, std::pmr), a numpy Accelerate

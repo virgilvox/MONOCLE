@@ -27,7 +27,7 @@ builds installers on a matrix:
 
 | Runner           | Output                                       |
 | ---------------- | -------------------------------------------- |
-| macos-14         | macOS `.dmg` + `.zip`, arm64 (Apple Silicon) |
+| macos-15         | macOS `.dmg` + `.zip`, arm64 (Apple Silicon) |
 | ubuntu-22.04     | Linux `.AppImage`, x64                       |
 | ubuntu-24.04-arm | Linux `.AppImage`, arm64 (Raspberry Pi)      |
 | windows-latest   | Windows NSIS installer, x64                  |
@@ -145,10 +145,10 @@ development run takes the `.venv` first; system Python is the last resort).
   build and the release step is `continue-on-error`.
 - A release step scans every bundled wheel's macOS platform tag and fails the
   build if any required wheel targets macOS 13+, so a wheel built for a newer OS
-  than the support floor can never ship (it would import on the macos-14 build
+  than the support floor can never ship (it would import on the macos-15 build
   host but fail to `dlopen` on an older Mac).
 - On macOS the script re-pins numpy and scipy to their OpenBLAS wheels. numpy
-  ships two macOS wheels per version, and pip on the macos-14 runner would
+  ships two macOS wheels per version, and pip on the macos-15 runner would
   otherwise pick the Apple Accelerate build, which uses LAPACK symbols that exist
   only on macOS 14+ and crashes on a user's macOS 11-13 the moment numpy imports.
   A release step verifies the pin took before publishing.
