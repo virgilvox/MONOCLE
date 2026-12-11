@@ -29,6 +29,10 @@ in place:
   optional download in Advanced. The ~3 GB PyTorch + DA3 pack installs on demand
   into app-data, where the platform supports it (Apple Silicon macOS 14+, x64
   Windows, x64 Linux).
+- A bq Ciclop laser scanner (or clone) over USB: classic laser scans with
+  calibration, or its turntable and camera feeding Depth Anything.
+- Import of depth camera recordings (iPhone LiDAR via Stray Scanner, TUM,
+  ETH3D), fused from measured depth with no model.
 - Color capture and export to GLB, PLY, and 3MF (for color printing), plus STL.
 - A guided capture flow, a real 3D viewer, and a supervised Python sidecar.
 
@@ -116,6 +120,11 @@ relocatable interpreter with the sidecar installed; see
 
 ## Scanning
 
+On first launch MONOCLE asks what you scan with (a webcam, a Ciclop scanner,
+or a depth camera recording) and how. The Scan step names that choice at the
+top, with Change to pick again. Settings and the last camera used are
+remembered between launches.
+
 The app has two steps, Scan and Result, and shows one action at a time. Start
 the camera, choose what moves, press Start scan, and follow the prompt in the
 panel and the guidance at the bottom of the camera view. When enough frames are
@@ -141,6 +150,10 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
     adjustment, and only the object's pixels are fused. Keep your hands out of
     view while turning.
 
+  The depth model is a choice: Automatic (Depth Anything 3 for a moving
+  camera when the machine has a GPU for it), Depth Anything V2, or Depth
+  Anything 3. A turned object always uses V2.
+
   Both then crop to the axis the cameras circled, cut away the surface the
   object stood on, and clean the result into a colored mesh. Absolute scale is
   monocular (an arbitrary unit), so treat measurements as an estimate. The
@@ -154,6 +167,28 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
   frame without the object mask, for scenes rather than objects.
 - **Synthetic test** (Settings, Advanced) produces a known mesh with no camera,
   to verify the pipeline end to end.
+- **Ciclop 3D scanner.** Plug in the board by USB and press Connect; the
+  scanner's camera is picked under Camera like any other. The panel turns
+  the table, tests each laser, and says how the camera is mounted (on its
+  side on a stock Ciclop). Two modes:
+  - **Turntable with AI depth**: the lasers stay off, the table turns the
+    object in 24, 36, or 48 exact steps with a frame at each, and Depth
+    Anything builds the model as for a turned object. No calibration needed.
+  - **Laser scan**: the classic method. At each step the camera sees each
+    laser's line on the object, and the line is triangulated against the
+    laser's plane. Sizes are in millimetres. Calibrate once from the panel,
+    with the printed chessboard (camera, platform, and lasers) or on the
+    empty platform (lasers only); until then a stock Ciclop's measurements
+    are used and the result says so. Scan in a dim room.
+
+  MONOCLE talks to the Horus firmware the board ships with (0.2, 115200
+  baud); nothing is flashed. So far it has been checked against a simulated
+  board and synthetic scans, not yet a real Ciclop.
+
+- **Depth camera recording.** Import a Stray Scanner export (iPhone with
+  LiDAR) or a TUM or ETH3D RGB-D folder. Measured depth is fused directly,
+  so the scale is real. Live capture from a depth camera is not in this
+  build.
 
 Then preview in 3D and save. If very little surface fused (dim light, blur, or
 a subject that moved, which is what happens when you scan your own head), the
@@ -215,3 +250,7 @@ and from each other; the sidecar records each backend's weight license and a
 commercial-use flag so a shippable build can exclude non-commercial weights.
 Depth Anything V2 Small is Apache-2.0. Re-check any weight license at the version
 you pin.
+
+The Ciclop support contains no code from Horus (GPL-2.0). It speaks the
+firmware's serial protocol and reimplements the published scanning and
+calibration method.

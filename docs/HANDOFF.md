@@ -41,17 +41,20 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
-### What's left (as of 2026-12-09)
+### What's left (as of 2026-12-10)
 
 The branch `overhaul/phase-0` holds Phases 0 to 3 so far, committed and not
 pushed. Remaining work, in the order it should happen:
 
-1. **Real captures (needs the owner at the camera).** One webcam turntable
+1. **A real Ciclop (needs the owner at the scanner).** Everything Ciclop was
+   built from the Horus sources and checked against a simulated board and
+   synthetic scans only; see "Ciclop scanner" below for the list to try.
+2. **Real captures (needs the owner at the camera).** One webcam turntable
    scan with "Turn the object", plus the three Phase 1 captures. Run the app
    with `MONOCLE_KEEP_SESSIONS=1`, then `score-capture`. The empty-scene mask
    and the turn gate (`MIN_TURN_CHANGE` 0.45 in `lib/frameChange.ts`) are
    tuned on renders only.
-2. ~~Finding 5~~ and ~~ISNet~~: done 2026-12-09, see "Finding 5 and ISNet"
+3. ~~Finding 5~~ and ~~ISNet~~: done 2026-12-09, see "Finding 5 and ISNet"
    below. What they left: ISNet keeps the plate under the object, which stays
    in the mesh when the support cut misses it (finding 8 in
    [baseline/object-engine.md](baseline/object-engine.md)). ISNet's Core ML
@@ -62,13 +65,13 @@ pushed. Remaining work, in the order it should happen:
    caching the compiled Core ML model would remove that once onnxruntime
    can. Live depth runs at 364 px (`LIVE_INPUT_SIZE`), 1.2 s a frame against
    1.9 s; the final scan keeps 518 px and computes its own depth.
-3. **Rest of Phase 3.** ChArUco board recipe and in-app board PDF (waits on
+4. **Rest of Phase 3.** ChArUco board recipe and in-app board PDF (waits on
    open decision 5), snapshot relief with a solid back, the finishing chain
    after crop and floor removal (close, flat base, scale, orient, validate;
    plan section 4.6), and the flip pass merge.
-4. **Phase 2 leftovers.** Snapshot and DA3 recipes onto the stage cache; live
+5. **Phase 2 leftovers.** Snapshot and DA3 recipes onto the stage cache; live
    as the walk recipe on a growing project instead of `_run_live`.
-5. **DA3 follow-ups** (see "DA3 on the GPU"): windows for captures past 16
+6. **DA3 follow-ups** (see "DA3 on the GPU"): windows for captures past 16
    views exist (`models/depth/da3_windows.py`, anchored to the first pass)
    but are off by default: 36 views in windows were not reliably better than
    16 in one pass (poses differ about 1 degree between passes; numbers in
@@ -76,7 +79,7 @@ pushed. Remaining work, in the order it should happen:
    runs out of memory. To make windows pay, align passes on geometry (ICP
    between the anchors' depth) instead of on pose averages. Then turntables (pose DA3 from the object tracker's poses); a live
    preview that keeps up (DA3-SMALL in small batches with tracker poses).
-6. **Phase 4 UX**: the two-step Scan / Result flow, Settings behind a header
+7. **Phase 4 UX**: the two-step Scan / Result flow, Settings behind a header
    button, and the result verdict are done (see "UI and scan verdict" below).
    `docs/screenshots` are regenerated (`pnpm --filter @monoclejs/desktop
 screenshots` after a build). Left: Library, Review tools, Export
@@ -84,12 +87,106 @@ screenshots` after a build). Left: Library, Review tools, Export
    **Phase 5 acceleration and models**, **Phase 6 depth cameras**, as written
    in the plan. Research for 5 and 6 (sensors, data
    sets, speed) is summarized in "DA3 on the GPU".
-7. **Known issues** below: the broken dev fp32 wasm fallback model download,
+8. **Known issues** below: the broken dev fp32 wasm fallback model download,
    live-depth range robustness, ASAR integrity in the fuses.
 
 Open decisions for the owner (plan section 11): macOS floor (12 or 14), release
 grouping (suggested 1.1.2, 1.2, 2.0), and whether a printable ChArUco sheet is
 part of the product. Nothing has been pushed or released from this branch.
+
+### Owner's bug report (2026-12-10)
+
+The owner reported six problems; all are fixed and committed:
+
+- The reconstruct bar showed 100% while the scan was still processing: each
+  sidecar stage reported its own 0 to 1. Progress is now one overall ratio
+  per job, and the bar never reads 100% until the result is in (`41144dd`).
+- A finished scan did not show its result, and a failure jumped back to the
+  Scan step with its message out of sight (`4d97e07`).
+- A camera plugged in after launch only appeared after a restart. The list
+  now follows `devicechange`, and unplugging the running camera stops it
+  with a message (`d63fc0a`).
+- Settings were lost at every restart, and nothing on first launch said
+  what would run. Settings persist through a validating codec, and a
+  first-run setup asks what the user scans with and how, with one line on
+  the Scan step naming it (`38f96fe`). The depth model for an object scan
+  is a user choice: Automatic, V2, or V3 (`dc8fbf3`).
+- DA3 failed to reconstruct while DA2 worked: the DA3 pack (installed with
+  `pip --target`) came first on the path, and its Open3D 0.20 fuses nothing
+  on macOS 12. The pack now goes after the app's own packages and Open3D is
+  pinned below 0.20 (`142d7f5`).
+
+### Ciclop scanner (2026-12-10)
+
+The owner has a bq Ciclop (Horus firmware 0.2, a GRBL fork, Logitech C270 on
+its side). MONOCLE drives it two ways, chosen in setup:
+
+- **Turntable with AI depth.** The lasers stay off. The run takes the empty
+  platform, waits for the object, then turns 360 degrees in 24, 36, or 48
+  exact steps with one forced frame each, plus `intrinsics.json` from the
+  calibration (or the C270's nominal focal length). Depth Anything builds
+  the model through the ordinary turned-object path.
+- **Laser scan.** The Horus method: at each step, a laser-off frame and one
+  frame per laser; the renderer finds each line (`lib/ciclop/stripe.ts`:
+  red channel of on minus off, blurred, a weighted peak per row) and stages
+  only the line as `laser_NNNNN.json`. The `ciclop-laser` backend
+  (`sidecar/monocle_sidecar/ciclop/`, `backends/ciclop_laser.py`)
+  intersects each pixel's ray with the laser plane, undoes the turn, crops
+  to the platform cylinder, drops the platform itself, and meshes with
+  Poisson. Results are in millimetres; with a real calibration the result
+  says the size is measured.
+- **Calibration.** Printed pattern (Horus's chessboard sweep, -90 to 90
+  degrees: corners give poses, the bottom corner's circle gives the
+  platform, lines on the pattern give the laser planes, and the focal length
+  is refined when enough views agree) or empty platform (the lasers' lines
+  on the bare turntable; camera and platform keep a stock Ciclop's
+  numbers). A failure says what to check; a laser that is not a straight
+  line keeps its old plane with a warning.
+
+Layers: the board protocol, a serialized command queue, and the Web Serial
+transport are in `lib/ciclop/` (tested against `fakeHorus.ts`); main picks
+the port (`main/serial.ts`, `serialPorts.ts`: one known USB serial vendor is
+chosen without asking, several are offered to the user). The store
+(`stores/ciclop.ts`) holds the connection and the persisted settings;
+`useCiclopRun` runs sequences and always parks the board. Panels are in
+`components/ciclop/`. MONOCLE contains no Horus code (Horus is GPL-2.0): it
+speaks the firmware's serial protocol and reimplements the published
+method. The firmware on the board is the owner's, unchanged.
+
+Verified: sidecar tests on synthetic scans (a cylinder comes back at its
+size; a rendered chessboard sweep gives the focal length within 1%, the
+platform within 1.5 mm, and the laser planes within 1 mm across the scan
+volume),
+the board flow against the fake firmware, and the whole UI with a simulated
+board and Chromium's fake camera (`localStorage['monocle.ciclop.simulate'] =
+'1'` shows Simulate a board in a packaged build). Not verified, needs the
+real scanner:
+
+1. Port pick and the Horus banner on the owner's board (some clones answer
+   differently; `protocol.ts::checkBanner`).
+2. Turn direction and steps per degree. Pattern calibration measures both
+   and warns; check that 90 degrees asked is 90 turned.
+3. Stripe thresholds (`SCAN_STRIPE`, `CALIBRATION_STRIPE`) in a dim room,
+   and the settle waits in `useCiclopRun` (`MOVE_SETTLE_MS`,
+   `LASER_SETTLE_MS`) against the C270's exposure lag.
+4. Which side is "left": the firmware's laser 1 is index 0, shown as Left.
+5. A turntable scan's quality against a hand-turned one. The board's angles
+   are exact, but the object engine still estimates poses from the images;
+   giving it the known angles is the obvious next step.
+
+### Depth cameras: next step (2026-12-10)
+
+No live depth camera is in this build and none was available to test.
+Recordings import today (Stray Scanner, TUM, ETH3D folders; see "Depth
+cameras" below). A live sensor fits the same contract with no new engine:
+a capture source writes `frame_*.png`, registered 16-bit `depth_*.png`, and
+`rgbd.json` into the session folder, and `RgbdScanFusion` already fuses
+that. The likely first source is an Orbbec Gemini 2 or 335 through
+`pyorbbecsdk2` running in the sidecar (it has macOS 11 wheels; whether it
+needs root on macOS 12 is unknown), with frames streamed to the renderer for
+preview. A turned object on a depth camera needs a depth mask against the
+empty scene first (comment in `build_rgbd_engine`). Setup lists the
+hardware, and its method card says live capture is not in this build.
 
 ### UI and scan verdict (2026-12-09)
 

@@ -691,6 +691,15 @@ graph, then live capture from Orbbec (item 2).
 With metric depth, the scale stage is skipped and tracking uses RGB-D odometry
 or the ChArUco board.
 
+### Added 2026-12-10: the Ciclop scanner
+
+At the owner's request, ahead of live depth cameras: a bq Ciclop over Web
+Serial, as a laser scanner (Horus's method, reimplemented: renderer finds
+the lines, the `ciclop-laser` backend triangulates, chessboard or
+empty-platform calibration) and as a motorized turntable for the turned
+object path. Details in HANDOFF "Ciclop scanner". Next here: real hardware,
+then the turntable's exact angles as poses for the object engine.
+
 ---
 
 ## 9. What gets deleted

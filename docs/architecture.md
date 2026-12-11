@@ -42,9 +42,37 @@ backends, never editing the engine.
   `pipelines/scan_engine.py` makes that choice. Depth Anything 3 multi-view is
   an optional downloaded pack, selectable in Advanced.
 - **Object sweep.** Same models, object-centric capture with masking.
-- **Turntable.** Fixed camera, known step angles for pose, object on a motor.
+- **Ciclop laser scan.** `backends/ciclop_laser.py` over the
+  `monocle_sidecar/ciclop/` package: laser lines found in the renderer are
+  triangulated against calibrated laser planes, unturned by the table's
+  angle, and meshed with Poisson. See "Ciclop scanner" below.
+- **Turntable.** The Ciclop's turntable mode: fixed camera, exact steps, one
+  frame each, through the turned-object path. The step angles are not yet
+  used as poses.
 - **Marker mat (fallback).** ChArUco/AprilTag pose plus silhouette carving or
   monocular-depth TSDF. Runs anywhere, including low-end hardware.
+
+## Ciclop scanner
+
+The Ciclop is driven from the renderer, so capture timing and the camera stay
+in one process:
+
+- `renderer/src/lib/ciclop/`: the Horus serial protocol (`protocol.ts`), a
+  board that serializes commands and waits for moves (`board.ts`,
+  `lineQueue.ts`), the Web Serial transport (`webSerial.ts`), and a fake
+  firmware for tests and the simulated board (`fakeHorus.ts`). Pure helpers:
+  laser line finding (`stripe.ts`), stop sequences (`sequence.ts`),
+  persisted settings (`settings.ts`), and camera intrinsics (`intrinsics.ts`).
+- `stores/ciclop.ts` holds the connection and settings; `useCiclopRun`
+  runs a sequence (turntable views, laser steps, calibration sweeps),
+  stages its output, and always parks the board.
+- `main/serial.ts` grants Web Serial to the app's own origin and answers
+  Chromium's port chooser: one likely board is picked, several are offered
+  to the user (`serialPorts.ts`).
+- The sidecar never touches the hardware. A laser scan arrives as
+  `laser_NNNNN.json` files (angle, image size, each laser's line pixels);
+  calibration adds `calibration_NNNNN.png`. `ciclopCalibrate` returns the
+  calibration JSON, which the app keeps and sends with each laser scan.
 
 ## Inference split (hybrid)
 
@@ -67,7 +95,8 @@ Electron, three processes:
 - **renderer** is the Vue app.
 
 Security defaults: `contextIsolation` and `sandbox` on, `nodeIntegration` off, a
-strict CSP, and a media-only permission allowlist. The renderer is cross-origin
+strict CSP, and a permission allowlist of media, plus Web Serial for the
+app's own origin (the Ciclop board). The renderer is cross-origin
 isolated (COOP/COEP set on both the packaged `app://` responses and the dev
 server), which is safe because everything it loads is local and lets the
 live-depth wasm fallback run multi-threaded off WebGPU.
@@ -76,12 +105,12 @@ live-depth wasm fallback run multi-threaded off WebGPU.
 
 `@monoclejs/protocol` defines JSON-RPC 2.0 with Content-Length framing and the
 typed method contract (`health`, `listBackends`, `reconstruct`, `prepareMedia`,
-`liveReconstruct`, `cancel`) plus `progress`, `log`, and `meshUpdate`
+`liveReconstruct`, `ciclopCalibrate`, `cancel`) plus `progress`, `log`, and `meshUpdate`
 notifications. The supervisor speaks it over the child's stdio. Image payloads
 are passed by temp-file path, never inline, to keep the pipe light.
 `PROTOCOL_VERSION` (now 2) guards against app/sidecar drift.
 
-The three long methods run as jobs (`monocle_sidecar/jobs.py`). The supervisor
+The long methods run as jobs (`monocle_sidecar/jobs.py`). The supervisor
 names each with a `jobId` and `cancel {jobId}` stops only that one, so ending a
 live scan never aborts an import. A failure carries `data.kind` (`no-frames`,
 `empty-result`, `missing-component`, ...; see `ErrorKind`), which main forwards
