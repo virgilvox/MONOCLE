@@ -41,6 +41,27 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
+### Markerless tracker on the GPU (2026-12-12, later)
+
+The opt-in markerless pose source now exists as a GPU tracker plus a
+hand-held session (FUSION-PLAN phase 5 has the design and the failed
+variants). Not wired into the app yet.
+
+- Code: `packages/fusion/src/gpu/tracker/`, `gpu/wgsl/track*.ts`,
+  `track/handheld/`, `track/outcome.ts`, `evaluate/trajectory.ts`.
+- Harness: `node apps/desktop/scripts/track-recording.mjs RECORDING_DIR`
+  scores a recording's tracked poses against its truth. The harness bundles
+  the source on every run, so do not edit tracker code while a sweep runs.
+- Public data: ICL-NUIM living room converts with `convert.py icl` (its
+  poses need y flipped: S P S with S = diag(1, -1, 1, 1)).
+- Results, live with no loop closure: 9 to 22 mm ATE on six ICL-NUIM and TUM
+  sequences, none lost for long. Depth alone slid 444 mm along ICL kt0's bare
+  wall; the colour term fixed it.
+- GPU self-test (`gpu-parity.mjs`) adds two tracking scenarios; all pass.
+
+Next: the live hand-held mode in the app behind the Settings switch, then
+the offline rebuild taking live poses as odometry.
+
 ### Depth camera on the turntable, end to end (2026-12-12)
 
 The GPU fusion core is now on the app's scan path. FUSION-PLAN phase 3 is

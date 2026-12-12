@@ -49,6 +49,23 @@ export interface GpuFusionOptions {
   fuse: IntegrateOptions
 }
 
+/** See `GpuFusion.trackingLink`. */
+export interface TrackingLink {
+  device: GPUDevice
+  camera: Intrinsics
+  grid: GridSpec
+  truncation: number
+  /** The frame in metres, before edge removal. */
+  depth: GPUBuffer
+  volume: GPUBuffer
+  gridUniform: GPUBuffer
+  cameraUniform: GPUBuffer
+  /** Write a raw frame and the camera uniform (at `pose`) for the next submit. */
+  upload(raw: Uint16Array, pose: Mat4): void
+  encodePrepare(pass: GPUComputePassEncoder): void
+  encodeIntegrate(pass: GPUComputePassEncoder): void
+}
+
 export interface MeshOptions extends MeshRequest {
   maxVertices?: number
   maxTriangles?: number
@@ -89,6 +106,7 @@ const KERNELS: Record<Kernel, string> = {
 export class GpuFusion implements FusionBackend {
   readonly grid: GridSpec
   readonly camera: Intrinsics
+  private readonly fuse: IntegrateOptions
   private readonly device: GPUDevice
   private readonly pipelines: Record<Kernel, GPUComputePipeline>
   private readonly raw: GPUBuffer
@@ -136,6 +154,7 @@ export class GpuFusion implements FusionBackend {
     this.device = device
     this.grid = options.grid
     this.camera = options.camera
+    this.fuse = options.fuse
     this.pipelines = pipelines
     const pixels = options.camera.width * options.camera.height
     const buffer = (label: string, size: number, usage: number) =>
@@ -201,6 +220,40 @@ export class GpuFusion implements FusionBackend {
    * the turntable's cylinder are dropped after edge removal.
    */
   integrate(raw: Uint16Array, pose: Mat4, crop?: TurntableCrop, k?: Intrinsics): void {
+    this.upload(raw, pose, k)
+    if (crop) {
+      this.device.queue.writeBuffer(this.cropUniform, 0, packCrop(crop.axis, crop.cylinder))
+    }
+    const encoder = this.device.createCommandEncoder({ label: 'integrate' })
+    const pass = encoder.beginComputePass({ label: 'frame and integrate' })
+    this.encodePrepare(pass, Boolean(crop))
+    this.encodeIntegrate(pass)
+    pass.end()
+    this.device.queue.submit([encoder.finish()])
+  }
+
+  /**
+   * The buffers and passes the GPU tracker shares with this engine, so a
+   * tracked frame is converted once and fused at the pose the GPU solved for
+   * without a trip through the CPU. Internal to the package.
+   */
+  trackingLink(): TrackingLink {
+    return {
+      device: this.device,
+      camera: this.camera,
+      grid: this.grid,
+      truncation: this.fuse.truncation,
+      depth: this.depthA,
+      volume: this.volume,
+      gridUniform: this.gridUniform,
+      cameraUniform: this.cameraUniform,
+      upload: (raw, pose) => this.upload(raw, pose),
+      encodePrepare: (pass) => this.encodePrepare(pass, false),
+      encodeIntegrate: (pass) => this.encodeIntegrate(pass),
+    }
+  }
+
+  private upload(raw: Uint16Array, pose: Mat4, k?: Intrinsics): void {
     const { width, height } = this.camera
     if (raw.length !== width * height) {
       throw new Error(`depth frame has ${raw.length} values, expected ${width}x${height}`)
@@ -211,11 +264,11 @@ export class GpuFusion implements FusionBackend {
       0,
       packCamera(frameIntrinsics(this.camera, k), pose),
     )
-    if (crop) {
-      this.device.queue.writeBuffer(this.cropUniform, 0, packCrop(crop.axis, crop.cylinder))
-    }
-    const encoder = this.device.createCommandEncoder({ label: 'integrate' })
-    const pass = encoder.beginComputePass({ label: 'frame and integrate' })
+  }
+
+  /** Convert, remove edges, optionally crop, and grade each pixel's confidence. */
+  private encodePrepare(pass: GPUComputePassEncoder, crop: boolean): void {
+    const { width, height } = this.camera
     const pixelGroups: [number, number] = [Math.ceil(width / 8), Math.ceil(height / 8)]
     const steps = crop
       ? (['convert', 'edges', 'crop', 'confidence'] as const)
@@ -225,11 +278,12 @@ export class GpuFusion implements FusionBackend {
       pass.setBindGroup(0, this.frameBinds[step])
       pass.dispatchWorkgroups(...pixelGroups)
     }
+  }
+
+  private encodeIntegrate(pass: GPUComputePassEncoder): void {
     pass.setPipeline(this.pipelines.integrate)
     pass.setBindGroup(0, this.frameBinds.integrate)
     pass.dispatchWorkgroups(...this.voxelGroups())
-    pass.end()
-    this.device.queue.submit([encoder.finish()])
   }
 
   /**

@@ -358,6 +358,48 @@ closures (see HANDOFF, 2026-12-11 later).
 Exit: ETH3D plant_1 rigid ATE at or under the current odometry's (2.1 mm);
 TUM fr3/cabinet tracked end to end.
 
+GPU tracker and hand-held session built (2026-12-12), not yet in the app:
+
+- `gpu/tracker` tracks each frame against the `GpuFusion` volume in one
+  submit: pyramid, Levenberg-Marquardt per level, a final scoring pass, the
+  grade, and the fuse, with 560 bytes read back. 6.5 ms a frame on the M1
+  at 640x480 with a 256^3 volume. Residuals are point-to-SDF distances
+  divided by the gradient's length (projective distances overstate slanted
+  surfaces), scaled by the sensor's depth noise with a 2 mm floor, Cauchy
+  weighted, and skipped where a lookup touches a voxel at the band's clamp.
+  A Gaussian motion prior around the prediction keeps unseen motions there.
+- A colour term (rule 5 holds: calibration is fixed): each pixel's point is
+  warped into the previous frame that tracked and compared by brightness,
+  with occlusion checked against that frame's depth. The reference is an
+  input frame, never the raycast (rule 4). Grading reads depth residuals
+  only.
+- `track/handheld`: fuse only frames graded good, keep poor frames' poses,
+  lost after 5 failed frames, relocalise from the last pose then from
+  keyframes ranked by depth thumbnail, wait 10 good frames before fusing
+  again. Volume presets for object, person and room.
+- `evaluate/trajectory`: ATE (Horn alignment) and RPE.
+- Self-test scenarios: a tabletop orbit (1.7 mm worst) and a textured wall
+  the camera slides along, where depth alone drifts without bound and the
+  colour term holds 0.04 mm.
+
+Measured live, no loop closure, room preset, ATE in mm (details and
+commands in `scripts/public-data/README.md`): ICL-NUIM kt0 9.8 (444 with
+depth only: the bare wall slide), kt2 9.1, TUM teddy 19.6, cabinet 14.3,
+structure_notexture_far 22.1, long_office 21.6.
+
+What did not work, so it is not tried again: dropping weak eigen-directions
+(mixed units, dropped a real constraint), solution remapping in the whitened
+basis (real weak constraints sit below a wall's spurious ones), not fusing
+low-conditioning frames, a noise floor tied to the voxel (erased the depth
+weighting that took teddy from 450 to 23 mm), colour keyframe references
+(TUM's colour-to-depth registration error grows with baseline), and an
+exposure gain from whole-frame brightness (a change of view reads as a
+change of exposure).
+
+Left for this phase: the app's live hand-held mode on this tracker behind
+the opt-in switch, tracking-state UI ("not enough shape in view" when
+conditioning drops), and recording live poses for the offline rebuild.
+
 ### Phase 6: evaluation and offline rebuild
 
 - `packages/fusion/src/eval`: ATE with rigid alignment (no scale; the scale

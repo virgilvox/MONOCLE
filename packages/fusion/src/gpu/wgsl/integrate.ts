@@ -10,6 +10,9 @@
  * floats halve the memory traffic of an f32 pair (2 ms against 4.7 ms at
  * 256^3 on the M1) and keep 3 significant digits, ample for a live volume;
  * the offline rebuild works in full precision.
+ *
+ * The camera's `pad0` is a skip flag: the GPU tracker writes the camera this
+ * pass reads and sets the flag when the frame should not be fused.
  */
 
 import { CAMERA_STRUCT, FRAME_STRUCT, GRID_STRUCT, VOXEL_FNS } from './common'
@@ -51,7 +54,8 @@ fn readDepth(x: f32, y: f32, u: i32, v: i32) -> f32 {
 
 @compute @workgroup_size(4, 4, 4)
 fn main(@builtin(global_invocation_id) g: vec3<u32>) {
-  if (any(g >= grid.dims)) { return; }
+  // The tracker sets pad0 when a frame failed its quality gate.
+  if (cam.pad0 != 0u || any(g >= grid.dims)) { return; }
   let p = (cam.camFromWorld * vec4<f32>(voxelCentre(g), 1.0)).xyz;
   if (p.z <= 1e-6) { return; }
   let x = cam.fx * p.x / p.z + cam.cx;

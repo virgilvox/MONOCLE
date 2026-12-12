@@ -98,3 +98,31 @@ export function poseDistance(a: Mat4, b: Mat4): { angle: number; distance: numbe
 export function toFloat32(m: Mat4): Float32Array {
   return Float32Array.from(m)
 }
+
+/**
+ * The nearest rigid pose by Gram-Schmidt on the rotation columns: poses read
+ * back from f32 drift off orthonormal by about 1e-7 per frame otherwise.
+ */
+export function orthonormalised(m: ArrayLike<number>): Mat4 {
+  const out = identity()
+  const c0 = [m[0], m[1], m[2]]
+  const n0 = Math.hypot(c0[0], c0[1], c0[2])
+  for (let i = 0; i < 3; i++) c0[i] /= n0
+  const c1 = [m[4], m[5], m[6]]
+  const d = c0[0] * c1[0] + c0[1] * c1[1] + c0[2] * c1[2]
+  for (let i = 0; i < 3; i++) c1[i] -= d * c0[i]
+  const n1 = Math.hypot(c1[0], c1[1], c1[2])
+  for (let i = 0; i < 3; i++) c1[i] /= n1
+  const c2 = [
+    c0[1] * c1[2] - c0[2] * c1[1],
+    c0[2] * c1[0] - c0[0] * c1[2],
+    c0[0] * c1[1] - c0[1] * c1[0],
+  ]
+  for (let i = 0; i < 3; i++) {
+    out[i] = c0[i]
+    out[4 + i] = c1[i]
+    out[8 + i] = c2[i]
+    out[12 + i] = m[12 + i]
+  }
+  return out
+}

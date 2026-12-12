@@ -9,7 +9,7 @@
  * Jacobian a dot and a cross product.
  */
 
-import { identity, multiply, type Mat4 } from './mat4'
+import { identity, multiply, rotationAngle, type Mat4 } from './mat4'
 
 export type Twist = [number, number, number, number, number, number]
 
@@ -81,4 +81,24 @@ export function axisRotationTwist(
     w[1],
     w[2],
   ]
+}
+
+/**
+ * A rigid motion scaled by `s`: the rotation's angle times s about the same
+ * axis, and the translation times s. Exact for a pure rotation or a pure
+ * translation and close enough for one frame's motion.
+ */
+export function scaleMotion(m: Mat4, s: number): Mat4 {
+  const angle = rotationAngle(m)
+  const out = identity()
+  if (angle > 1e-9) {
+    const k = angle / (2 * Math.sin(angle))
+    const w = [(m[6] - m[9]) * k * s, (m[8] - m[2]) * k * s, (m[1] - m[4]) * k * s]
+    const r = expTwist([0, 0, 0, w[0], w[1], w[2]])
+    for (let c = 0; c < 3; c++) for (let row = 0; row < 3; row++) out[c * 4 + row] = r[c * 4 + row]
+  }
+  out[12] = m[12] * s
+  out[13] = m[13] * s
+  out[14] = m[14] * s
+  return out
 }

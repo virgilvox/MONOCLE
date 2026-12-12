@@ -229,6 +229,39 @@ def convert_tum(raw: Path, out: Path, every: int) -> None:
     print(f"{kept} frames")
 
 
+# ICL-NUIM's TUM-format release: depth in 1/5000 m, a pinhole with fy given
+# as -480 in the original renderer's y-up convention and +480 for these
+# image-down PNGs, and ground truth stamped with the frame number. Its poses
+# keep the renderer's y-up camera: reprojecting depth between frames agrees
+# to 7 mm with y flipped and is off by 30 to 60 mm without. Flipping y in the
+# world as well (S P S) keeps each pose a proper rotation.
+ICL_K = (481.2, 480.0, 319.5, 239.5)
+ICL_FLIP = np.diag([1.0, -1.0, 1.0, 1.0])
+
+
+def convert_icl(raw: Path, out: Path, every: int) -> None:
+    pairs = _stamped(raw / "associations.txt")
+    truth = {int(t): values for t, values in _stamped(raw / "groundtruth.freiburg")}
+    fx, fy, cx, cy = ICL_K
+    sensor = {"name": "ICL-NUIM (synthetic Kinect noise)", "uri": "icl", "width": 640, "height": 480, "k": k_matrix(fx, fy, cx, cy)}
+    writer = RecordingWriter(out, sensor, f"ICL-NUIM {raw.name}")
+    kept = 0
+    for i, (t, (depth_file, _, rgb_file)) in enumerate(pairs):
+        if i % every or int(t) not in truth:
+            continue
+        values = [float(v) for v in truth[int(t)]]
+        pose = np.eye(4)
+        pose[:3, :3] = _quat_matrix(*values[3:7])
+        pose[:3, 3] = values[:3]
+        pose = ICL_FLIP @ pose @ ICL_FLIP
+        d = np.asarray(Image.open(raw / depth_file), dtype=np.float64) / TUM_DEPTH_PER_M
+        color = np.asarray(Image.open(raw / rgb_file).convert("RGB"))
+        writer.add(d, pose, color, hostTime=t)
+        kept += 1
+    writer.close()
+    print(f"{kept} frames")
+
+
 # --- Middlebury ring ---------------------------------------------------------
 
 
@@ -297,7 +330,7 @@ def convert_ring(raw: Path, out: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("kind", choices=["ycb", "tum", "ring"])
+    parser.add_argument("kind", choices=["ycb", "tum", "icl", "ring"])
     parser.add_argument("raw", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--cameras", default="NP1,NP2,NP3,NP4,NP5")
@@ -307,6 +340,8 @@ def main() -> None:
         convert_ycb(args.raw, args.out, args.cameras.split(","))
     elif args.kind == "tum":
         convert_tum(args.raw, args.out, args.every)
+    elif args.kind == "icl":
+        convert_icl(args.raw, args.out, args.every)
     else:
         convert_ring(args.raw, args.out)
 

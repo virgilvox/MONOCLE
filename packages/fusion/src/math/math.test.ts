@@ -4,6 +4,7 @@ import {
   identity,
   invertRigid,
   multiply,
+  orthonormalised,
   poseDistance,
   rotationAngle,
   transformPoint,
@@ -16,7 +17,7 @@ import {
   solveStep,
   unpackHessian,
 } from './normalEquations'
-import { axisRotationTwist, expTwist } from './se3'
+import { axisRotationTwist, expTwist, scaleMotion } from './se3'
 
 function close(a: ArrayLike<number>, b: ArrayLike<number>, tol = 1e-9): void {
   expect(a.length).toBe(b.length)
@@ -126,5 +127,45 @@ describe('normal equations', () => {
       ne.add(row, 0, 2)
     }
     expect(smallestEigenvalue(unpackHessian(ne.packed), 6)).toBeCloseTo(0.5, 10)
+  })
+})
+
+describe('motion scaling and re-orthonormalising', () => {
+  it('scales a motion along its own screw for pure rotations and translations', () => {
+    const turn = expTwist([0, 0, 0, 0.1, -0.2, 0.05])
+    const half = scaleMotion(turn, 0.5)
+    // rotationAngle uses acos, which resolves no finer than about 1e-8 near zero.
+    expect(poseDistance(multiply(half, half), turn).angle).toBeLessThan(1e-7)
+    const shift = expTwist([0.1, 0.2, -0.3, 0, 0, 0])
+    expect(Array.from(scaleMotion(shift, 0.5).slice(12, 15))).toEqual([0.05, 0.1, -0.15])
+    expect(poseDistance(scaleMotion(turn, 0), identity()).angle).toBe(0)
+  })
+
+  it('halves the angle and translation of a general motion', () => {
+    const m = expTwist([0.02, 0.01, -0.03, 0.04, 0.02, -0.01])
+    const half = scaleMotion(m, 0.5)
+    expect(rotationAngle(half)).toBeCloseTo(rotationAngle(m) / 2, 12)
+    expect(Math.hypot(half[12], half[13], half[14])).toBeCloseTo(
+      Math.hypot(m[12], m[13], m[14]) / 2,
+      12,
+    )
+  })
+
+  it('returns the nearest rotation for a slightly skewed matrix and keeps the translation', () => {
+    const m = expTwist([0.4, -0.1, 0.9, 0.3, 0.2, -0.5])
+    const skewed = Float64Array.from(m)
+    skewed[0] += 1e-4
+    skewed[5] -= 2e-4
+    skewed[9] += 1e-4
+    const r = orthonormalised(skewed)
+    for (let a = 0; a < 3; a++) {
+      for (let b = 0; b < 3; b++) {
+        let dot = 0
+        for (let i = 0; i < 3; i++) dot += r[a * 4 + i] * r[b * 4 + i]
+        expect(dot).toBeCloseTo(a === b ? 1 : 0, 12)
+      }
+    }
+    expect(poseDistance(r, m).angle).toBeLessThan(1e-3)
+    expect(Array.from(r.slice(12, 15))).toEqual(Array.from(m.slice(12, 15)))
   })
 })

@@ -8,6 +8,7 @@ repo (it is large); these scripts and their results are what matter.
 | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------- |
 | [YCB](http://ycb-benchmarks.s3-website-us-east-1.amazonaws.com/) Berkeley rig, e.g. `006_mustard_bottle_berkeley_rgbd.tgz` (660 MB) | a depth camera on a turntable: five PrimeSense sensors, 120 stops of 3 degrees | turntable poses, Poisson mesh |
 | [TUM RGB-D](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) `freiburg3_teddy` (1.2 GB)                                           | a handheld depth camera around an object                                       | motion-capture poses          |
+| [ICL-NUIM](https://www.doc.ic.ac.uk/~ahanda/VaFRIC/iclnuim.html) living room `lr kt0`, `lr kt2` (noisy, TUM format)                 | a depth camera walked around a room, bare walls included                       | the renderer's poses          |
 | [Middlebury](https://vision.middlebury.edu/mview/data/) `templeRing`, `dinoRing` (11 MB each)                                       | a webcam with the object turned in front of it                                 | calibrated cameras            |
 
 Redwood's object scans would be the next set, but their CDN refused
@@ -23,6 +24,7 @@ uv venv tools && uv pip install --python tools/bin/python h5py numpy pillow
 #    each frame's pose; rings become webcam turntable sessions.
 tools/bin/python scripts/public-data/convert.py ycb  RAW/006_mustard_bottle  rec/ycb-mustard
 tools/bin/python scripts/public-data/convert.py tum  RAW/rgbd_dataset_freiburg3_teddy  rec/tum-teddy
+tools/bin/python scripts/public-data/convert.py icl  RAW/living_room_traj0n_frei_png  rec/icl-lr-kt0n
 tools/bin/python scripts/public-data/convert.py ring RAW/templeRing  sessions/templeRing
 
 # 2a. The real-time core: GPU fusion with known poses (the turntable's, or
@@ -30,7 +32,13 @@ tools/bin/python scripts/public-data/convert.py ring RAW/templeRing  sessions/te
 node apps/desktop/scripts/fuse-recording.mjs rec/ycb-mustard out/ycb.ply --voxel 0.001 --turntable 0.1,0.005,0.3
 node apps/desktop/scripts/fuse-recording.mjs rec/tum-teddy out/teddy.ply --voxel 0.004 --max-depth 2
 
-# 2b. What the app ships today: the sidecar's reconstruct path.
+# 2b. Markerless tracking: the GPU tracker and hand-held session follow the
+#     camera from the first true pose on, depth plus colour, and the poses
+#     are scored against the truth (ATE after rigid alignment, RPE per second).
+node apps/desktop/scripts/track-recording.mjs rec/icl-lr-kt0n --preset room --poses out/kt0.jsonl
+node apps/desktop/scripts/track-recording.mjs rec/tum-teddy --no-colour   # depth only
+
+# 2c. What the app ships today: the sidecar's reconstruct path.
 sidecar/.venv/bin/python scripts/public-data/run_app.py rgbd rec/ycb-mustard out/ycb-app --camera NP3
 sidecar/.venv/bin/python scripts/public-data/run_app.py rgbd rec/tum-teddy out/teddy-app --every 2 --motion camera
 sidecar/.venv/bin/python scripts/public-data/run_app.py webcam sessions/templeRing out/temple-turntable --motion object
@@ -65,6 +73,25 @@ camera travels.
 | Middlebury temple, app turntable engine, true geometry as a calibration | recognisable temple; hulls cannot carve between the columns                                                 |
 | Middlebury rings, app Depth Anything 3 engine                           | fragments: DA3-BASE's own poses are off by a median 22 degrees on these black-background, narrow-lens views |
 | TUM teddy colour frames, app Depth Anything 3 engine                    | recognisable bear; DA3-BASE poses within a median 2.4 degrees of ground truth                               |
+
+## Markerless tracking results (2026-12-12, M1)
+
+`track-recording.mjs`, room preset (5.12 m at 2 cm), live only: no loop
+closure and no offline refinement. ATE in millimetres after rigid alignment.
+
+| Sequence                         | Frames | Depth only | Depth and colour | Lost frames |
+| -------------------------------- | -----: | ---------: | ---------------: | ----------: |
+| ICL-NUIM living room kt0 (noisy) |  1,508 |        444 |              9.8 |           0 |
+| ICL-NUIM living room kt2 (noisy) |    880 |        6.0 |              9.1 |           0 |
+| TUM fr3 teddy                    |  2,339 |       19.9 |             19.6 |          10 |
+| TUM fr3 cabinet                  |  1,117 |       14.4 |             14.3 |           0 |
+| TUM fr3 structure_notexture_far  |    790 |       22.0 |             22.1 |           0 |
+| TUM fr3 long_office_household    |  2,505 |       22.7 |             21.6 |           0 |
+
+About 19 ms a frame through the harness (6.5 ms of it the GPU's track and
+fuse). Depth alone slides along kt0's bare wall and ceiling (frames 955 to
+1000); the colour term holds it. For scale, published live results on kt0:
+Kintinuous 72 mm, ElasticFusion 9 mm with its loop closures.
 
 The fusion core is sound wherever poses are known. The depth-camera tracker
 is the engine that needs rebuilding. Causes and the fix plan:

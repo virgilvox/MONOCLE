@@ -10,7 +10,9 @@
 import type { Intrinsics } from '../../camera/intrinsics'
 import { testCamera } from '../../testing/scenes'
 import { Checker, type SelfTestCheck } from './checks'
+import { checkColourTracking } from './colourTracking'
 import { checkOrbit } from './orbit'
+import { checkTracking } from './tracking'
 import { checkTurntable } from './turntable'
 
 export { SELF_TEST_LIMITS } from './checks'
@@ -24,6 +26,8 @@ export interface SelfTestOptions {
   camera?: Intrinsics
   /** Stops in the turntable scenario's turn. */
   turntableSteps?: number
+  /** Frames in the tracking scenario's orbit; 0 skips it. */
+  trackingFrames?: number
 }
 
 export interface SelfTestReport {
@@ -44,6 +48,20 @@ export async function runGpuSelfTest(
     k: options.camera ?? testCamera(320, 240),
   })
   await checkTurntable(device, checker, { voxelSize: 0.003, steps: options.turntableSteps ?? 8 })
+  const trackingFrames = options.trackingFrames ?? 30
+  if (trackingFrames > 0) {
+    await checkTracking(device, checker, {
+      frames: trackingFrames,
+      degreesPerFrame: 1.5,
+      kick: 0.005,
+      k: testCamera(320, 240),
+    })
+    await checkColourTracking(device, checker, {
+      frames: trackingFrames,
+      kick: 0.005,
+      k: testCamera(320, 240),
+    })
+  }
   const { checks, info } = checker
   return { passed: checks.every((c) => c.passed), checks, info }
 }
