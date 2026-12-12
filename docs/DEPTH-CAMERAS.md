@@ -33,21 +33,18 @@ Done and committed:
   reads out the nearest and middle distance, and says when the object is too
   near, too far or not reading. Development builds can simulate a sensor.
   Checked in the app with the owner's Astra Pro.
-- Capture (step 3, the software side). `depthStage` writes the depth nearest
-  a staged color frame's grab time (or the median of a still window) as
-  `depth_NNNNN.png`, registered into the color camera's pixels
-  (`sensors/registration.py`, `sensors/stage.py`), and the first call writes
-  `rgbd.json` and the color intrinsics, which makes the folder an RGB-D
-  session for `RgbdScanFusion`. The renderer keeps one depth sensor for the
-  whole app (`useDepthSensor`, provided by `App.vue`) so the stream outlives
-  its panel; Start scan starts the stream if it is not running and waits for
-  its first frame, the capture loop calls `depth.stage` after each kept
-  frame (`useCaptureLoop`'s `onStaged`), the camera runs at 640x480 and the
-  sensor's own color camera is picked when none was, and the AI live mesh is
-  off for this method. Registration is the nominal one: the color camera's
-  intrinsics from the Astra Pro's published field of view and no baseline
-  between the cameras. Whether that lines up on the real sensor, or the
-  sensor's own registration does better, is the hardware check still to do.
+- Capture. The first version staged registered depth beside each kept webcam
+  frame (`depthStage`, `sensors/registration.py`, `sensors/stage.py`) for
+  `RgbdScanFusion`. Since 2026-12-12 a live depth scan runs in the app
+  instead: the sensor relay streams depth to the fusion worker, which tracks
+  the camera on the GPU and fuses as it moves (docs/FUSION-PLAN.md, phase 5).
+  It needs Markerless tracking (experimental) on, asks whether the scan is of
+  an object, a person or a room, and shows the surface fused so far. The scan
+  saves the tracked poses (`depth-handheld.json`) and the surface
+  (`fused-mesh.ply`), and the model is built from those. `useDepthSensors`
+  only lists the sensors now. The sidecar's `depthStream` and `depthStage`
+  stay but the app no longer calls them, and live scans do not use the UVC
+  colour camera yet.
 
 Measured on the owner's Astra Pro (firmware 5.8.22, ConstShift 200, plugged in
 through two Dell dock hubs and a USB 2.0 hub):
@@ -130,7 +127,9 @@ over the color image and says when the object is closer than 0.6 m.
    the loop with a pose graph, fuse again, color, cut and cap the base. The
    Astra stands on its own tripod with the nearest surface at least 0.6 m
    away; the Ciclop's own camera mount is too close.
-2. **Hand-held camera.** `RgbdScanFusion` as today for the first guess, then
+2. **Hand-held camera.** Built instead as the GPU tracker in
+   `packages/fusion` (docs/FUSION-PLAN.md, phase 5). The first plan was
+   `RgbdScanFusion` as today for the first guess, then
    frame-to-model: align each frame to a render of the fused model at the last
    pose (`VoxelBlockGrid.ray_cast`, or `RaycastingScene` on an extracted mesh,
    about 30 ms; `cv2.rgbd.FastICPOdometry` does the alignment in about 56 ms).
@@ -152,13 +151,15 @@ refuses to start.
    control; 20 minutes of warm-up drift on a wall; the latency between color
    and depth.
 2. **Sensor helper and preview.** Done (see above).
-3. **Registration and staging.** Staging is done with nominal registration.
-   Left: check it against a chessboard on the real sensor, and the first real
-   hand-held Astra scan through `RgbdScanFusion`.
+3. **Registration and staging.** Staging was built with nominal registration
+   and the app no longer uses it. Registration matters again when the UVC
+   colour joins the live tracker: check it against a chessboard on the real
+   sensor first.
 4. **Ciclop turntable with the Astra**, with axis calibration and the
    turntable engine.
 5. **Hand-turned mode** with the empty-scene depth mask.
-6. **Frame-to-model tracking and loop closure** for hand-held scans.
+6. **Frame-to-model tracking and loop closure** for hand-held scans. Tracking
+   is built and live in the app behind the opt-in; loop closure is not.
 7. **Shipping.** Bundle the OpenNI2 folder in the app's resources, sign every
    library, and check a notarized build loads the driver. Linux (CMake, a udev
    rule for `2bc5:0403`) and Windows (Orbbec's kernel driver) builds.

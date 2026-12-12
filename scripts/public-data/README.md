@@ -38,7 +38,11 @@ node apps/desktop/scripts/fuse-recording.mjs rec/tum-teddy out/teddy.ply --voxel
 node apps/desktop/scripts/track-recording.mjs rec/icl-lr-kt0n --preset room --poses out/kt0.jsonl
 node apps/desktop/scripts/track-recording.mjs rec/tum-teddy --no-colour   # depth only
 
-# 2c. What the app ships today: the sidecar's reconstruct path.
+# 2c. The same tracker in the built app: the recording is played back as the
+#     live sensor at its recorded pace, and the poses the app saved are scored.
+node apps/desktop/scripts/depth-handheld-e2e.mjs rec/icl-lr-kt2n --preset room
+
+# 2d. The sidecar's reconstruct path.
 sidecar/.venv/bin/python scripts/public-data/run_app.py rgbd rec/ycb-mustard out/ycb-app --camera NP3
 sidecar/.venv/bin/python scripts/public-data/run_app.py rgbd rec/tum-teddy out/teddy-app --every 2 --motion camera
 sidecar/.venv/bin/python scripts/public-data/run_app.py webcam sessions/templeRing out/temple-turntable --motion object
@@ -88,10 +92,30 @@ closure and no offline refinement. ATE in millimetres after rigid alignment.
 | TUM fr3 structure_notexture_far  |    790 |       22.0 |             22.1 |           0 |
 | TUM fr3 long_office_household    |  2,505 |       22.7 |             21.6 |           0 |
 
+Grading counts only the pixels whose point lands inside the volume (since
+2026-12-12, so the object preset is not graded on the background). That took
+kt2 with colour from 9.1 to 8.3 mm and left the others no worse.
+
 About 19 ms a frame through the harness (6.5 ms of it the GPU's track and
 fuse). Depth alone slides along kt0's bare wall and ceiling (frames 955 to
 1000); the colour term holds it. For scale, published live results on kt0:
 Kintinuous 72 mm, ElasticFusion 9 mm with its loop closures.
+
+## In the app, live (2026-12-12, M1)
+
+`depth-handheld-e2e.mjs`: the built app, the recording replayed as the sensor
+at its recorded 30 frames a second, the hand-held host tracking only the
+newest frame. Depth only: live scans do not take colour yet.
+
+| Sequence              | Preset | Tracked a second | Skipped | Placed       | ATE, mm |
+| --------------------- | ------ | ---------------: | ------: | ------------ | ------: |
+| ICL-NUIM kt2          | room   |             29.6 |       0 | 878 of 878   |     5.3 |
+| TUM teddy, all        | person |             28.5 |      30 | 2194 of 2307 |    18.2 |
+| TUM teddy, first 30 s | person |             28.6 |       0 | 872 of 872   |    18.6 |
+
+ICL stamps its frames with frame numbers. `convert.py` writes them as
+seconds at 30 Hz; a recording converted before 2026-12-12 replays at one
+frame a second until its `hostTime` values are divided by 30.
 
 The fusion core is sound wherever poses are known. The depth-camera tracker
 is the engine that needs rebuilding. Causes and the fix plan:

@@ -176,7 +176,7 @@ describe.skipIf(!hasPython)('sensor relay with the simulated sensor', () => {
     const events: RelayEvent[] = []
     const sunk = new Map<number, Uint16Array>()
     const relay = new SensorRelay({
-      launch: helperLaunch(python, sidecarDir, 'fake', undefined, process.env),
+      launch: helperLaunch(python, sidecarDir, { sensor: 'fake' }, process.env),
       recordDir: dir,
       sink: (f) => sunk.set(f.index, f.depth),
       onEvent: (e) => events.push(e),
@@ -217,7 +217,7 @@ describe.skipIf(!hasPython)('the simulated turntable', () => {
   it('turns its object to the angle the relay passes on', async () => {
     const frames: DepthFrameMessage[] = []
     const relay = new SensorRelay({
-      launch: helperLaunch(python, sidecarDir, 'fake', undefined, process.env, 'turntable'),
+      launch: helperLaunch(python, sidecarDir, { sensor: 'fake', scene: 'turntable' }, process.env),
       sink: (f) => frames.push(f),
       onEvent: () => {},
       statsIntervalMs: 60_000,

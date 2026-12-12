@@ -226,13 +226,32 @@ describe('sensor relay requests', () => {
 })
 
 describe('helper launch', () => {
+  it('plays a recording in place of the simulated scene, when given one', async () => {
+    const { helperLaunch } = await import('./helper')
+    const python = { path: '/venv/bin/python', source: 'venv' } as const
+    const replay = helperLaunch(
+      python,
+      '/repo/sidecar',
+      { sensor: 'fake', scene: 'turntable', replayDir: '/data/teddy' },
+      process.env,
+    )
+    expect(replay.args.slice(-4)).toEqual(['--sensor', 'replay', '--dir', '/data/teddy'])
+    // A real sensor is never replaced.
+    const real = helperLaunch(
+      python,
+      '/repo/sidecar',
+      { sensor: 'openni2', uri: 'astra', replayDir: '/data/teddy' },
+      process.env,
+    )
+    expect(real.args.slice(-4)).toEqual(['--sensor', 'openni2', '--uri', 'astra'])
+  })
+
   it('is a plain object that survives structured clone', async () => {
     const { helperLaunch } = await import('./helper')
     const launch = helperLaunch(
       { path: '/venv/bin/python', source: 'venv' },
       '/repo/sidecar',
-      'fake',
-      undefined,
+      { sensor: 'fake' },
       process.env,
     )
     expect(launch.args).toEqual(['-m', 'monocle_sidecar.sensors.serve', '--sensor', 'fake'])

@@ -41,11 +41,37 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
+### Hand-held depth scans in the app (2026-12-12, evening)
+
+The GPU tracker now runs live in the app, behind Markerless tracking
+(experimental). FUSION-PLAN phase 5, "In the app", has the design.
+
+- Use: Setup, Depth camera, Live depth camera; turn on Markerless tracking in
+  Settings; pick object, person or room; Start scan; Finish scan; Build the
+  3D model. The surface fuses in the viewport as the camera moves.
+- Worker: `workers/fusionWorker.ts` routes to `fusion/turntableHost.ts` or
+  `fusion/handheldHost.ts`, one scan at a time. Page side:
+  `composables/useHandheldScan.ts`, `components/depth/`.
+- Saved: `depth-handheld.json` (poses, row-major camera to scan frame) and
+  `fused-mesh.ply`. The sidecar's `pipelines/given_records.py` reads that or
+  the turntable record.
+- End to end: `node apps/desktop/scripts/depth-handheld-e2e.mjs
+RECORDING_DIR --preset room` replays a recording as the sensor
+  (`MONOCLE_REPLAY_DIR`, development builds only) and scores the app's poses.
+  ICL kt2 5.3 mm, TUM teddy 18.2 mm, at 30 frames a second.
+- The old depth-live path (`depthStage` beside webcam frames) is no longer
+  called by the app; the sidecar side and `window.api.depth.stream/stage`
+  are still there to remove once colour is back.
+- Not done: colour into the live tracker, recording frames during a
+  hand-held scan for the rebuild, a first scan on the Astra Pro. The object
+  preset lost 412 of TUM teddy's frames in the harness before its volume and
+  range were cut to 0.768 m and 2 m; that needs a fresh look.
+
 ### Markerless tracker on the GPU (2026-12-12, later)
 
 The opt-in markerless pose source now exists as a GPU tracker plus a
 hand-held session (FUSION-PLAN phase 5 has the design and the failed
-variants). Not wired into the app yet.
+variants). In the app since the evening entry above.
 
 - Code: `packages/fusion/src/gpu/tracker/`, `gpu/wgsl/track*.ts`,
   `track/handheld/`, `track/outcome.ts`, `evaluate/trajectory.ts`.
@@ -59,8 +85,7 @@ variants). Not wired into the app yet.
   wall; the colour term fixed it.
 - GPU self-test (`gpu-parity.mjs`) adds two tracking scenarios; all pass.
 
-Next: the live hand-held mode in the app behind the Settings switch, then
-the offline rebuild taking live poses as odometry.
+Next: the offline rebuild taking live poses as odometry.
 
 ### Depth camera on the turntable, end to end (2026-12-12)
 

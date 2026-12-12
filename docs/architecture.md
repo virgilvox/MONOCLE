@@ -109,10 +109,17 @@ sensor helper (Python) --stdout, wire.py format--> relay (utilityProcess)
   books (`lib/frameStream.ts`) and runs the fusion engine from
   `@monoclejs/fusion`: WebGPU when the adapter allows, the CPU reference
   otherwise. The page calls into it through `lib/fusionClient.ts`; the calls
-  and reports are typed in `workers/fusion/protocol.ts`, and
-  `workers/fusion/fusionHost.ts` holds the logic (a median of five frames per
-  turntable stop, fuse at the motor angle, calibrate, mesh) with no worker or
-  GPU in it, so it runs under vitest.
+  and reports are typed in `workers/fusion/protocol.ts`. The worker file only
+  routes; two hosts hold the logic with no worker or GPU in them, so they run
+  under vitest. `workers/fusion/turntableHost.ts` keeps a median of five
+  frames per turntable stop, fuses at the motor angle, calibrates and meshes.
+  `workers/fusion/handheldHost.ts` runs a hand-held scan: it tracks only the
+  newest frame (frames that arrive while one is tracked replace each other),
+  logs every frame's pose, draws the preview at most 20 times a second, and
+  reports the tracking state with advice from `trackingWatch.ts` ("move
+  slower", "too little shape in view"). One scan runs at a time. The GPU
+  engines are made in `engines.ts`, on one device (`gpuDevice.ts`) and one
+  preview canvas (`previewCanvas.ts`).
 - Frame tags (`setTags`) go into the recording and down the helper's stdin as
   JSON lines. The simulated sensor's turntable scene
   (`sensors/fake_turntable.py`) turns its object to the `degrees` tag, so the
@@ -125,6 +132,10 @@ the built app and checks the rate, losses, and the recording.
 `apps/desktop/scripts/depth-turntable-e2e.mjs` runs a whole depth turntable
 scan in the built app on a simulated board and sensor, and measures the fused
 surface against the scene's exact shape.
+`apps/desktop/scripts/depth-handheld-e2e.mjs` runs a hand-held scan in the
+built app on a recording played back as the sensor (`sensors/replay.py`,
+picked by setting `MONOCLE_REPLAY_DIR` for a development build), and scores
+the poses the app tracked live against the recording's ground truth.
 
 ### Depth camera on the turntable
 

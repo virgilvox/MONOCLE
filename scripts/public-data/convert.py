@@ -237,6 +237,9 @@ def convert_tum(raw: Path, out: Path, every: int) -> None:
 # world as well (S P S) keeps each pose a proper rotation.
 ICL_K = (481.2, 480.0, 319.5, 239.5)
 ICL_FLIP = np.diag([1.0, -1.0, 1.0, 1.0])
+# The frame numbers ICL stamps its frames with, as seconds: it renders a
+# 30 Hz Kinect, and a replay (sensors/replay.py) keeps the recorded pace.
+ICL_FPS = 30.0
 
 
 def convert_icl(raw: Path, out: Path, every: int) -> None:
@@ -256,7 +259,7 @@ def convert_icl(raw: Path, out: Path, every: int) -> None:
         pose = ICL_FLIP @ pose @ ICL_FLIP
         d = np.asarray(Image.open(raw / depth_file), dtype=np.float64) / TUM_DEPTH_PER_M
         color = np.asarray(Image.open(raw / rgb_file).convert("RGB"))
-        writer.add(d, pose, color, hostTime=t)
+        writer.add(d, pose, color, hostTime=t / ICL_FPS)
         kept += 1
     writer.close()
     print(f"{kept} frames")

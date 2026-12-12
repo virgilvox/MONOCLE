@@ -117,8 +117,11 @@ const relayHost = new SensorRelayHost(
   },
   Channel.EventSensorPort,
 )
+// A test hook, like MONOCLE_USER_DATA: the simulated depth camera plays this
+// recording (scripts/depth-handheld-e2e.mjs).
+const replayDir = (!app.isPackaged && process.env.MONOCLE_REPLAY_DIR) || undefined
 const relayLaunch = (sensor: SensorSource, uri?: string, scene?: SimulatedScene) =>
-  helperLaunch(python, sidecarDir, sensor, uri, process.env, scene)
+  helperLaunch(python, sidecarDir, { sensor, uri, scene, replayDir }, process.env)
 
 app.whenReady().then(() => {
   registerAppProtocol()

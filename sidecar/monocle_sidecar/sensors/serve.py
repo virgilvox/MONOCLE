@@ -2,6 +2,7 @@
 
     python -m monocle_sidecar.sensors.serve --sensor openni2 [--uri URI]
     python -m monocle_sidecar.sensors.serve --sensor fake [--scene turntable]
+    python -m monocle_sidecar.sensors.serve --sensor replay --dir RECORDING
     python -m monocle_sidecar.sensors.serve --list
 
 Frames go to stdout in the format of :mod:`.wire`, written on their own
@@ -32,7 +33,7 @@ from typing import Any
 from . import wire
 from .queued_writer import QueuedWriter
 
-SENSORS = ("openni2", "fake")
+SENSORS = ("openni2", "fake", "replay")
 # Once told to stop, the helper has this long to close the sensor. A driver
 # that hangs while closing would otherwise hold the device until killed.
 EXIT_GRACE_S = 3.0
@@ -41,8 +42,18 @@ EXIT_GRACE_S = 3.0
 FIRST_FRAME_TIMEOUT_MS = 10_000
 
 
-def open_stream(sensor: str, uri: str | None, scene: str | None = None) -> tuple[Any, Any, dict[str, Any]]:
-    """``(runtime or None, stream, meta)`` for the named sensor."""
+def open_stream(
+    sensor: str, uri: str | None, scene: str | None = None, folder: str | None = None
+) -> tuple[Any, Any, dict[str, Any]]:
+    """``(runtime or None, stream, meta)`` for the named sensor. A replay
+    plays the recording in ``folder`` (see :mod:`.replay`)."""
+    if sensor == "replay":
+        from .replay import ReplayDepthStream
+
+        if not folder:
+            raise RuntimeError("A replay needs the recording's folder (--dir).")
+        stream = ReplayDepthStream(folder)
+        return None, stream, _meta(stream.name, stream.uri, stream)
     if sensor == "fake":
         from .fake import FakeDepthStream
 
@@ -84,6 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sensor", choices=SENSORS, default="openni2")
     parser.add_argument("--uri")
     parser.add_argument("--scene", choices=("turntable",), help="the simulated sensor's scene")
+    parser.add_argument("--dir", help="the recording a replay plays")
     parser.add_argument("--list", action="store_true")
     args = parser.parse_args(argv)
     out = sys.stdout.buffer
@@ -103,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
     writer = QueuedWriter(out)
     runtime = stream = None
     try:
-        runtime, stream, meta = open_stream(args.sensor, args.uri, args.scene)
+        runtime, stream, meta = open_stream(args.sensor, args.uri, args.scene, args.dir)
         commands.stream = stream
         writer.put(wire.encode_json(wire.META, meta))
         stream_frames(stream, writer, stop)
@@ -172,4 +184,11 @@ def _read_commands(stop: threading.Event, commands: Commands) -> None:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # Exit without the interpreter's shutdown: when the helper ends with stdin
+    # still open (a sensor that failed, a replay that ran out), the stdin
+    # reader is blocked in a read, and shutdown aborts on that thread's lock.
+    # The writer flushes every message as it goes, so nothing is lost.
+    status = main()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(status)

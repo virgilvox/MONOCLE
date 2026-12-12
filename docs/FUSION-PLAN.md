@@ -264,11 +264,12 @@ within 0.36 mm median and 1.06 mm at the 95th percentile of the true shape,
 height within 1 mm. The exit test on the Astra Pro is still to run.
 
 Where the pieces live: `apps/desktop/src/renderer/src/workers/fusionWorker.ts`
-and `workers/fusion/fusionHost.ts` (the worker: median of five frames per
+and `workers/fusion/turntableHost.ts` (the worker: median of five frames per
 stop, fuse, preview, calibrate, mesh), `lib/ciclop/depthTurntable.ts` (the
 calibration checks and the scan record), `composables/useCiclopRun.ts`
-(`calibrateDepth`, `runDepthTurntable`), `components/ciclop/CiclopDepth.vue`
-and `DepthFusionPreview.vue`. The relay passes each stop's angle to the sensor
+(`calibrateDepth`, `runDepthTurntable`), `components/ciclop/CiclopDepth.vue`,
+and in `components/depth/` the sensor controls the hand-held scan shares
+(`DepthCameraControls.vue`) and `DepthFusionPreview.vue`. The relay passes each stop's angle to the sensor
 helper, and the simulated sensor's turntable scene
 (`sidecar/monocle_sidecar/sensors/fake_turntable.py`) turns its object to it.
 `apps/desktop/scripts/depth-turntable-e2e.mjs` runs the whole flow in the
@@ -358,7 +359,7 @@ closures (see HANDOFF, 2026-12-11 later).
 Exit: ETH3D plant_1 rigid ATE at or under the current odometry's (2.1 mm);
 TUM fr3/cabinet tracked end to end.
 
-GPU tracker and hand-held session built (2026-12-12), not yet in the app:
+GPU tracker and hand-held session built (2026-12-12):
 
 - `gpu/tracker` tracks each frame against the `GpuFusion` volume in one
   submit: pyramid, Levenberg-Marquardt per level, a final scoring pass, the
@@ -396,9 +397,33 @@ weighting that took teddy from 450 to 23 mm), colour keyframe references
 exposure gain from whole-frame brightness (a change of view reads as a
 change of exposure).
 
-Left for this phase: the app's live hand-held mode on this tracker behind
-the opt-in switch, tracking-state UI ("not enough shape in view" when
-conditioning drops), and recording live poses for the offline rebuild.
+In the app (2026-12-12), behind the opt-in switch:
+
+- Setup's "Live depth camera" with Markerless tracking on asks whether the
+  scan is of an object, a person or a room (the volume presets; the object
+  preset reads depth to 2 m, person 3 m, room 4 m) and fuses as the camera
+  moves. With the switch off the panel says to turn it on.
+- The fusion worker runs it in `workers/fusion/handheldHost.ts`: the first
+  frame's camera is the scan's frame, only the newest frame is tracked (the
+  rest are counted as skipped), every frame's pose and grade is logged, and
+  the preview is drawn at most 20 times a second. `trackingWatch.ts` turns
+  the last 15 grades into the state shown (tracking, finding its place again,
+  lost) and one line of advice: move slower, keep the subject in range, show
+  more shape.
+- Finish saves `depth-handheld.json` (each frame's pose, row-major, camera to
+  scan frame, with its grade) and then `fused-mesh.ply`. The sidecar builds
+  the model from that surface (`given_records.py` reads either record; a room
+  is kept whole, an object or a person is cropped to the scan).
+- `sensors/replay.py` plays a recording as the live sensor, and
+  `apps/desktop/scripts/depth-handheld-e2e.mjs` drives the built app on it and
+  scores the saved poses. Live in the app, depth only: ICL kt2 5.3 mm with
+  every frame placed, TUM teddy 18.2 mm, at the sensor's 30 frames a second
+  (`scripts/public-data/README.md`).
+
+Left for this phase: colour from the UVC camera into the live tracker (needs
+the colour-to-depth registration checked on the Astra), the frames recorded
+during a hand-held scan so the rebuild can re-fuse them, and the first scan
+with the owner's Astra Pro.
 
 ### Phase 6: evaluation and offline rebuild
 

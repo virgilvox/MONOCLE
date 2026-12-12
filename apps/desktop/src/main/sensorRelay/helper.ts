@@ -21,19 +21,37 @@ export interface HelperLaunch {
   env: NodeJS.ProcessEnv
 }
 
+/** What the helper should open. */
+export interface HelperRequest {
+  sensor: SensorSource
+  uri?: string
+  /** The simulated sensor's scene. */
+  scene?: SimulatedScene
+  /**
+   * A recording folder the simulated sensor plays instead of drawing its
+   * scene (sidecar/monocle_sidecar/sensors/replay.py). A test hook: main
+   * sets it from MONOCLE_REPLAY_DIR in development builds only, so the app's
+   * whole live path can run on a public dataset and be scored against it.
+   */
+  replayDir?: string
+}
+
 /** The command line for the helper, run the way the sidecar itself is run. */
 export function helperLaunch(
   python: PythonResolution,
   sidecarDir: string,
-  sensor: SensorSource,
-  uri: string | undefined,
+  request: HelperRequest,
   env: NodeJS.ProcessEnv,
-  scene?: SimulatedScene,
 ): HelperLaunch {
   const launch = interpreterLaunch(python.source, env)
-  const args = [...launch.args, '-m', 'monocle_sidecar.sensors.serve', '--sensor', sensor]
-  if (uri) args.push('--uri', uri)
-  if (scene) args.push('--scene', scene)
+  const args = [...launch.args, '-m', 'monocle_sidecar.sensors.serve']
+  if (request.sensor === 'fake' && request.replayDir) {
+    args.push('--sensor', 'replay', '--dir', request.replayDir)
+  } else {
+    args.push('--sensor', request.sensor)
+    if (request.uri) args.push('--uri', request.uri)
+    if (request.scene) args.push('--scene', request.scene)
+  }
   // A plain copy: process.env is an exotic object that structured clone (the
   // utility process's postMessage) refuses.
   return { command: python.path, args, cwd: sidecarDir, env: { ...launch.env } }

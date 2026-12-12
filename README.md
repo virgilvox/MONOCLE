@@ -210,15 +210,19 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
 - **Depth camera.** Import a Stray Scanner export (iPhone with LiDAR) or a
   TUM or ETH3D RGB-D folder, or scan live with an Orbbec Astra Pro through
   OpenNI2 (built from `sidecar/native/openni2/build.sh`; not bundled yet).
-  For a live scan, pick the sensor's color camera under Camera, check the
-  preview, and move the camera around the object; each kept color frame
-  gets the sensor's depth beside it. Measured depth is fused directly, so
-  the scale is real. A Stray Scanner recording is placed where the phone
-  tracked itself. A recording without camera positions (a hand-held Astra,
-  TUM, ETH3D) needs **Markerless tracking (experimental)** in Settings, which
-  works out the camera path from the depth (odometry with loop closure); it
-  is off by default because that kind of tracking sits close to existing
-  patents (see `docs/FUSION-PLAN.md`, section 2).
+  A live scan needs **Markerless tracking (experimental)** in Settings: say
+  whether you are scanning an object, a person or a room, start the depth
+  camera, and walk around the subject. The app tracks the camera from the
+  depth on the GPU and fuses as you go, showing the surface so far and
+  saying when to slow down or show more shape. Measured depth is fused
+  directly, so the scale is real. A Stray Scanner recording is placed where
+  the phone tracked itself. A recording without camera positions (TUM,
+  ETH3D) also needs Markerless tracking, which works out the camera path from
+  the depth (odometry with loop closure). The switch is off by default
+  because that kind of tracking sits close to existing patents (see
+  `docs/FUSION-PLAN.md`, section 2). Live tracking is checked end to end on
+  public recordings played back as the sensor
+  (`apps/desktop/scripts/depth-handheld-e2e.mjs`), not yet on the Astra.
 
 Then preview in 3D and save. If very little surface fused (dim light, blur, or
 a subject that moved, which is what happens when you scan your own head), the
