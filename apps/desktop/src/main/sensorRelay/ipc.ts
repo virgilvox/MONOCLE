@@ -19,8 +19,8 @@ import { nextRecordingDir } from './recordingDir'
 import { readRecordingFiles, recordingReadRequest } from './recordingRead'
 import type { SensorRelayHost } from './relayHost'
 
-/** The sidecar's stream gives its helper 3 s to exit, then kills it. */
-const SIDECAR_RELEASE_MS = 8000
+/** A sidecar sensor listing gives its helper 10 s (`LIST_TIMEOUT_S`). */
+const SIDECAR_RELEASE_MS = 12_000
 
 export interface RelayIpcDeps {
   host: SensorRelayHost
@@ -39,12 +39,12 @@ export function registerSensorRelayIpc({ host, launch, sessions, supervisor }: R
       await assertUnderTmp(request.sessionId)
       recordDir = await nextRecordingDir(sessions.activeFramesDir(request.sessionId))
     }
-    // The sidecar's own stream must let go of the sensor first. This runs in
-    // the host's queue, so a Stop pressed meanwhile cancels the start.
+    // A sensor listing the sidecar is running opens the device briefly; let
+    // it finish (with its answer) first. This runs in the host's queue, so a
+    // Stop pressed meanwhile cancels the start.
     const freeSensor = async () => {
-      await supervisor.cancel(['depth'])
       if (!(await supervisor.settled(['depth'], SIDECAR_RELEASE_MS))) {
-        throw new Error('The depth sensor is still in use by the previous stream. Try again.')
+        throw new Error('The depth sensor is still busy being listed. Try again.')
       }
     }
     const sender = event.sender

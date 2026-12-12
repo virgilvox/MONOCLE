@@ -2,10 +2,7 @@ import type {
   BackendInfo,
   CaptureMotion,
   CiclopCalibration,
-  DepthPreviewNote,
   DepthSensorsResult,
-  DepthStageResult,
-  DepthStreamParams,
   CiclopPattern,
   CiclopScanOptions,
   DepthModel,
@@ -148,17 +145,6 @@ export interface StageFrameRequest {
   data: Uint8Array
   /** Defaults to `frame`. */
   kind?: StagedKind
-}
-
-/** Depth for color frame `index` of a session; see DepthStageParams. */
-export interface DepthStageRequest {
-  sessionId: string
-  index: number
-  /** Wall clock in seconds when the color frame was grabbed. */
-  captureTime: number
-  colorWidth: number
-  colorHeight: number
-  still?: boolean
 }
 
 /** Save an artifact the sidecar wrote (by path) to a user-chosen location. */
@@ -340,11 +326,6 @@ export interface MonocleApi {
   depth: {
     /** Whether support is built and which sensors are plugged in. */
     sensors(): Promise<DepthSensorsResult>
-    /** Stream previews until `sidecar.cancel(['depth'])`; then resolves. */
-    stream(request: DepthStreamParams): Promise<void>
-    onPreview(listener: (note: DepthPreviewNote) => void): () => void
-    /** Write the depth for a staged color frame of a session being captured. */
-    stage(request: DepthStageRequest): Promise<DepthStageResult>
   }
 
   /**
@@ -443,8 +424,6 @@ export const Channel = {
   SerialChoose: 'serial:choose',
   CiclopCalibrate: 'ciclop:calibrate',
   DepthSensors: 'depth:sensors',
-  DepthStream: 'depth:stream',
-  DepthStage: 'depth:stage',
   SensorRelayStart: 'sensorRelay:start',
   SensorRelayStop: 'sensorRelay:stop',
   SensorRelayTags: 'sensorRelay:tags',
@@ -456,7 +435,6 @@ export const Channel = {
   EventSidecarProgress: 'sidecar:event:progress',
   EventSidecarLog: 'sidecar:event:log',
   EventSidecarMeshUpdate: 'sidecar:event:meshUpdate',
-  EventDepthPreview: 'depth:event:preview',
   EventSensorRelay: 'sensorRelay:event',
   /** Carries the frames MessagePort; the preload re-posts it to the page. */
   EventSensorPort: 'sensorRelay:event:port',

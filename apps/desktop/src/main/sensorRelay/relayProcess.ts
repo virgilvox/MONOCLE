@@ -19,7 +19,8 @@ let frames: MessagePortMain | null = null
 
 const reply = (id: number, answer: Promise<RecordingSummary | null | void>): void => {
   answer.then(
-    (value) => parent.postMessage({ type: 'reply', id, value: value ?? null } satisfies RelayReport),
+    (value) =>
+      parent.postMessage({ type: 'reply', id, value: value ?? null } satisfies RelayReport),
     (error: unknown) =>
       parent.postMessage({
         type: 'reply',

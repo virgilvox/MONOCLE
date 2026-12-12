@@ -152,10 +152,10 @@ describe('SidecarSupervisor jobs', () => {
     expect(notes).toHaveLength(1)
   })
 
-  it('waits for cancelled jobs of a kind to end', async () => {
+  it('waits for jobs of a kind to end', async () => {
     const { supervisor, pending } = readySupervisor()
     expect(await supervisor.settled(['depth'], 10)).toBe(true)
-    const stream = supervisor.depthStream({ sensor: 'fake' })
+    const listing = supervisor.depthSensors()
     void supervisor.liveReconstruct({ framesDir: 'f', outputDir: 'o' })
     let done = false
     const waiting = supervisor.settled(['depth'], 5000).then((ended) => {
@@ -164,12 +164,12 @@ describe('SidecarSupervisor jobs', () => {
     })
     await new Promise((r) => setTimeout(r, 10))
     expect(done).toBe(false)
-    // The stream ending (even by an error) is what it waits for; the live job is another kind.
+    // The listing ending (even by an error) is what it waits for; the live job is another kind.
     pending[0]!.reject(new Error('cancelled'))
-    await stream.catch(() => undefined)
+    await listing.catch(() => undefined)
     expect(await waiting).toBe(true)
     // A job that never ends runs out the clock.
-    void supervisor.depthStream({ sensor: 'fake' })
+    void supervisor.depthSensors()
     expect(await supervisor.settled(['depth'], 20)).toBe(false)
   })
 
@@ -189,23 +189,6 @@ describe('SidecarSupervisor jobs', () => {
     supervisor.handleMeshUpdate({ ...note, jobId: secondId, frameCount: 1 })
     supervisor.handleMeshUpdate(note) // an untagged note from an older sidecar still shows
     expect(shown).toEqual([{ ...note, jobId: secondId, frameCount: 1 }, note])
-  })
-
-  it('drops a depth preview from a stream that has ended', async () => {
-    const { supervisor, requests, pending } = readySupervisor()
-    const shown: unknown[] = []
-    supervisor.on('depthPreview', (note) => shown.push(note))
-    const first = supervisor.depthStream({ sensor: 'fake' })
-    const firstId = requests[0]!.params.jobId!
-    expect(firstId).toMatch(/^depth-/)
-    pending[0]!.resolve({ previews: 3 })
-    await first
-    void supervisor.depthStream({ sensor: 'fake' })
-    const secondId = requests[1]!.params.jobId!
-    const sensor = { name: 'Fake', uri: 'fake://depth', width: 640, height: 480, k: [] }
-    supervisor.handleDepthPreview({ jobId: firstId, sensor })
-    supervisor.handleDepthPreview({ jobId: secondId, sensor })
-    expect(shown).toEqual([{ jobId: secondId, sensor }])
   })
 
   it('remembers a cancel that lands before the job starts', async () => {

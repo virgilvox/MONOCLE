@@ -59,9 +59,9 @@ The GPU tracker now runs live in the app, behind Markerless tracking
 RECORDING_DIR --preset room` replays a recording as the sensor
   (`MONOCLE_REPLAY_DIR`, development builds only) and scores the app's poses.
   ICL kt2 5.3 mm, TUM teddy 18.2 mm, at 30 frames a second.
-- The old depth-live path (`depthStage` beside webcam frames) is no longer
-  called by the app; the sidecar side and `window.api.depth.stream/stage`
-  are still there to remove once colour is back.
+- The old depth-live path (`depthStream` previews, `depthStage` beside
+  webcam frames) is removed from the sidecar, the protocol and the app;
+  `depthSensors` remains for listing.
 - Colour: frames may carry their registered colour (`COLR` on the helper's
   wire, paired in the relay); the worker tracks with it. Replays send it, so
   kt0's bare wall holds live at 8.2 mm. The Astra Pro sends none yet.

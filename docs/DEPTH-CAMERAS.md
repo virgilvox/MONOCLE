@@ -19,14 +19,14 @@ Done and committed:
   view (fx = fy = 570.3).
 - The sensor runs in a helper process, `python -m monocle_sidecar.sensors.serve`,
   that streams frames over a pipe (`sensors/wire.py`) and exits when its
-  stdin closes, or 3 s later if the driver hangs while closing.
-  `sensors/feed.py` starts it and keeps about 1.5 s of frames; `pairing.py`
-  picks the frame nearest a color frame's time or the per-pixel median of a
-  still window. `sensors/fake.py` renders Astra-like depth (noise growing with
-  the square of distance, nothing under 0.6 m, holes at edges) for tests.
-- Sidecar methods `depthSensors` and `depthStream` (job kind `depth`, notes
-  `depthPreview`, a new `device` error kind) are wired through main, preload
-  and the shared types.
+  stdin closes, or 3 s later if the driver hangs while closing. The app's
+  sensor relay runs it. `sensors/fake.py` renders Astra-like depth (noise
+  growing with the square of distance, nothing under 0.6 m, holes at edges)
+  for tests, and `sensors/replay.py` plays a recording back as a sensor.
+- The sidecar's `depthSensors` (job kind `depth`, `sensors/listing.py`)
+  answers whether the OpenNI2 runtime is built and which sensors are plugged
+  in, by asking the helper; a new `device` error kind reports sensor
+  failures.
 - Setup offers "Depth camera" with "Live depth camera" next to "Import a
   recording". The Scan step then shows the depth camera panel: it finds the
   sensor, previews its depth (near is warm, far is blue, no reading is dark),
@@ -42,9 +42,10 @@ Done and committed:
   an object, a person or a room, and shows the surface fused so far. The scan
   saves the tracked poses (`depth-handheld.json`) and the surface
   (`fused-mesh.ply`), and the model is built from those. `useDepthSensors`
-  only lists the sensors now. The sidecar's `depthStream` and `depthStage`
-  stay but the app no longer calls them, and live scans do not use the UVC
-  colour camera yet.
+  only lists the sensors now. The sidecar's first stream (`depthStream`, 5 Hz
+  previews) and `depthStage`, with `sensors/feed.py`, `pairing.py` and
+  `stage.py`, were removed once the relay carried colour. Live scans do not
+  use the Astra Pro's UVC colour camera yet.
 
 Measured on the owner's Astra Pro (firmware 5.8.22, ConstShift 200, plugged in
 through two Dell dock hubs and a USB 2.0 hub):
@@ -107,12 +108,11 @@ short window instead, which also cuts noise.
 turntable `sensor_poses.json` with `"pose_source": "turntable"` in `rgbd.json`
 so the engine trusts those poses outright instead of using them as guesses.
 
-**Protocol.** New sidecar methods: `depthSensors` (is the runtime built, which
-sensors are connected), `depthStream` (a job: starts the helper, sends preview
-notes with a downsampled depth image and the share of pixels in range, ends on
-cancel), and `depthStage` (frame index plus capture time, or a still window:
-writes the depth beside the color frame). The renderer's preview shows depth
-over the color image and says when the object is closer than 0.6 m.
+**Protocol.** One sidecar method, `depthSensors` (is the runtime built, which
+sensors are connected). Frames go from the helper to the page through the
+app's sensor relay (docs/architecture.md), not through the sidecar. The
+first version streamed small previews (`depthStream`) and staged depth beside
+webcam frames (`depthStage`) through the sidecar; both are gone.
 
 ## Scan modes and engines
 

@@ -100,30 +100,9 @@ def build_server(stream: FramedStream, registry: Registry | None = None) -> RpcS
         # Whether depth camera support is built and which sensors are plugged
         # in. A job, because listing starts a short-lived sensor helper.
         def work(_should_cancel: Any) -> Any:
-            from .sensors.live import sensors_status
+            from .sensors.listing import sensors_status
 
             return sensors_status()
-
-        return jobs.start(request_id, params, work)
-
-    @server.method("depthStream")
-    def depth_stream(params: dict[str, Any], request_id: Any) -> Any:
-        # Stream one depth sensor's previews until the app cancels this job.
-        def work(should_cancel: Any) -> Any:
-            from .sensors.live import run_depth_stream
-
-            return run_depth_stream(params, server.notify, should_cancel)
-
-        return jobs.start(request_id, params, work)
-
-    @server.method("depthStage")
-    def depth_stage(params: dict[str, Any], request_id: Any) -> Any:
-        # Write the streaming sensor's depth beside one staged color frame.
-        def work(_should_cancel: Any) -> Any:
-            from .sensors.live import active_feed
-            from .sensors.stage import stage_depth
-
-            return stage_depth(params, active_feed())
 
         return jobs.start(request_id, params, work)
 

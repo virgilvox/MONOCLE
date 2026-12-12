@@ -18,9 +18,7 @@ export type RelayCommand =
   | { type: 'stop' }
 
 /** A command that waits for its reply, before the host gives it an id. */
-export type RelayQuestion =
-  | { type: 'record'; dir: string }
-  | { type: 'endRecording' }
+export type RelayQuestion = { type: 'record'; dir: string } | { type: 'endRecording' }
 
 export type RelayReport =
   | { type: 'event'; event: RelayEvent }

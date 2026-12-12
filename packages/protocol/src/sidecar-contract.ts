@@ -23,18 +23,13 @@ export const SidecarMethod = {
   CiclopCalibrate: 'ciclopCalibrate',
   /** Whether depth camera support is built and which sensors are plugged in. */
   DepthSensors: 'depthSensors',
-  /** Stream one depth sensor's previews (`depthPreview`) until cancelled. */
-  DepthStream: 'depthStream',
-  /** Write the streaming sensor's depth beside one staged color frame. */
-  DepthStage: 'depthStage',
   /** Stop one job (`CancelParams.jobId`) or, with no params, every job. */
   Cancel: 'cancel',
 } as const
 
 /**
  * Every request but listBackends and cancel runs as a job (reconstruct,
- * prepareMedia, liveReconstruct, ciclopCalibrate, depthSensors, depthStream,
- * depthStage). The app names each with a `jobId` so it can cancel one without
+ * prepareMedia, liveReconstruct, ciclopCalibrate, depthSensors). The app names each with a `jobId` so it can cancel one without
  * stopping the rest, for example ending a live scan while an import runs.
  */
 export interface JobParams {
@@ -94,8 +89,6 @@ export const SidecarNotification = {
   Log: 'log',
   /** A refreshed live-reconstruction mesh is ready to preview. */
   MeshUpdate: 'meshUpdate',
-  /** The opened depth sensor, then a small depth image a few times a second. */
-  DepthPreview: 'depthPreview',
 } as const
 
 /** Which driver a depth stream reads: OpenNI2, or the built-in simulation. */
@@ -117,68 +110,6 @@ export interface DepthSensorsResult {
   /** Why listing failed, when it did. */
   error?: string
 }
-
-export interface DepthStreamParams extends JobParams {
-  sensor: DepthSensorSource
-  /** Which sensor; the first one listed when omitted. */
-  uri?: string
-}
-
-/** The sensor a depth stream opened. */
-export interface DepthSensorMeta {
-  name: string
-  uri: string
-  width: number
-  height: number
-  /** The depth camera's 3x3 pinhole, in pixels. */
-  k: number[][]
-}
-
-/** One preview: a quarter-size depth image (nearest reading per block). */
-export interface DepthPreviewFrame {
-  width: number
-  height: number
-  /** Base64 of `width * height` little-endian uint16 millimetres, 0 = no reading. */
-  depthMm: string
-  /** Share of the full frame's pixels with a reading. */
-  validShare: number
-  /** 5th percentile and median of the readings, in millimetres; null when none. */
-  nearMm: number | null
-  medianMm: number | null
-  index: number
-  /** Wall clock in seconds when the frame was read. */
-  hostTime: number
-}
-
-/**
- * Write the depth read when color frame `index` was captured, registered to
- * that frame, as `depth_NNNNN.png` in `framesDir`. The first one also writes
- * `intrinsics.json` and `rgbd.json`, making the capture an RGB-D session.
- * Needs a running `depthStream`.
- */
-export interface DepthStageParams extends JobParams {
-  framesDir: string
-  index: number
-  /** Wall clock in seconds when the color frame was grabbed. */
-  captureTime: number
-  colorWidth: number
-  colorHeight: number
-  /** The view is still: take the median of several frames read after `captureTime`. */
-  still?: boolean
-}
-
-export interface DepthStageResult {
-  index: number
-  /** Share of the color frame with depth; 0 when no depth frame was close enough in time. */
-  validShare: number
-  /** Depth frame time minus color capture time, in ms; null when none paired. */
-  gapMs: number | null
-}
-
-/** A `depthPreview` note: first the opened sensor, then frames. */
-export type DepthPreviewNote = { jobId?: string } & (
-  { sensor: DepthSensorMeta } | DepthPreviewFrame
-)
 
 /**
  * What moved during an Object scan, as the user said when starting it.

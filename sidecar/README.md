@@ -22,8 +22,7 @@ monocle_sidecar/
   __main__.py        serve over stdio
   rpc.py             framing + JSON-RPC dispatch
   server.py          method wiring: health, listBackends, reconstruct, prepareMedia,
-                     liveReconstruct, ciclopCalibrate, depthSensors, depthStream,
-                     depthStage, cancel
+                     liveReconstruct, ciclopCalibrate, depthSensors, cancel
   warmup.py          load the live preview's models before the first frame needs them
   extra_site.py      the DA3 pack's folder, added after the interpreter's own packages
   progress.py        a job's overall progress, built from its stages
@@ -91,8 +90,11 @@ monocle_sidecar/
     turntable_engine.py  TurntableHullFusion, the engine for a turntable scan
   sensors/           live depth sensors (OpenNI2 over ctypes, a fake for tests)
     serve.py         the helper process that owns a sensor and streams it
+                     (the app's sensor relay runs it)
+    wire.py          the helper's frame stream: depth, colour, meta, failure
+    replay.py        a recorded scan played back as a sensor
+    listing.py       depthSensors: is OpenNI2 built, which sensors are in
     registration.py  depth moved into the color camera's pixels
-    stage.py         a sensor's depth written beside each staged color frame
   backends/
     base.py          the Backend interface (+ require_mesh_output guard)
     depth_anything_v2.py  the quick depth snapshot: one frame to a mesh

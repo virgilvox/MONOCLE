@@ -17,7 +17,6 @@ import {
 } from '../shared/ipc'
 import { isJobKindList, tagError } from '../shared/jobs'
 import type { Da3Pack } from './da3/pack'
-import { depthStageRequest, depthStreamParams } from './depthParams'
 import { saveObjWithMaterial } from './objExport'
 import { setUnsavedWork } from './unsavedWork'
 import { handleTrusted } from './ipcGuard'
@@ -189,21 +188,6 @@ export function registerIpc(
 
   handleTrusted(Channel.DepthSensors, () => supervisor.depthSensors())
 
-  handleTrusted(Channel.DepthStream, async (_event, request: unknown) => {
-    const params = depthStreamParams(request)
-    // The sensor opens for one process: the relay lets go first.
-    await relay.host.stop()
-    await supervisor.depthStream(params)
-  })
-
-  handleTrusted(Channel.DepthStage, async (_event, raw: unknown) => {
-    const request = depthStageRequest(raw)
-    await assertUnderTmp(request.sessionId)
-    const framesDir = sessions.activeFramesDir(request.sessionId)
-    const { sessionId: _sessionId, ...rest } = request
-    return supervisor.depthStage({ ...rest, framesDir })
-  })
-
   handleTrusted(Channel.SidecarCancel, (_event, kinds: unknown) => {
     if (!isJobKindList(kinds)) throw new Error('cancel expects a list of job kinds')
     return supervisor.cancel(kinds)
@@ -287,7 +271,6 @@ export function registerIpc(
   supervisor.on('progress', (note) => broadcast(Channel.EventSidecarProgress, note))
   supervisor.on('log', (note) => broadcast(Channel.EventSidecarLog, note))
   supervisor.on('meshUpdate', (note) => broadcast(Channel.EventSidecarMeshUpdate, note))
-  supervisor.on('depthPreview', (note) => broadcast(Channel.EventDepthPreview, note))
 
   da3Pack.on('state', (status) => broadcast(Channel.EventDa3State, status))
   da3Pack.on('progress', (progress) => broadcast(Channel.EventDa3Progress, progress))

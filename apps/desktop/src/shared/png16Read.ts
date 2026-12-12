@@ -65,7 +65,10 @@ export function unfilterPng16(raw: Uint8Array, width: number, height: number): U
 }
 
 /** Decode with a synchronous inflate (zlib format, as PNG stores it). */
-export function decodePng16With(png: Uint8Array, inflate: (bytes: Uint8Array) => Uint8Array): Gray16 {
+export function decodePng16With(
+  png: Uint8Array,
+  inflate: (bytes: Uint8Array) => Uint8Array,
+): Gray16 {
   const { width, height, compressed } = readPng16Parts(png)
   return { width, height, data: unfilterPng16(inflate(compressed), width, height) }
 }

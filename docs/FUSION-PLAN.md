@@ -105,10 +105,10 @@ Why this shape (numbers from the WebGPU notes):
   4.9 ms a frame); a CPU solve with a readback per iteration costs 62 ms.
 
 Before phase 2 the sidecar owned the sensor helper and sent 160x120 base64
-previews at 5 Hz (`sensors/live.py`). The relay replaces that path for live
-fusion; the sidecar's stream stays until phase 3 moves depth staging over.
-The helper itself (`sensors/serve.py`, `wire.py`, `openni2.py`, `fake.py`)
-is shared by both.
+previews at 5 Hz (`sensors/live.py`). The relay replaced that path, and the
+sidecar's stream and depth staging were removed on 2026-12-12; the sidecar
+only lists sensors now. The helper (`sensors/serve.py`, `wire.py`,
+`openni2.py`, `fake.py`, `replay.py`) is the relay's.
 
 ## 4. The package
 

@@ -138,8 +138,9 @@ sensor helper (Python) --stdout, wire.py format--> relay (utilityProcess)
   JSON lines. The simulated sensor's turntable scene
   (`sensors/fake_turntable.py`) turns its object to the `degrees` tag, so the
   depth turntable scan runs without hardware.
-- A sensor opens for one process, so starting the relay stops the sidecar's
-  depth stream and the reverse.
+- A sensor opens for one process. The sidecar opens it only to list sensors
+  (`depthSensors`, through a short-lived helper), so starting the relay waits
+  for a listing in progress to finish.
 
 `apps/desktop/scripts/relay-soak.mjs` streams the simulated sensor through
 the built app and checks the rate, losses, and the recording.
