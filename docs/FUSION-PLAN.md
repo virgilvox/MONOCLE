@@ -88,8 +88,9 @@ This is engineering hygiene from a research pass, not legal advice.
                                                                 - SDF tracker (opt-in)
                                                                 - later: ORT depth model, same device
  after capture:
- sidecar "rebuild" job: re-fuse every kept frame with final poses
-  (uncapped weights), then the existing finishing (Poisson, repair, export)
+ rebuild in the fusion worker: re-fuse the kept frames at their poses in a
+  volume fitted to the subject (finer voxels, higher weight cap), then the
+  sidecar's finishing (Poisson, repair, export)
 ```
 
 Why this shape (numbers from the WebGPU notes):
@@ -436,10 +437,16 @@ Live in the app at the sensor's 30 frames a second, depth and colour: ICL
 kt0 8.2 mm (444 with depth alone), kt2 7.7, TUM teddy 15.5
 (`scripts/public-data/README.md`).
 
+- Recording: a hand-held scan records its frames into the capture session
+  from Start to Finish (the relay's `record` and `endRecording`, while the
+  stream goes on). The record names the take and its frame count.
+- Rebuild: Finish fuses the recorded frames again (phase 6). Recording did
+  not slow tracking: teddy held 28.7 frames a second with every frame
+  written.
+
 Left for this phase: colour from the Astra Pro (its colour camera is a UVC
 webcam, so the depth-to-colour registration needs checking on the device
-first), the frames recorded during a hand-held scan so the rebuild can
-re-fuse them, and the first scan with the owner's Astra Pro.
+first), and the first scan with the owner's Astra Pro.
 
 ### Phase 6: evaluation and offline rebuild
 
@@ -447,8 +454,26 @@ re-fuse them, and the first scan with the owner's Astra Pro.
   reported separately), F-score at 2 and 5 mm and Chamfer for meshes.
 - `scripts/fetch-eval-data` for TUM fr3/cabinet (507 MB).
 - The sidecar `monocle_eval` alignment gains a rigid mode for metric sources.
-- The sidecar rebuild job reads the recording and poses, fuses with uncapped
-  weights, and hands the mesh to finishing.
+- The rebuild (built for hand-held scans, 2026-12-12) runs in the fusion
+  worker rather than the sidecar: the GPU is there, and Open3D has no Metal
+  backend. On Finish the page reads the take's files in batches
+  (`sensorRelay.readRecording`, names checked against what the recorder
+  writes) and the worker decodes and fuses them (`workers/fusion/
+rebuildHost.ts`). Only frames the live scan fused go in, at the poses it
+  gave them: a frame just relocalised can sit 140 mm off, and the live scan
+  kept those out. The volume is fitted to where the scan looked, the point
+  where the middle of each fused view met the surface, less 2 % strays at
+  each end, plus a margin for the far side (`rebuildVolume`), at the finest
+  voxel 24 million voxels allow, never finer than the preset's floor (1, 2
+  or 5 mm). Weights cap at 256 rather than the live 64. The user can skip
+  it and keep the live surface; a rebuild that fails keeps it too, and the
+  panel says why.
+- Measured in the app, replaying at 30 fps: TUM teddy (person preset) 8 mm
+  live to 3.2 mm, 2,276 frames in 13 s, with fur, face and shirt folds the
+  live surface smooths away; ICL kt2 (room) 20 mm to 13.5 mm in 5 s. Fusing
+  teddy with the benchmark's motion-capture poses came out worse than with
+  the tracked ones (doubled arms): its capture-to-camera offset, so tracking
+  error is not what limits detail on this sequence.
 - Pose refinement in the rebuild follows the same line as live tracking.
   Re-fusing with the recorded poses is outside the claims. SDF-2-SDF keyframe
   refinement (the largest published accuracy gain) estimates poses from TSDF

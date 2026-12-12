@@ -43,7 +43,8 @@ export const VOLUME_PRESETS: Record<ScanPreset, VolumePreset> = {
 
 /**
  * The median depth (metres) of the middle third of a raw frame, or
- * `fallback` when it holds no reading in range.
+ * `fallback` when it holds no reading in range. `step` samples every
+ * step-th pixel each way, for a frame-rate caller.
  */
 export function centralDepth(
   raw: Uint16Array,
@@ -52,10 +53,11 @@ export function centralDepth(
   scale: number,
   range: { min: number; max: number },
   fallback = 1,
+  step = 1,
 ): number {
   const values: number[] = []
-  for (let y = Math.floor(height / 3); y < Math.ceil((2 * height) / 3); y++) {
-    for (let x = Math.floor(width / 3); x < Math.ceil((2 * width) / 3); x++) {
+  for (let y = Math.floor(height / 3); y < Math.ceil((2 * height) / 3); y += step) {
+    for (let x = Math.floor(width / 3); x < Math.ceil((2 * width) / 3); x += step) {
       const z = raw[y * width + x] * scale
       if (z >= range.min && z <= range.max) values.push(z)
     }

@@ -7,9 +7,15 @@
 
 import { EventEmitter } from 'node:events'
 import type { MessagePortMain, WebContents } from 'electron'
-import type { FrameTags, RelayEvent, RelayStats, RelayStopResult } from '../../shared/sensorRelay'
+import type {
+  FrameTags,
+  RecordingSummary,
+  RelayEvent,
+  RelayStats,
+  RelayStopResult,
+} from '../../shared/sensorRelay'
 import type { HelperLaunch } from './helper'
-import type { RelayCommand, RelayReport } from './messages'
+import type { RelayCommand, RelayQuestion, RelayReport } from './messages'
 
 /** The parts of Electron's utilityProcess and MessageChannelMain the host uses. */
 export interface RelayChild {
@@ -45,6 +51,14 @@ interface Running {
   stats: RelayStats
   /** Whether the page has been told this run stopped. */
   reported: boolean
+  /** Questions waiting for the relay's reply, by id. */
+  questions: Map<number, Question>
+}
+
+interface Question {
+  type: RelayQuestion['type']
+  resolve(value: RecordingSummary | null): void
+  reject(error: Error): void
 }
 
 const NO_STATS: RelayStats = { received: 0, missed: 0, fps: 0, recorded: 0, recordPeakQueue: 0 }
@@ -62,6 +76,7 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
    * Stop pressed while the sensor is being freed is not undone afterwards.
    */
   private generation = 0
+  private nextQuestion = 1
 
   constructor(entry: string, deps: RelayHostDeps, portChannel: string) {
     super()
@@ -100,6 +115,26 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
     this.running?.child.postMessage({ type: 'tags', tags })
   }
 
+  /** Record the stream from now into `dir`; rejects when nothing streams or it cannot. */
+  async record(dir: string): Promise<void> {
+    await this.ask({ type: 'record', dir })
+  }
+
+  /** Stop recording while the stream goes on. Null when nothing was recording. */
+  endRecording(): Promise<RecordingSummary | null> {
+    return this.running ? this.ask({ type: 'endRecording' }) : Promise.resolve(null)
+  }
+
+  private ask(question: RelayQuestion): Promise<RecordingSummary | null> {
+    const running = this.running
+    if (!running) return Promise.reject(new Error('The depth camera is not streaming.'))
+    const id = this.nextQuestion++
+    return new Promise((resolve, reject) => {
+      running.questions.set(id, { type: question.type, resolve, reject })
+      running.child.postMessage({ ...question, id })
+    })
+  }
+
   /** Stop the stream and wait for the recording to close. Null when nothing ran. */
   stop(): Promise<StopResult | null> {
     this.generation++
@@ -123,9 +158,17 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
       release: this.deps.keepAwake?.() ?? (() => {}),
       stats: NO_STATS,
       reported: false,
+      questions: new Map(),
     }
     this.running = running
     child.on('message', (report) => {
+      if (report?.type === 'reply') {
+        const question = running.questions.get(report.id)
+        running.questions.delete(report.id)
+        if (report.error !== undefined) question?.reject(new Error(report.error))
+        else question?.resolve(report.value ?? null)
+        return
+      }
       if (report?.type !== 'event') return
       const event = report.event
       if (event.kind === 'stats') running.stats = event.stats
@@ -176,6 +219,13 @@ export class SensorRelayHost extends EventEmitter<{ event: [RelayEvent] }> {
 
   private finish(running: Running): void {
     if (this.running === running) this.running = null
+    // A recording never started; one being ended was closed by the stop,
+    // and its summary went out with 'stopped'.
+    for (const question of running.questions.values()) {
+      if (question.type === 'record') question.reject(new Error('The depth camera stopped.'))
+      else question.resolve(null)
+    }
+    running.questions.clear()
     running.release()
     running.release = () => {}
     running.child.kill()

@@ -11,7 +11,7 @@
 import type { EncodedImage } from '../../../../shared/sensorRelay'
 
 export type ColourDecoder = (
-  image: EncodedImage,
+  image: Pick<EncodedImage, 'type' | 'data'>,
   width: number,
   height: number,
 ) => Promise<Uint8ClampedArray>

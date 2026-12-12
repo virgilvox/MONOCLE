@@ -15,7 +15,7 @@ import Segmented from '../Segmented.vue'
 import { injectHandheldScan } from '../../composables/useHandheldScan'
 import { useScanSession } from '../../composables/useScanSession'
 import { injectSensorRelay } from '../../composables/useSensorRelay'
-import { HANDHELD_PRESETS } from '../../lib/depth/handheldGuidance'
+import { HANDHELD_PRESETS, outcomeLine } from '../../lib/depth/handheldGuidance'
 import { useCaptureStore } from '../../stores/capture'
 
 const capture = useCaptureStore()
@@ -44,6 +44,7 @@ const summaryLine = computed(() => {
   const seconds = Math.round(summary.seconds)
   return `${summary.fused.toLocaleString()} of ${summary.frames.toLocaleString()} frames fused over ${seconds} s.`
 })
+const outcome = computed(() => (captured.value ? outcomeLine(handheld.outcome.value) : null))
 
 function choosePreset(preset: ScanPreset): void {
   capture.setHandheldPreset(preset)
@@ -78,6 +79,7 @@ function choosePreset(preset: ScanPreset): void {
 
         <template v-if="captured">
           <p v-if="summaryLine" class="small muted">{{ summaryLine }}</p>
+          <p v-if="outcome" class="small muted">{{ outcome }}</p>
           <button
             class="cta"
             :disabled="!session.canReconstruct.value"

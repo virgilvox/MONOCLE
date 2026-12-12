@@ -27,15 +27,17 @@ export class FusionClient {
     this.post = post
   }
 
+  /** Call a worker method; `transfer` moves buffers in the params rather than copying them. */
   call<M extends FusionMethod>(
     method: M,
     params: FusionMethods[M]['params'],
+    transfer: Transferable[] = [],
   ): Promise<FusionMethods[M]['result']> {
     const id = this.next++
     return new Promise((resolve, reject) => {
       this.waiting.set(id, { resolve: resolve as (value: unknown) => void, reject })
       try {
-        this.post({ type: 'call', id, method, params })
+        this.post({ type: 'call', id, method, params }, transfer)
       } catch (cause) {
         this.waiting.delete(id)
         reject(cause instanceof Error ? cause : new Error(String(cause)))

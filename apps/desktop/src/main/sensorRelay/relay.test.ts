@@ -171,6 +171,84 @@ describe('sensor relay', () => {
     expect(Array.from(png.data)).toEqual(Array.from(frame(2).depth))
   })
 
+  it('records only between startRecording and stopRecording, while the stream goes on', async () => {
+    const root = await tempDir()
+    const helper = new ScriptedHelper()
+    const sunk: number[] = []
+    const events: RelayEvent[] = []
+    const relay = new SensorRelay({
+      launch,
+      sink: (f) => sunk.push(f.index),
+      onEvent: (e) => events.push(e),
+      createHelper: () => helper as unknown as SensorHelper,
+    })
+    relay.start()
+    helper.send({ kind: 'meta', meta })
+    helper.send({ kind: 'frame', frame: frame(0) })
+    await relay.startRecording(join(root, 'take'))
+    helper.send({ kind: 'frame', frame: frame(1) })
+    helper.send({ kind: 'frame', frame: frame(2) })
+    await expect(relay.startRecording(join(root, 'other'))).rejects.toThrow(/already running/)
+    const summary = await relay.stopRecording()
+    helper.send({ kind: 'frame', frame: frame(3) })
+
+    expect(summary).toMatchObject({ dir: join(root, 'take'), frames: 2, dropped: 0 })
+    const { manifest, records } = await readRecording(join(root, 'take'))
+    expect(manifest.endedAt).not.toBeNull()
+    expect(records.map((r) => r.index)).toEqual([1, 2])
+    expect(sunk).toEqual([0, 1, 2, 3])
+    expect(await relay.stopRecording()).toBeNull()
+
+    // A second take in the same stream.
+    await relay.startRecording(join(root, 'take-2'))
+    helper.send({ kind: 'frame', frame: frame(4) })
+    await relay.stop()
+    const stopped = events.find((e) => e.kind === 'stopped')
+    if (stopped?.kind !== 'stopped') throw new Error('no stopped event')
+    expect(stopped.recording).toMatchObject({ dir: join(root, 'take-2'), frames: 1 })
+    expect((await readRecording(join(root, 'take-2'))).records.map((r) => r.index)).toEqual([4])
+  })
+
+  it('starts a recording asked for before the meta once the sensor says what it is', async () => {
+    const dir = join(await tempDir(), 'take')
+    const helper = new ScriptedHelper()
+    const relay = new SensorRelay({
+      launch,
+      sink: () => {},
+      onEvent: () => {},
+      createHelper: () => helper as unknown as SensorHelper,
+    })
+    relay.start()
+    await relay.startRecording(dir)
+    helper.send({ kind: 'meta', meta })
+    helper.send({ kind: 'frame', frame: frame(0) })
+    const summary = await relay.stopRecording()
+    expect(summary?.frames).toBe(1)
+    expect((await readRecording(dir)).manifest).toMatchObject({ sensor: meta })
+  })
+
+  it('refuses a folder that already holds a recording, and records into the next', async () => {
+    const root = await tempDir()
+    const helper = new ScriptedHelper()
+    const errors: string[] = []
+    const relay = new SensorRelay({
+      launch,
+      sink: () => {},
+      onEvent: (e) => (e.kind === 'error' ? errors.push(e.message) : undefined),
+      createHelper: () => helper as unknown as SensorHelper,
+    })
+    relay.start()
+    helper.send({ kind: 'meta', meta })
+    await relay.startRecording(join(root, 'take'))
+    await relay.stopRecording()
+    await expect(relay.startRecording(join(root, 'take'))).rejects.toThrow(/Could not start/)
+    expect(errors[0]).toMatch(/Could not start recording/)
+    // The failed attempt does not count as running.
+    await relay.startRecording(join(root, 'take-2'))
+    expect((await relay.stopRecording())?.dir).toBe(join(root, 'take-2'))
+    await relay.stop()
+  })
+
   it('reports the helper failing and dying, then stops once', async () => {
     const helper = new ScriptedHelper()
     helper.log = 'Traceback...\nRuntimeError: No depth sensor is connected.\n'

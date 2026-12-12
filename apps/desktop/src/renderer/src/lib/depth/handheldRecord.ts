@@ -2,11 +2,11 @@
  * What the sidecar keeps beside a hand-held scan's fused mesh: the volume,
  * the camera, and every tracked frame's pose (camera to scan frame,
  * row-major 4x4, metres; the scan frame is the first frame's camera). The
- * offline rebuild starts from these poses, and the finish stage reads where
- * the camera went. Pure, so it is tested without a scan.
+ * rebuild starts from these poses, and the finish stage reads where the
+ * camera went. Pure, so it is tested without a scan.
  */
 
-import { type ScanPreset, toRows } from '@monoclejs/fusion'
+import { type GridSpec, type ScanPreset, toRows } from '@monoclejs/fusion'
 import type { HandheldScanResult } from '../../workers/fusion/protocol'
 
 export interface HandheldRecordFrame {
@@ -17,6 +17,25 @@ export interface HandheldRecordFrame {
   fused: boolean
   relocalised: boolean
   pose: number[][] | null
+  /** Metres to where the middle of the view met the surface, for fused frames. */
+  viewDepth: number | null
+}
+
+/** The take a scan recorded in its session: its frames, for a rebuild. */
+export interface HandheldRecording {
+  /** The take's folder in the session's frames. */
+  folder: string
+  /** Frames written, and frames the disk could not keep up with; null when unknown. */
+  frames: number | null
+  dropped: number | null
+}
+
+/** The finer volume the surface was fused again in. */
+export interface HandheldRebuild {
+  grid: GridSpec
+  truncation: number
+  /** Frames fused again. */
+  frames: number
 }
 
 export interface DepthHandheldRecord {
@@ -29,9 +48,14 @@ export interface DepthHandheldRecord {
   engine: 'gpu'
   skipped: number
   frames: HandheldRecordFrame[]
+  recording?: HandheldRecording
+  rebuild?: HandheldRebuild
 }
 
-export function depthHandheldRecord(scan: HandheldScanResult): DepthHandheldRecord {
+export function depthHandheldRecord(
+  scan: HandheldScanResult,
+  extra: { recording?: HandheldRecording; rebuild?: HandheldRebuild } = {},
+): DepthHandheldRecord {
   return {
     version: 1,
     preset: scan.preset,
@@ -45,6 +69,8 @@ export function depthHandheldRecord(scan: HandheldScanResult): DepthHandheldReco
       ...entry,
       pose: entry.pose ? toRows(Float64Array.from(entry.pose)) : null,
     })),
+    ...(extra.recording ? { recording: extra.recording } : {}),
+    ...(extra.rebuild ? { rebuild: extra.rebuild } : {}),
   }
 }
 

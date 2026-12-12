@@ -3,6 +3,10 @@
  * sensor helper, hand every frame to a sink (the fusion worker's port in the
  * app), record it if asked, and report what is happening.
  *
+ * A recording runs from the start (`recordDir`) or between `startRecording`
+ * and `stopRecording` while the stream goes on, so a hand-held scan keeps
+ * the frames it tracked and none of the framing before it.
+ *
  * Gaps are counted from the sensor's own frame index, so a frame the sensor
  * or the helper dropped shows up even though the relay never saw it.
  */
@@ -11,6 +15,7 @@ import type {
   DepthFrameMessage,
   EncodedImage,
   FrameTags,
+  RecordingSummary,
   RelayEvent,
   RelayStats,
   SensorMeta,
@@ -22,7 +27,7 @@ export type { RelayEvent, RelayStats }
 
 export interface RelayOptions {
   launch: HelperLaunch
-  /** Record every frame into this directory. */
+  /** Record every frame, from the first, into this directory. */
   recordDir?: string
   /**
    * Receives each frame, with its colour when the sensor sent one; may take
@@ -38,9 +43,13 @@ export interface RelayOptions {
 export class SensorRelay {
   private readonly options: RelayOptions
   private helper: SensorHelper | null = null
-  private recorder: Promise<DepthRecorder | null> = Promise.resolve(null)
+  private meta: SensorMeta | null = null
+  /** The running recording; frames go to it while it is set. */
+  private recorder: Promise<DepthRecorder | null> | null = null
   /** The recorder once created, for stats without waiting. */
   private recorderNow: DepthRecorder | null = null
+  /** A recording asked for before the sensor said what it is; it starts with the meta. */
+  private recordPending: string | null
   private timer: ReturnType<typeof setInterval> | null = null
   private received = 0
   private missed = 0
@@ -57,6 +66,7 @@ export class SensorRelay {
 
   constructor(options: RelayOptions) {
     this.options = options
+    this.recordPending = options.recordDir ?? null
   }
 
   start(): void {
@@ -96,12 +106,39 @@ export class SensorRelay {
     if (tags.degrees !== undefined) this.helper?.tell({ degrees: tags.degrees })
   }
 
+  /**
+   * Record the frames that arrive from now on into `dir`. Resolves once the
+   * recording is open (or, before the sensor's meta, once it is set to open
+   * with it); rejects when one is already running or the folder is taken.
+   */
+  async startRecording(dir: string): Promise<void> {
+    if (this.stopping) throw new Error('The depth camera is stopping.')
+    if (this.recorder || this.recordPending) throw new Error('A recording is already running.')
+    if (!this.meta) {
+      this.recordPending = dir
+      return
+    }
+    if (!(await this.openRecorder(dir, this.meta))) throw new Error('Could not start recording.')
+  }
+
+  /**
+   * Stop recording and close the files, while the stream goes on. Resolves
+   * the summary, or null when nothing was recording.
+   */
+  async stopRecording(): Promise<RecordingSummary | null> {
+    const running = this.recorder
+    this.recorder = null
+    this.recordPending = null
+    const recorder = await (running ?? Promise.resolve(null)).catch(() => null)
+    return recorder ? recorder.close() : null
+  }
+
   /** Stop the helper, finish the recording, and report once. Safe to call twice. */
   stop(): Promise<void> {
     this.stopping ??= (async () => {
       if (this.timer) clearInterval(this.timer)
       await this.helper?.stop()
-      const recorder = await this.recorder.catch(() => null)
+      const recorder = await (this.recorder ?? Promise.resolve(null)).catch(() => null)
       const recording = recorder ? await recorder.close() : null
       this.options.onEvent({ kind: 'stopped', stats: this.finalStats(), recording })
     })()
@@ -127,12 +164,20 @@ export class SensorRelay {
   }
 
   private onMeta(meta: SensorMeta): void {
+    this.meta = meta
     this.options.onEvent({ kind: 'meta', meta })
-    const dir = this.options.recordDir
-    if (!dir) return
-    this.recorder = DepthRecorder.create(dir, meta).then(
-      (recorder) => (this.recorderNow = recorder),
+    const dir = this.recordPending
+    this.recordPending = null
+    if (dir) void this.openRecorder(dir, meta)
+  }
+
+  /** Open a recording in `dir`; resolves null (and reports why) when it cannot. */
+  private openRecorder(dir: string, meta: SensorMeta): Promise<DepthRecorder | null> {
+    const recorder: Promise<DepthRecorder | null> = DepthRecorder.create(dir, meta).then(
+      (created) => (this.recorderNow = created),
       (error: unknown) => {
+        // A failed recording does not block the next one.
+        if (this.recorder === recorder) this.recorder = null
         this.options.onEvent({
           kind: 'error',
           message: `Could not start recording: ${String(error)}`,
@@ -140,6 +185,8 @@ export class SensorRelay {
         return null
       },
     )
+    this.recorder = recorder
+    return recorder
   }
 
   /** Totals at the end; fps is over the whole run, first frame to last. */
@@ -163,7 +210,7 @@ export class SensorRelay {
       this.missed += frame.index - this.lastIndex - 1
     }
     this.lastIndex = frame.index
-    if (this.options.recordDir) {
+    if (this.recorder) {
       // The sink may transfer the frame's buffers, so the recorder gets copies.
       const copy = {
         ...frame,

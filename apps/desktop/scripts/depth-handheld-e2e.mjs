@@ -10,6 +10,7 @@
 //     [--max-ate-mm 40]               the pose error that fails the run
 //     [--shot out.png]                the window while scanning
 //     [--model out.ply]               a copy of the exported model
+//     [--keep DIR]                    copies of the scan record and fused surface
 //
 // RECORDING_DIR is a recording with true poses, as scripts/public-data/convert.py
 // writes from TUM RGB-D. The replay keeps the recorded pace, so the tracker
@@ -17,7 +18,7 @@
 // keep up with. A recording's colour goes with each frame, as a sensor's
 // registered colour would. Markerless tracking is turned on for the run. Exits 1 when a
 // check fails. Needs the sidecar's Python environment and WebGPU.
-import { copyFile, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -41,6 +42,7 @@ const seconds = option('seconds', null)
 const maxAteMm = Number(option('max-ate-mm', '40'))
 const shotPath = option('shot', null)
 const modelPath = option('model', null)
+const keepDir = option('keep', null)
 
 /** Row-major 4x4 rows, or 16 numbers, to a column-major Float64Array. */
 function columnMajor(pose) {
@@ -155,10 +157,21 @@ try {
       if (!seconds) throw error
     })
     if (shotPath) await page.screenshot({ path: shotPath })
-    await button(/^finish scan$/i).click()
-    await button(/build the 3d model/i).waitFor({ timeout: 120000 })
   })
   const scanSeconds = (Date.now() - started) / 1000
+
+  // Finish: the scan's recorded frames are fused again in a finer volume.
+  let outcome = ''
+  await timed('rebuilt', async () => {
+    await button(/^finish scan$/i).click()
+    await button(/build the 3d model/i).waitFor({ timeout: 600000 })
+    outcome =
+      (await page
+        .getByText(/^Rebuilt at|so the model is the live surface/)
+        .first()
+        .textContent({ timeout: 5000 })
+        .catch(() => '')) ?? ''
+  })
 
   await timed('model built', async () => {
     await button(/build the 3d model/i).click()
@@ -167,6 +180,12 @@ try {
 
   const session = await findSession(appTmp)
   const record = JSON.parse(await readFile(join(session, 'frames/depth-handheld.json'), 'utf8'))
+  if (keepDir) {
+    await mkdir(keepDir, { recursive: true })
+    for (const name of ['depth-handheld.json', 'fused-mesh.ply']) {
+      await copyFile(join(session, 'frames', name), join(keepDir, name)).catch(() => undefined)
+    }
+  }
   check('tracked on the GPU', record.engine === 'gpu', record.engine)
   check('the chosen preset', record.preset === preset, record.preset)
   const withColour = record.frames.filter((f) => f.colour).length
@@ -200,6 +219,23 @@ try {
     ate.rmse * 1000 <= maxAteMm,
     `${(ate.rmse * 1000).toFixed(1)} mm over ${ate.count} poses, ` +
       `median ${(ate.median * 1000).toFixed(1)}, max ${(ate.max * 1000).toFixed(1)}`,
+  )
+
+  const recording = record.recording
+  check(
+    'frames recorded',
+    recording && recording.frames >= 0.9 * record.frames.length && recording.dropped === 0,
+    recording ? `${recording.frames} in ${recording.folder}, ${recording.dropped} dropped` : 'none',
+  )
+  const rebuild = record.rebuild
+  const liveVoxel = record.grid.voxelSize
+  check(
+    'surface rebuilt finer than live',
+    rebuild && rebuild.grid.voxelSize < liveVoxel && rebuild.frames >= 0.9 * fused.length,
+    rebuild
+      ? `${(rebuild.grid.voxelSize * 1000).toFixed(1)} mm (live ${(liveVoxel * 1000).toFixed(1)}), ` +
+          `${rebuild.grid.dims.join('x')}, ${rebuild.frames} frames; "${outcome.trim()}"`
+      : outcome.trim() || 'not rebuilt',
   )
 
   const mesh = plyCounts(await readFile(join(session, 'frames/fused-mesh.ply')))

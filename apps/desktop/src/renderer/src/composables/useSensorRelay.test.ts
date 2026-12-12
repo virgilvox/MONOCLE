@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { RelayEvent, RelayStats } from '../../../shared/sensorRelay'
+import type { RecordingSummary, RelayEvent, RelayStats } from '../../../shared/sensorRelay'
 import { SENSOR_PORT_MESSAGE } from '../../../shared/sensorRelay'
 import { useSensorRelay, type WorkerLike } from './useSensorRelay'
 
@@ -14,6 +14,8 @@ function install() {
       start: vi.fn(() => Promise.resolve()),
       stop: vi.fn(() => Promise.resolve({ stats, recording: null })),
       setTags: vi.fn(() => Promise.resolve()),
+      record: vi.fn((_sessionId: string) => Promise.resolve('recording-2')),
+      endRecording: vi.fn((): Promise<RecordingSummary | null> => Promise.resolve(null)),
       onEvent: vi.fn((fn: (event: RelayEvent) => void) => {
         emit = fn
         return () => {
@@ -93,6 +95,41 @@ describe('useSensorRelay', () => {
     expect(env.api.sensorRelay.stop).toHaveBeenCalled()
     expect(relay.status.value).toBe('idle')
     expect(relay.relayStats.value).toEqual(stats)
+  })
+
+  it('records a take into a session and ends it, the stream going on', async () => {
+    const env = install()
+    const relay = useSensorRelay(() => env.worker)
+    await relay.start({ sensor: 'fake' })
+    env.emit({ kind: 'meta', meta })
+    expect(await relay.record('/tmp/s')).toBe('recording-2')
+    expect(env.api.sensorRelay.record).toHaveBeenCalledWith('/tmp/s')
+    const summary = {
+      dir: '/tmp/s/frames/recording-2',
+      frames: 9,
+      startedAt: 'a',
+      endedAt: 'b',
+      dropped: 0,
+    }
+    env.api.sensorRelay.endRecording.mockResolvedValueOnce(summary)
+    expect(await relay.endRecording()).toEqual(summary)
+    expect(relay.status.value).toBe('streaming')
+  })
+
+  it("ends a take the stream's stop already closed with the summary the stop reported", async () => {
+    const env = install()
+    const relay = useSensorRelay(() => env.worker)
+    await relay.start({ sensor: 'fake' })
+    env.emit({ kind: 'meta', meta })
+    const summary = {
+      dir: '/tmp/s/frames/recording',
+      frames: 30,
+      startedAt: 'a',
+      endedAt: 'b',
+      dropped: 0,
+    }
+    env.emit({ kind: 'stopped', stats, recording: summary })
+    expect(await relay.endRecording()).toEqual(summary)
   })
 
   it('goes back to idle when the relay will not start', async () => {

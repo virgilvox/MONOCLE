@@ -83,3 +83,21 @@ export function adviceText(advice: HandheldAdvice, preset: ScanPreset): string |
 function frames(count: number): string {
   return count === 1 ? '1 frame' : `${count.toLocaleString()} frames`
 }
+
+/** While the scan is fused again from its recording. */
+export function refiningLine(progress: { done: number; total: number } | null): string {
+  if (!progress || progress.total === 0) return 'Reading the recorded frames.'
+  return `Rebuilding the surface in detail: ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()} frames.`
+}
+
+/** What a finished scan's surface came from, for the panel after it. */
+export function outcomeLine(
+  outcome: { voxel: number | null; frames: number; note: string | null } | null,
+): string | null {
+  if (!outcome) return null
+  if (outcome.voxel !== null) {
+    const mm = outcome.voxel * 1000
+    return `Rebuilt at ${mm < 10 ? mm.toFixed(1) : Math.round(mm)} mm detail from ${outcome.frames.toLocaleString()} frames.`
+  }
+  return outcome.note
+}

@@ -67,8 +67,14 @@ RECORDING_DIR --preset room` replays a recording as the sensor
   kt0's bare wall holds live at 8.2 mm. The Astra Pro sends none yet.
 - Coloured meshes: with colour in the stream the volume keeps a colour per
   voxel (`GpuFusion` option `colour`) and the mesh, PLY and export carry it.
-- Not done: colour from the Astra Pro's UVC camera, recording frames during
-  a hand-held scan for the rebuild, a first scan on the Astra Pro.
+- Recording and rebuild: a hand-held scan records its frames into the
+  session (`recording/` under the session's frames); Finish fuses the fused
+  frames again in a volume fitted to the subject (`rebuildVolume`,
+  `workers/fusion/rebuildHost.ts`, `lib/depth/handheldRebuild.ts`). Teddy
+  8 mm live to 3.2 mm in 13 s; ICL kt2 20 to 13.5 mm in 5 s. "Use the live
+  surface" skips it. The e2e checks both.
+- Not done: colour from the Astra Pro's UVC camera, a first scan on the
+  Astra Pro, loop closure in the rebuild (opt-in only, FUSION-PLAN phase 6).
 - Object preset (0.768 m at 3 mm, depth to 2 m) on TUM teddy, depth only:
   15.6 mm ATE, 44 frames lost in one stretch where the camera looked away.
   Relocalising came back 140 mm off and settled within 7 frames; none of
@@ -93,7 +99,7 @@ variants). In the app since the evening entry above.
   wall; the colour term fixed it.
 - GPU self-test (`gpu-parity.mjs`) adds two tracking scenarios; all pass.
 
-Next: the offline rebuild taking live poses as odometry.
+Next (done the same day): the rebuild from recorded frames, above.
 
 ### Depth camera on the turntable, end to end (2026-12-12)
 

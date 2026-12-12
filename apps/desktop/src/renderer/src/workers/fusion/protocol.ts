@@ -8,7 +8,8 @@
  *
  * Two kinds of scan share the worker, one at a time: the depth camera on a
  * turntable (`TurntableMethods`) and the depth camera held in the hand
- * (`HandheldMethods`).
+ * (`HandheldMethods`). A finished hand-held scan is fused again from its
+ * recording in a finer volume (`RebuildMethods`).
  */
 
 import type {
@@ -105,6 +106,8 @@ export interface HandheldLogEntry {
   colour: boolean
   /** Camera to scan frame, column-major 4x4, metres; null where the frame was not placed. */
   pose: number[] | null
+  /** Metres to where the middle of the view met the surface; null where it held no reading. */
+  viewDepth: number | null
 }
 
 /** What a hand-held scan did, from its first frame to Stop. */
@@ -137,16 +140,51 @@ export interface HandheldMethods {
   handheldEnd: { params: Record<string, never>; result: null }
 }
 
+/** A rebuild's volume: fitted to the subject, finer than the live one. */
+export interface RebuildSetup {
+  grid: GridSpec
+  /** The depth camera, at the size the frames were recorded. */
+  camera: Intrinsics
+  depth: DepthInput
+  /** Truncation distance, metres. */
+  truncation: number
+  /** Keep a colour per voxel: the frames come with colour images. */
+  colour: boolean
+}
+
+/** One recorded frame to fuse again, as its files hold it. */
+export interface RebuildFrame {
+  /** The frame's depth as the recorder wrote it: 16-bit PNG, raw sensor units. */
+  depth: Uint8Array<ArrayBuffer>
+  /** Its colour image, registered to the depth. */
+  colour?: { type: 'image/jpeg' | 'image/png'; data: Uint8Array<ArrayBuffer> }
+  /** Camera to scan frame, column-major 4x4, metres. */
+  pose: number[]
+}
+
+/** Fusing a finished hand-held scan again from its recorded frames. */
+export interface RebuildMethods {
+  /** Open the rebuild's volume, dropping any earlier one. No scan may be open. */
+  rebuildBegin: { params: RebuildSetup; result: null }
+  /** Fuse frames at their poses. Resolves how many went in: one that does not decode is left out. */
+  rebuildFrames: { params: { frames: RebuildFrame[] }; result: { fused: number } }
+  /** The surface, in the scan frame, metres. */
+  rebuildMesh: { params: { minWeight?: number }; result: MeshData }
+  /** Free the volume. */
+  rebuildEnd: { params: Record<string, never>; result: null }
+}
+
 /** Methods that are not one scan's. */
 export interface SharedMethods {
   /** Go back to the live depth after a scan's preview was kept on show. */
   release: { params: Record<string, never>; result: null }
 }
 
-export type FusionMethods = TurntableMethods & HandheldMethods & SharedMethods
+export type FusionMethods = TurntableMethods & HandheldMethods & RebuildMethods & SharedMethods
 export type FusionMethod = keyof FusionMethods
 export type TurntableMethod = keyof TurntableMethods
 export type HandheldMethod = keyof HandheldMethods
+export type RebuildMethod = keyof RebuildMethods
 
 const HANDHELD_METHODS: Record<HandheldMethod, true> = {
   handheldBegin: true,
@@ -157,6 +195,17 @@ const HANDHELD_METHODS: Record<HandheldMethod, true> = {
 
 export function isHandheldMethod(method: string): method is HandheldMethod {
   return Object.hasOwn(HANDHELD_METHODS, method)
+}
+
+const REBUILD_METHODS: Record<RebuildMethod, true> = {
+  rebuildBegin: true,
+  rebuildFrames: true,
+  rebuildMesh: true,
+  rebuildEnd: true,
+}
+
+export function isRebuildMethod(method: string): method is RebuildMethod {
+  return Object.hasOwn(REBUILD_METHODS, method)
 }
 
 /**

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { HandheldStatus } from '../../workers/fusion/protocol'
-import { adviceText, HANDHELD_PRESETS, trackingLine } from './handheldGuidance'
+import {
+  adviceText,
+  HANDHELD_PRESETS,
+  outcomeLine,
+  refiningLine,
+  trackingLine,
+} from './handheldGuidance'
 
 function status(partial: Partial<HandheldStatus>): HandheldStatus {
   return {
@@ -55,5 +61,21 @@ describe('hand-held scan wording', () => {
     expect(adviceText('range', 'room')).toMatch(/at least 0.6 m/)
     expect(adviceText('flat', 'room')).toMatch(/corner/)
     expect(adviceText('flat', 'object')).toMatch(/more of the subject/)
+  })
+
+  it('follows the rebuild, and says what the surface came from', () => {
+    expect(refiningLine(null)).toBe('Reading the recorded frames.')
+    expect(refiningLine({ done: 640, total: 2289 })).toBe(
+      'Rebuilding the surface in detail: 640 of 2,289 frames.',
+    )
+    expect(outcomeLine(null)).toBeNull()
+    expect(outcomeLine({ voxel: 0.0024, frames: 2289, note: null })).toBe(
+      'Rebuilt at 2.4 mm detail from 2,289 frames.',
+    )
+    expect(outcomeLine({ voxel: 0.012, frames: 900, note: null })).toMatch(/at 12 mm/)
+    expect(outcomeLine({ voxel: null, frames: 0, note: 'Kept the live one.' })).toBe(
+      'Kept the live one.',
+    )
+    expect(outcomeLine({ voxel: null, frames: 0, note: null })).toBeNull()
   })
 })

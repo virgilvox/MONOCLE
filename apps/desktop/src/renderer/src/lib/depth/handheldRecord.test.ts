@@ -28,6 +28,7 @@ const FRAMES: HandheldScanResult['frames'] = [
     relocalised: false,
     colour: true,
     pose: MOVED,
+    viewDepth: 0.9,
   },
   {
     frame: 11,
@@ -37,6 +38,7 @@ const FRAMES: HandheldScanResult['frames'] = [
     relocalised: false,
     colour: true,
     pose: null,
+    viewDepth: null,
   },
   {
     frame: 13,
@@ -46,6 +48,7 @@ const FRAMES: HandheldScanResult['frames'] = [
     relocalised: true,
     colour: false,
     pose: MOVED,
+    viewDepth: 0.9,
   },
 ]
 

@@ -32,6 +32,7 @@ import {
   placeVolume,
   type ScanPreset,
   type TrackerPort,
+  viewDepth,
   VOLUME_PRESETS,
   voxelCount,
 } from '@monoclejs/fusion'
@@ -367,6 +368,13 @@ export class HandheldHost {
       relocalised: tracked.relocalised,
       colour,
       pose: tracked.pose ? Array.from(tracked.pose) : null,
+      // Where the view's middle met the surface fixes the rebuild's volume.
+      viewDepth: tracked.fused
+        ? viewDepth(frame.depth, frame.width, frame.height, scan.depth.scale, {
+            min: scan.depth.minDepth,
+            max: scan.depth.maxDepth,
+          })
+        : null,
     })
     scan.watch.add(tracked, scan.session.state === 'lost', now, now - began, colour)
     if (scan.taking) scan.state = scan.watch.running

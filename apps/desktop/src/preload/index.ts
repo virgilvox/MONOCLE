@@ -75,6 +75,9 @@ const api: MonocleApi = {
     start: (request) => ipcRenderer.invoke(Channel.SensorRelayStart, request),
     stop: () => ipcRenderer.invoke(Channel.SensorRelayStop),
     setTags: (tags) => ipcRenderer.invoke(Channel.SensorRelayTags, tags),
+    record: (sessionId) => ipcRenderer.invoke(Channel.SensorRelayRecord, sessionId),
+    endRecording: () => ipcRenderer.invoke(Channel.SensorRelayEndRecording),
+    readRecording: (request) => ipcRenderer.invoke(Channel.SensorRelayReadRecording, request),
     onEvent: (listener) => subscribe<RelayEvent>(Channel.EventSensorRelay, listener),
   },
   serial: {

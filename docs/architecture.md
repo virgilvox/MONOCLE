@@ -99,7 +99,13 @@ sensor helper (Python) --stdout, wire.py format--> relay (utilityProcess)
   (`helper.ts`), decodes the stream (`wire.ts`), and posts each frame on the
   port. With a capture session it also records every frame (`recorder.ts`,
   `png16.ts`) to `recording/` in the session's frames folder: 16-bit PNGs
-  in millimetres, `frames.jsonl`, and `recording.json`.
+  in millimetres, `frames.jsonl`, and `recording.json`. A recording can
+  also start and stop while the stream goes on (`record`, `endRecording`,
+  asked over the parent port with a reply per id), into `recording-2` and
+  on for later takes; a hand-held scan records this way from Start to
+  Finish. `recordingRead.ts` reads a take's files back for the page, by
+  names the recorder writes and nothing else. PNG decoding is shared with
+  the worker (`shared/png16Read.ts`, the inflate passed in).
 - The helper writes on its own thread through a one-second queue
   (`sensors/queued_writer.py`), so a reader that pauses briefly costs no
   frames. Frames lost before the relay show as gaps in the sensor's frame
@@ -117,7 +123,10 @@ sensor helper (Python) --stdout, wire.py format--> relay (utilityProcess)
   newest frame (frames that arrive while one is tracked replace each other),
   logs every frame's pose, draws the preview at most 20 times a second, and
   reports the tracking state with advice from `trackingWatch.ts` ("move
-  slower", "too little shape in view"). One scan runs at a time. The GPU
+  slower", "too little shape in view"). `workers/fusion/rebuildHost.ts`
+  fuses a finished hand-held scan again from its recorded frames, which the
+  page reads and sends in batches (`lib/depth/handheldRebuild.ts`), in a
+  volume fitted to the subject. One scan or rebuild runs at a time. The GPU
   engines are made in `engines.ts`, on one device (`gpuDevice.ts`) and one
   preview canvas (`previewCanvas.ts`).
 - A sensor may send each depth frame's colour, registered to it, just before

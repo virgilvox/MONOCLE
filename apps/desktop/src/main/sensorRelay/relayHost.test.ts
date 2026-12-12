@@ -14,8 +14,12 @@ class FakeChild extends EventEmitter {
   killed = false
   /** Answer stop with a stopped report, as the relay does. */
   answerStop = true
+  /** Answer each record and endRecording command, as the relay does. */
+  answer: (message: RelayCommand) => RelayReport | null = () => null
   postMessage(message: RelayCommand, transfer?: MessagePortMain[]): void {
     this.sent.push({ message, transfer })
+    const reply = this.answer(message)
+    if (reply) queueMicrotask(() => this.emit('message', reply))
     if (message.type === 'stop' && this.answerStop) {
       queueMicrotask(() => this.report({ kind: 'stopped', stats, recording: null }))
     }
@@ -170,6 +174,48 @@ describe('sensor relay host', () => {
     children[0]!.emit('exit', 1)
     await stopping
     expect(events.filter((e) => e.kind === 'stopped')).toHaveLength(1)
+  })
+
+  it('asks the relay to record and to stop recording, and waits for its answers', async () => {
+    const { host, children, target } = setup()
+    await expect(host.record('/tmp/s/frames/recording')).rejects.toThrow(/not streaming/)
+    expect(await host.endRecording()).toBeNull()
+    await host.start(launch, target)
+    const child = children[0]!
+    const summary = {
+      dir: '/tmp/s/frames/recording',
+      frames: 40,
+      startedAt: 'a',
+      endedAt: 'b',
+      dropped: 0,
+    }
+    child.answer = (message) =>
+      message.type === 'record'
+        ? message.dir.endsWith('taken')
+          ? { type: 'reply', id: message.id, error: 'A recording is already running.' }
+          : { type: 'reply', id: message.id, value: null }
+        : message.type === 'endRecording'
+          ? { type: 'reply', id: message.id, value: summary }
+          : null
+    await host.record('/tmp/s/frames/recording')
+    await expect(host.record('/tmp/s/frames/taken')).rejects.toThrow(/already running/)
+    expect(await host.endRecording()).toEqual(summary)
+    expect(child.sent.map((s) => s.message.type)).toEqual([
+      'start',
+      'record',
+      'record',
+      'endRecording',
+    ])
+  })
+
+  it('settles questions the relay never answered when it stops', async () => {
+    const { host, children, target } = setup()
+    await host.start(launch, target)
+    const recording = host.record('/tmp/s/frames/recording')
+    const ending = host.endRecording()
+    children[0]!.emit('exit', 1)
+    await expect(recording).rejects.toThrow(/stopped/)
+    expect(await ending).toBeNull()
   })
 
   it('kills a relay that does not answer stop', async () => {

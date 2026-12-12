@@ -6,11 +6,12 @@
  *
  * - `fusion/turntableHost.ts`: the depth camera on a turntable.
  * - `fusion/handheldHost.ts`: the depth camera held in the hand.
+ * - `fusion/rebuildHost.ts`: a hand-held scan fused again from its recording.
  * - `fusion/engines.ts`: the GPU (or CPU) engines they drive.
  * - `fusion/previewCanvas.ts`: the page's canvas, which shows the live depth
  *   until a scan begins, then the surface fused so far.
  *
- * One scan at a time: beginning one while the other kind is open fails.
+ * One scan at a time: beginning one while another kind is open fails.
  * Messages are in `fusion/protocol.ts`. Stream stats go to the page twice a
  * second while frames flow.
  */
@@ -19,7 +20,8 @@ import { paintDepth } from '../lib/depthPreview'
 import { FrameStream } from '../lib/frameStream'
 import type { DepthFrameMessage, FramePortMessage } from '../../../shared/sensorRelay'
 import { colourDecoder } from './fusion/colourDecode'
-import { handheldEngines, turntableEngines } from './fusion/engines'
+import { depthDecoder } from './fusion/depthDecode'
+import { handheldEngines, rebuildEngines, turntableEngines } from './fusion/engines'
 import { WorkerGpu } from './fusion/gpuDevice'
 import { HandheldHost } from './fusion/handheldHost'
 import { PreviewCanvas } from './fusion/previewCanvas'
@@ -28,7 +30,9 @@ import {
   type FusionReport,
   type FusionRequest,
   isHandheldMethod,
+  isRebuildMethod,
 } from './fusion/protocol'
+import { RebuildHost } from './fusion/rebuildHost'
 import { TurntableHost } from './fusion/turntableHost'
 
 const REPORT_MS = 500
@@ -42,10 +46,16 @@ let lastDepthPaint = 0
 const gpu = new WorkerGpu()
 const canvas = new PreviewCanvas(gpu)
 const turntable = new TurntableHost({ createEngine: turntableEngines(gpu, canvas) })
+const decodeColour = colourDecoder()
 const handheld = new HandheldHost({
   createEngine: handheldEngines(gpu, canvas),
   report: (status) => post({ type: 'handheld', status }),
-  decodeColour: colourDecoder(),
+  decodeColour,
+})
+const rebuild = new RebuildHost({
+  createEngine: rebuildEngines(gpu),
+  decodeDepth: depthDecoder(),
+  decodeColour,
 })
 const hosts = [turntable, handheld] as const
 
@@ -100,14 +110,20 @@ function route(method: FusionMethod, params: unknown): unknown {
     for (const host of hosts) host.release()
     return null
   }
+  if (isRebuildMethod(method)) {
+    if (method === 'rebuildBegin' && (turntable.fusing || handheld.fusing)) {
+      throw new Error('A scan is open. Finish it before rebuilding.')
+    }
+    return rebuild.call(method, params)
+  }
   if (isHandheldMethod(method)) {
-    if (method === 'handheldBegin' && turntable.fusing) {
-      throw new Error('A turntable scan is open. Finish it before scanning by hand.')
+    if (method === 'handheldBegin' && (turntable.fusing || rebuild.open)) {
+      throw new Error('A turntable scan or a rebuild is open. Finish it before scanning by hand.')
     }
     return handheld.call(method, params)
   }
-  if (method === 'begin' && handheld.fusing) {
-    throw new Error('A hand-held scan is open. Finish it before a turntable scan.')
+  if (method === 'begin' && (handheld.fusing || rebuild.open)) {
+    throw new Error('A hand-held scan or a rebuild is open. Finish it before a turntable scan.')
   }
   return turntable.call(method, params)
 }

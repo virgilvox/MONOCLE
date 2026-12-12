@@ -120,7 +120,11 @@ function colourImage(shade: number): EncodedImage {
   return { type: 'image/jpeg', width: WIDTH, height: HEIGHT, data: Uint8Array.from([shade]) }
 }
 
-async function fakeDecode(image: EncodedImage, width: number, height: number) {
+async function fakeDecode(
+  image: Pick<EncodedImage, 'type' | 'data'>,
+  width: number,
+  height: number,
+) {
   if (image.data[0] === 0) throw new Error('corrupt JPEG')
   return new Uint8ClampedArray(width * height * 4).fill(image.data[0]!)
 }
@@ -224,6 +228,8 @@ describe('HandheldHost', () => {
     expect(scan.frames.map((f) => f.fused)).toEqual([true, true, false])
     expect(scan.frames[1]!.pose![12]).toBeCloseTo(0.01, 9)
     expect(scan.frames[2]!.pose).toBeNull()
+    // Where the view's middle met the surface, for the rebuild's volume: fused frames only.
+    expect(scan.frames.map((f) => f.viewDepth)).toEqual([0.8, 0.8, null])
     expect(scan.skipped).toBe(0)
     expect(engine.tracked).toHaveLength(2)
   })

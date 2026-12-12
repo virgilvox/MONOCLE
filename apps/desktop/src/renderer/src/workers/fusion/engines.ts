@@ -4,10 +4,18 @@
  *
  * A turntable scan fuses on the GPU, or on the CPU reference where there is
  * no WebGPU: slower, but each stop can wait. A hand-held scan tracks every
- * frame against the volume and needs the GPU.
+ * frame against the volume and needs the GPU, and so does its rebuild,
+ * whose fitted volume is several times the live one.
  */
 
-import { atLevel, CpuFusion, type Intrinsics, type Mat4, raycast } from '@monoclejs/fusion'
+import {
+  atLevel,
+  CpuFusion,
+  DEFAULT_INTEGRATE_OPTIONS,
+  type Intrinsics,
+  type Mat4,
+  raycast,
+} from '@monoclejs/fusion'
 import {
   DEFAULT_GPU_TRACK_OPTIONS,
   GpuFusion,
@@ -17,6 +25,8 @@ import {
 import type { WorkerGpu } from './gpuDevice'
 import type { HandheldEngine, HandheldEngineOptions } from './handheldHost'
 import type { PreviewCanvas } from './previewCanvas'
+import type { RebuildSetup } from './protocol'
+import type { RebuildEngine } from './rebuildHost'
 import type { TurntableEngine, TurntableEngineOptions } from './turntableHost'
 
 export function turntableEngines(gpu: WorkerGpu, canvas: PreviewCanvas) {
@@ -36,6 +46,36 @@ export function turntableEngines(gpu: WorkerGpu, canvas: PreviewCanvas) {
       backend: engine,
       kind: 'cpu',
       preview: (pose, k) => drawCpuPreview(canvas, engine, pose, k, options.fuse.truncation),
+    }
+  }
+}
+
+/**
+ * Weight a rebuild's voxels may reach: far past the live cap of 64, so the
+ * surface averages every view of it rather than following the latest. The
+ * half-float volume stops resolving smaller updates past about this.
+ */
+const REBUILD_MAX_WEIGHT = 256
+
+export function rebuildEngines(gpu: WorkerGpu) {
+  return async (setup: RebuildSetup): Promise<RebuildEngine> => {
+    const device = await gpu.device()
+    if (!device) throw new Error('Rebuilding a scan needs WebGPU, which is not available here.')
+    const fusion = await GpuFusion.create(device, {
+      grid: setup.grid,
+      camera: setup.camera,
+      depth: setup.depth,
+      fuse: {
+        ...DEFAULT_INTEGRATE_OPTIONS,
+        truncation: setup.truncation,
+        maxWeight: REBUILD_MAX_WEIGHT,
+      },
+      colour: setup.colour,
+    })
+    return {
+      integrate: (raw, pose, colour) => fusion.integrate(raw, pose, undefined, undefined, colour),
+      mesh: (minWeight) => fusion.extractMesh({ minWeight }),
+      destroy: () => fusion.destroy(),
     }
   }
 }

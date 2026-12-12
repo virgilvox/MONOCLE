@@ -54,11 +54,14 @@ const enough = computed(
 )
 const captured = computed(() => !capture.scanning && capture.frameCount > 0)
 // A hand-held depth scan keeps what it fused when finished, so Finish is the
-// main action once anything is fused; it waits while the scan starts or saves.
+// main action once anything is fused; it waits while the scan starts, saves
+// or is rebuilt.
 const handheldBusy = computed(
   () =>
     setup.liveDepthCamera &&
-    (handheld.phase.value === 'starting' || handheld.phase.value === 'saving'),
+    (handheld.phase.value === 'starting' ||
+      handheld.phase.value === 'saving' ||
+      handheld.phase.value === 'refining'),
 )
 const finishReady = computed(() =>
   setup.liveDepthCamera ? (handheld.status.value?.fused ?? 0) > 0 : enough.value,

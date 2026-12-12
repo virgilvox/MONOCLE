@@ -9,13 +9,25 @@
  */
 
 import type { MessagePortMain } from 'electron'
-import type { FramePortMessage } from '../../shared/sensorRelay'
+import type { FramePortMessage, RecordingSummary } from '../../shared/sensorRelay'
 import type { RelayCommand, RelayReport } from './messages'
 import { SensorRelay } from './relay'
 
 const parent = process.parentPort
 let relay: SensorRelay | null = null
 let frames: MessagePortMain | null = null
+
+const reply = (id: number, answer: Promise<RecordingSummary | null | void>): void => {
+  answer.then(
+    (value) => parent.postMessage({ type: 'reply', id, value: value ?? null } satisfies RelayReport),
+    (error: unknown) =>
+      parent.postMessage({
+        type: 'reply',
+        id,
+        error: error instanceof Error ? error.message : String(error),
+      } satisfies RelayReport),
+  )
+}
 
 const send = (port: MessagePortMain | null, message: FramePortMessage): void => {
   try {
@@ -48,6 +60,15 @@ parent.on('message', (event) => {
     relay.start()
   } else if (command.type === 'tags') {
     relay?.setTags(command.tags)
+  } else if (command.type === 'record') {
+    reply(
+      command.id,
+      relay
+        ? relay.startRecording(command.dir)
+        : Promise.reject(new Error('The depth camera is not streaming.')),
+    )
+  } else if (command.type === 'endRecording') {
+    reply(command.id, relay?.stopRecording() ?? Promise.resolve(null))
   } else if (command.type === 'stop') {
     void (relay?.stop() ?? Promise.resolve())
   }

@@ -95,6 +95,15 @@ export interface SensorRelayStartRequest {
   sessionId?: string
 }
 
+/** Files of a session's recording the page asks for, to rebuild a scan. */
+export interface RecordingReadRequest {
+  sessionId: string
+  /** The take's folder in the session, as `record` named it. */
+  folder: string
+  /** In the folder: `frames.jsonl`, `recording.json`, `depth/000000.png`, `color/000000.jpg`. */
+  files: string[]
+}
+
 /** Messages on the frames port, relay to worker. */
 export type FramePortMessage =
   { type: 'meta'; meta: SensorMeta } | { type: 'frame'; frame: DepthFrameMessage } | { type: 'end' }

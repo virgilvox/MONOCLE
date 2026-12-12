@@ -137,6 +137,22 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
     return window.api.sensorRelay.setTags(tags)
   }
 
+  /** Record the stream into a capture session from now; resolves the take's folder name. */
+  function record(sessionId: string): Promise<string> {
+    return window.api.sensorRelay.record(sessionId)
+  }
+
+  /**
+   * Stop recording, the stream going on. The summary, or null when nothing
+   * recorded. When the stream stopped first (the sensor went away, a replay
+   * ended), its stop closed the take, and the summary is the one it reported.
+   */
+  async function endRecording(): Promise<RecordingSummary | null> {
+    const summary = await window.api.sensorRelay.endRecording()
+    if (summary) recording.value = summary
+    return summary ?? (status.value === 'idle' ? recording.value : null)
+  }
+
   /** Hear the worker's unprompted reports. Returns a function that stops. */
   function onReport(listener: (report: FusionReport) => void): () => void {
     listeners.add(listener)
@@ -164,6 +180,8 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
     start,
     stop,
     setTags,
+    record,
+    endRecording,
     onReport,
     dispose,
   }

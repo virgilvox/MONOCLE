@@ -216,7 +216,10 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
   depth on the GPU and fuses as you go, showing the surface so far and
   saying when to slow down or show more shape. When the depth comes with a
   colour image registered to it, tracking uses the colour too and the model
-  comes out coloured. Measured depth is fused
+  comes out coloured. The scan records its frames, and Finish fuses them
+  again in a volume fitted to the subject, a few times finer than the live
+  one (a teddy bear scanned as a person: 8 mm live, 3.2 mm rebuilt, in 13 s).
+  Measured depth is fused
   directly, so the scale is real. A Stray Scanner recording is placed where
   the phone tracked itself. A recording without camera positions (TUM,
   ETH3D) also needs Markerless tracking, which works out the camera path from

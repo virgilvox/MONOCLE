@@ -1,9 +1,11 @@
 /**
  * The relay's IPC handlers: start (stopping the sidecar's own depth stream,
- * since a sensor opens for one process), stop, frame tags, and events out to
+ * since a sensor opens for one process), stop, frame tags, recording into a
+ * session while streaming and reading a recording back, and events out to
  * the renderer.
  */
 
+import { basename } from 'node:path'
 import { BrowserWindow, type WebContents } from 'electron'
 import { Channel } from '../../shared/ipc'
 import type { SimulatedScene } from '../../shared/sensorRelay'
@@ -14,6 +16,7 @@ import type { SidecarSupervisor } from '../sidecar'
 import type { HelperLaunch, SensorSource } from './helper'
 import { frameTags, sensorRelayRequest } from './params'
 import { nextRecordingDir } from './recordingDir'
+import { readRecordingFiles, recordingReadRequest } from './recordingRead'
 import type { SensorRelayHost } from './relayHost'
 
 /** The sidecar's stream gives its helper 3 s to exit, then kills it. */
@@ -65,6 +68,24 @@ export function registerSensorRelayIpc({ host, launch, sessions, supervisor }: R
 
   handleTrusted(Channel.SensorRelayTags, (_event, tags: unknown) => {
     host.setTags(frameTags(tags))
+  })
+
+  handleTrusted(Channel.SensorRelayRecord, async (_event, sessionId: unknown) => {
+    if (typeof sessionId !== 'string' || sessionId.length === 0) {
+      throw new Error('recording needs a session id')
+    }
+    await assertUnderTmp(sessionId)
+    const dir = await nextRecordingDir(sessions.activeFramesDir(sessionId))
+    await host.record(dir)
+    return basename(dir)
+  })
+
+  handleTrusted(Channel.SensorRelayEndRecording, () => host.endRecording())
+
+  handleTrusted(Channel.SensorRelayReadRecording, async (_event, raw: unknown) => {
+    const request = recordingReadRequest(raw)
+    await assertUnderTmp(request.sessionId)
+    return readRecordingFiles(sessions.resolve(request.sessionId).framesDir, request)
   })
 
   host.on('event', (relayEvent) => {

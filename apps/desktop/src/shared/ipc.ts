@@ -17,7 +17,14 @@ import type {
   ReconstructQuality,
   ReconstructResult,
 } from '@monoclejs/protocol'
-import type { FrameTags, RelayEvent, RelayStopResult, SensorRelayStartRequest } from './sensorRelay'
+import type {
+  FrameTags,
+  RecordingReadRequest,
+  RecordingSummary,
+  RelayEvent,
+  RelayStopResult,
+  SensorRelayStartRequest,
+} from './sensorRelay'
 import type { JobKind } from './jobs'
 
 /** Lifecycle of the inference sidecar as surfaced to the UI. */
@@ -352,6 +359,15 @@ export interface MonocleApi {
     stop(): Promise<RelayStopResult | null>
     /** Tags for the frames recorded from now on, such as the turntable angle. */
     setTags(tags: FrameTags): Promise<void>
+    /**
+     * Record the stream into a session being captured, from now until
+     * `endRecording`. Resolves the take's folder name in the session.
+     */
+    record(sessionId: string): Promise<string>
+    /** Stop recording, the stream going on. The summary, or null when nothing recorded. */
+    endRecording(): Promise<RecordingSummary | null>
+    /** Files of a session's recording, in the order asked. */
+    readRecording(request: RecordingReadRequest): Promise<Uint8Array[]>
     onEvent(listener: (event: RelayEvent) => void): () => void
   }
 
@@ -432,6 +448,9 @@ export const Channel = {
   SensorRelayStart: 'sensorRelay:start',
   SensorRelayStop: 'sensorRelay:stop',
   SensorRelayTags: 'sensorRelay:tags',
+  SensorRelayRecord: 'sensorRelay:record',
+  SensorRelayEndRecording: 'sensorRelay:endRecording',
+  SensorRelayReadRecording: 'sensorRelay:readRecording',
   // main -> renderer streams
   EventSidecarStatus: 'sidecar:event:status',
   EventSidecarProgress: 'sidecar:event:progress',
