@@ -222,6 +222,11 @@ fail the run.
   The sidecar stream retires in phase 3, when depth staging for colour
   captures moves to the relay.
 
+An audit of the relay found lifecycle gaps, fixed in `4382cd2`: a Stop during
+a start, a helper whose interpreter cannot spawn, a second take overwriting
+the first, an unbounded recorder queue, and a relay outliving its page or the
+app's quit.
+
 Exit: `node apps/desktop/scripts/relay-soak.mjs` streams the simulated
 sensor through the built app for 5 minutes and checks that frames reach the
 page at the sensor's rate with none missed and that the recording reads back
@@ -283,6 +288,35 @@ jitter under 1 mm and 0.2 degree on a still camera.
 - Settings: "Markerless tracking (experimental)" off by default, with one line
   on what it does. Same switch gates Open3D odometry for imports without
   device poses.
+
+Built on the sidecar side (2026-12-11), ahead of the GPU tracker:
+
+- The Settings switch (Settings, Camera tracking) travels with every
+  reconstruct and live request as `markerless`.
+- Depth recordings are placed by `rgbd_pose_source` in
+  `pipelines/scan_engine.py`: the device's own poses when nearly every frame
+  has one (`rgbd/device_poses.py`, no odometry at all), the fragment engine
+  when the switch is on, and otherwise a `no-poses` error that names the
+  switch. Before this, Stray Scanner imports refined the ARKit poses with
+  odometry, which broke rule 1 above.
+- `rgbd/fragments.py` is Choi, Zhou and Koltun's robust reconstruction as
+  Open3D's reconstruction system runs it: odometry between neighbours at full
+  rate, 100-frame fragments with ORB-started loop pairs between keyframes,
+  fragments registered and one pose graph with pruning, then every frame fused
+  again at its final pose. Two departures, both measured on the rendered
+  orbit: neighbouring fragments keep the odometry step (ICP on downsampled
+  fragment clouds turned 0.5 mm of error into 8 mm), and loop candidates start
+  from the odometry chain's prediction and are refused past 20 degrees or
+  20 cm from it (global matching flipped a fragment 180 degrees onto a table
+  and wall and still overlapped more than the true pose).
+- Results carry pose-source warnings (`tracking-gaps`, `unclosed-loop`,
+  `missing-poses`), since a mesh's shape does not show bad poses.
+
+Measured on the whole TUM teddy loop: 445 mm of path error (target under
+50 mm), 19 of 24 fragments within 25 mm on their own, 2.6 GB peak memory,
+about 37 minutes on a loaded M1. The open problems are degenerate tracking
+over a dominant floor and the loop-edge gate, which refuses the true
+closures (see HANDOFF, 2026-12-11 later).
 
 Exit: ETH3D plant_1 rigid ATE at or under the current odometry's (2.1 mm);
 TUM fr3/cabinet tracked end to end.

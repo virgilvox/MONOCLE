@@ -29,7 +29,9 @@ in place:
 - A slower, higher-quality multi-view path (Depth Anything 3) offered as an
   optional download in Advanced. The ~3 GB PyTorch + DA3 pack installs on demand
   into app-data, where the platform supports it (Apple Silicon macOS 12.3+, x64
-  Windows, x64 Linux).
+  Windows, x64 Linux). Once it is in, the Large model (1.6 GB, better camera
+  placement) is a further optional download, licensed CC BY-NC 4.0 for
+  non-commercial use only; the default Base model is Apache 2.0.
 - A bq Ciclop laser scanner (or clone) over USB: classic laser scans with
   calibration, or turntable scans carved from the object's outline at each
   known angle.
@@ -201,7 +203,12 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
   For a live scan, pick the sensor's color camera under Camera, check the
   preview, and move the camera around the object; each kept color frame
   gets the sensor's depth beside it. Measured depth is fused directly, so
-  the scale is real.
+  the scale is real. A Stray Scanner recording is placed where the phone
+  tracked itself. A recording without camera positions (a hand-held Astra,
+  TUM, ETH3D) needs **Markerless tracking (experimental)** in Settings, which
+  works out the camera path from the depth (odometry with loop closure); it
+  is off by default because that kind of tracking sits close to existing
+  patents (see `docs/FUSION-PLAN.md`, section 2).
 
 Then preview in 3D and save. If very little surface fused (dim light, blur, or
 a subject that moved, which is what happens when you scan your own head), the

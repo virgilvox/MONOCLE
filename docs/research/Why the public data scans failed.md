@@ -67,18 +67,28 @@ What working systems do and ours does not:
 
 ## Fix plan, in order
 
+Corrected the same day against [FUSION-PLAN.md](../FUSION-PLAN.md), section 2.
+The first version put the fragment pipeline on the default path for every
+handheld import. Default pose sources may not estimate poses from depth, so:
+
 1. **Depth camera on the Ciclop (phase 3).** Known motor angles into the GPU
    core: already 1.0 mm on YCB.
-2. **Handheld depth imports.** Replace frame-to-keyframe odometry with the
-   fragment pipeline above, at full frame rate, with bad-frame rejection.
-   Exit check: TUM fr3 teddy against its ground truth, ATE under 5 cm and no
-   visible doubling.
-3. **DA3.** Drop low-confidence pixels; on a Ciclop webcam scan pass the motor
-   poses; measure each change on the TUM teddy colour session against ground
-   truth before keeping it.
-4. **Warnings from pose sources.** A mesh's shape does not reveal bad poses
+2. **Imports that carry device poses (Stray Scanner, ARKit).** Fuse at the
+   poses the phone recorded, with no odometry: `rgbd/device_poses.py`. The
+   old import path refined ARKit poses with odometry, which broke design
+   rule 1 and could only add error to ARKit's visual-inertial tracking.
+3. **Depth recordings without poses (TUM, a handheld Astra).** The fragment
+   pipeline (`rgbd/fragments.py`), opt-in behind "Markerless tracking
+   (experimental)" in Settings. With the switch off the scan stops with a
+   `no-poses` error that names the switch. Exit check: TUM fr3 teddy against
+   its ground truth, ATE under 5 cm and no visible doubling.
+4. **DA3.** Drop low-confidence pixels (done: the official export's cut);
+   offer Large 1.1 as a verified, opt-in download with its licence shown
+   (done); on a Ciclop webcam scan pass the motor poses; measure each change
+   on the TUM teddy colour session against ground truth before keeping it.
+5. **Warnings from pose sources.** A mesh's shape does not reveal bad poses
    (measured: the drifted teddy scores like a good scan). Odometry fitness,
    loop residuals and DA3 confidence must feed the result's warnings.
-5. **Sensor relay lifecycle fixes** from the same audit (stop during start,
+6. **Sensor relay lifecycle fixes** from the same audit (stop during start,
    helper spawn failure, repeated recordings in one session, drain on stop,
-   relay outliving the window).
+   relay outliving the window). Done in `4382cd2`.

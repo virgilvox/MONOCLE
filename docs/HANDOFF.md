@@ -41,6 +41,86 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
+### Public recordings, pose sources and DA3 (2026-12-11, later)
+
+Every scan mode was run on public recordings (`scripts/public-data/`), and
+each failure was traced against ground truth in
+[research/Why the public data scans failed.md](research/Why%20the%20public%20data%20scans%20failed.md).
+The verdict: the GPU core with known poses works (YCB bottle 1.0 mm), DA3 is
+read correctly and works on real captures, and the RGB-D tracker was the real
+failure. Measured with `scripts/public-data/track.py` on the whole TUM fr3
+teddy loop at full rate: the old keyframe tracker breaks partway round
+(ATE 747 mm, a 110 degree jump between frames).
+
+Done in this pass:
+
+- **Pose sources follow FUSION-PLAN section 2.** Stray Scanner recordings are
+  fused at the phone's own poses with no odometry (`rgbd/device_poses.py`).
+  Recordings without poses need "Markerless tracking (experimental)" in
+  Settings, which runs the new fragment engine (`rgbd/fragments.py`,
+  `fragment.py`, `fragment_graph.py`, `pair_registration.py`); with it off
+  they stop with a `no-poses` error that names the switch. A handheld live
+  Astra scan is in the second group until phase 3 and 4 give it a pose.
+- **Pose-source warnings** reach the result: `tracking-gaps`,
+  `unclosed-loop`, `missing-poses`.
+- **DA3**: low-confidence pixels are dropped with DA3's own export rule;
+  Large and Giant map to the retrained 1.1 checkpoints; Large is an opt-in,
+  verified download under the DA3 pack in Settings, shown with its CC BY-NC
+  4.0 licence (its model card says Apache 2.0, the project README says CC
+  BY-NC; the app shows the stricter one). The Object scan now takes the size
+  too, not only the whole-scene method. This settles R42 for Large.
+- **Relay lifecycle fixes** (`4382cd2`) and the public-data script fixes.
+
+**Measured on the whole TUM teddy loop (2339 frames, markerless), not yet
+good enough.** The fragment engine places every frame but the path is 445 mm
+off (target under 50 mm); 19 of its 24 fragments are within 25 mm on their
+own. Fixed on the way, each measured against the truth: Open3D's odometry
+reports success on 20 to 148 degree steps where the camera moved 1 to 3
+(steps over 10 degrees or 10 cm between frames of a full-rate recording are
+now refused, and never reused as the next guess); tracking against a
+keyframe instead of the previous frame (244 mm to 50 mm on frames 100 to
+199); depth-edge stripping, right for fusion, made tracking 3.4 to 5.5 times
+worse; tracking at half resolution is 4.2 times faster at the same error;
+loop pairs inside a fragment at chosen gaps halve the odometry runs; pairs of
+fragments too far apart to overlap are skipped (all 253 pairs took over two
+hours). Peak memory fell from 21.4 GB to 2.6 GB.
+
+What is left is tracking itself. Where the camera circles the bear above a
+flat floor, the floor dominates the depth and cannot see motion within its
+own plane, so Open3D's odometry tracks 20 to 30 percent of the turn (frames
+900 to 999: 23 of 101 degrees). Removing the floor fixes those stretches
+(26 mm) and breaks others (frames 100 to 199: 51 mm becomes 231 mm), so
+tracking has to notice when a step is underconstrained. And because the chain
+can be 100 degrees off between distant fragments, the loop-edge gate (within
+20 degrees and 20 cm of the chain's prediction) refuses the true closures,
+which need 40 to 105 degrees and up to 1.8 m; it lets only near-misses
+through, which bent the joins.
+
+Next, in order:
+
+1. **Markerless tracking that survives a dominant plane.** Try both odometry
+   and ICP without the floor on each step and keep whichever aligns the
+   non-floor points better; then loop edges between fragments from global
+   matching with robust pruning instead of the prediction gate. Measure on
+   the four stretches (frames 100, 800, 900 and 1400, 100 each) before
+   the full loop.
+2. **Phase 3**: the Astra on the Ciclop, posed by motor angle.
+3. **DA3 measurements and known poses.** Measure the confidence cut against
+   TUM teddy (per-pixel error of kept against dropped pixels, and the fused
+   surface against the Kinect's). Then pass the motor poses to DA3 on a
+   Ciclop webcam scan: the turntable engine only carves hulls today.
+4. **Fragment engine speed and the GPU.** Open3D's odometry was 91% of the
+   time (profiled). Open3D's tensor odometry is faster but its image filters
+   are not built for Apple CPUs, and Open3D has no Metal backend. Next: send
+   the placed poses to the app and fuse on the WebGPU engine
+   (`packages/fusion`, about 5 ms a frame on the M1) instead of the CPU, then
+   the GPU tracker of phase 5. Fragment placement still takes about 20
+   minutes under load.
+5. **Small known gaps**: a failed odometry step on a fragment boundary still
+   gets full weight in the fragment graph; `FusionSession` is not reset when
+   the relay restarts; surface nets overflow is silent; the relay stamps
+   turntable angles when a frame arrives, not when it was captured.
+
 ### Release 1.2.0 and what's left (2026-12-11)
 
 The branch `overhaul/phase-0` (Phases 0 to 3, the Ciclop, depth cameras, and

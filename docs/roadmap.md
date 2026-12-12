@@ -23,7 +23,11 @@ Scanners and methods:
   Serial.
 - **Depth cameras**: live capture from an OpenNI2 sensor such as the Orbbec
   Astra Pro, and imports of Stray Scanner, TUM and ETH3D recordings, fused
-  with measured depth and no model.
+  with measured depth and no model. Stray Scanner recordings are fused at the
+  poses the phone saved. Recordings without poses (a handheld Astra, TUM,
+  ETH3D) need Markerless tracking (experimental) in Settings, which places
+  them by RGB-D odometry with loop closure (`rgbd/fragments.py`); it is off
+  by default (see [FUSION-PLAN.md](FUSION-PLAN.md), section 2).
 
 ## Open work
 
@@ -40,8 +44,11 @@ Scanners and methods:
   [research/full-review-2026-12-10.md](research/full-review-2026-12-10.md)
   section 5.
 - **Depth Anything 3 pack.** On Windows the pack installs torch from PyPI,
-  which has no GPU build (suspected, not checked). The Large and Giant
-  checkpoints download inside the scan with no progress.
+  which has no GPU build (suspected, not checked). Large (the retrained 1.1
+  checkpoint) is an opt-in, verified download in Settings with its
+  non-commercial licence shown, and both the Object scan and the whole-scene
+  DA3 method take the size. Giant still downloads inside the scan with no
+  progress.
 - **Outputs.** The Gaussian splat and COLMAP outputs of Depth Anything 3 are
   wired but unproven on real scans.
 
