@@ -85,25 +85,79 @@ loop pairs inside a fragment at chosen gaps halve the odometry runs; pairs of
 fragments too far apart to overlap are skipped (all 253 pairs took over two
 hours). Peak memory fell from 21.4 GB to 2.6 GB.
 
-What is left is tracking itself. Where the camera circles the bear above a
-flat floor, the floor dominates the depth and cannot see motion within its
-own plane, so Open3D's odometry tracks 20 to 30 percent of the turn (frames
-900 to 999: 23 of 101 degrees). Removing the floor fixes those stretches
-(26 mm) and breaks others (frames 100 to 199: 51 mm becomes 231 mm), so
-tracking has to notice when a step is underconstrained. And because the chain
-can be 100 degrees off between distant fragments, the loop-edge gate (within
-20 degrees and 20 cm of the chain's prediction) refuses the true closures,
-which need 40 to 105 degrees and up to 1.8 m; it lets only near-misses
-through, which bent the joins.
+Where the camera circles the bear above a flat floor, the floor dominates the
+depth and cannot see motion within its own plane, so Open3D's odometry
+tracked 20 to 30 percent of the turn (frames 900 to 999: 23 of 101 degrees).
+Removing the floor fixed those stretches (26 mm) and broke others (frames 100
+to 199: 51 mm became 231 mm). And because the chain can be 100 degrees off
+between distant fragments, the loop-edge gate (within 20 degrees and 20 cm of
+the chain's prediction) refuses the true closures, which need 40 to 105
+degrees and up to 1.8 m; it lets only near-misses through, which bent the
+joins.
 
-Next, in order:
+**Tracking over a floor, researched and measured (2026-12-12).** Scratch
+scripts, each over the same four stretches of 100 frames (100, 800, 900,
+1400), scored rigidly against the truth:
 
-1. **Markerless tracking that survives a dominant plane.** Try both odometry
-   and ICP without the floor on each step and keep whichever aligns the
-   non-floor points better; then loop edges between fragments from global
-   matching with robust pruning instead of the prediction gate. Measure on
-   the four stretches (frames 100, 800, 900 and 1400, 100 each) before
-   the full loop.
+- _Is the step underconstrained in depth?_ Gelfand et al.'s ICP stability
+  measure (the condition number of the 6x6 point-to-plane covariance,
+  "Geometrically stable sampling for the ICP algorithm", 3DIM 2003) is about
+  14 on both a good stretch (800) and the bad one (900). It does not flag
+  the failure, so a stability gate was not built.
+- _Is the camera too fast?_ No: 800 and 900 both turn about 1.1 degrees a
+  frame.
+- _Smaller tracking keyframes?_ 7 cm/7 degrees fixes 900 (165 to 48 mm) and
+  hurts 1400 (30 to 39 mm); no setting wins everywhere. Left at 20 cm/15
+  degrees.
+- _Frame-to-model (KinectFusion style)?_ Open3D's tensor `slam.Model` fails
+  on this Mac (`FilterBilateral` not built for the CPU without IPP). The
+  app's own geometric SDF tracker (`packages/fusion/src/track/sdfTracker.ts`,
+  replayed on the CPU through a scratch esbuild driver) runs off at frame
+  938 of the same stretch: matched pixels fell from 36,000 to 540 in four
+  frames. Depth alone cannot hold this stretch whichever way it is tracked.
+  The literature says the same: depth-only ICP fails on planar scenes, and
+  object-scanning pipelines add a photometric term (Choi et al., "A Large
+  Dataset of Object Scans", 2016).
+- _Image features._ ORB matches with a rigid RANSAC as the odometry start:
+  900 went from 188 to 16 mm and 800 from 22 to 13, but 100, 1400 and 1900
+  got worse. Choosing per step between odometry from the motion guess and
+  from the ORB start, by which result more ORB matches agree with (within
+  2 cm), wins on three of four and is level on the fourth, at half
+  resolution as the engine runs: 100: 50 to 38 mm, 800: 22 to 13, 900: 188
+  to 16, 1400: 19.5 to 20 (280 to 87 mm in all). Choosing by depth fit (ICP
+  fitness) instead picked the wrong one on 900. This is now the engine's
+  step (`FragmentScanFusion._track`); odometry runs once when the two
+  starts are within 2 degrees and 2 cm.
+- _Frames 1900 to 1999_ are blind, not mistracked: 1 to 2 percent of pixels
+  have depth under 3 m (median reading 5 to 7 m, the camera looks into the
+  room). Half the steps fail with any method; they are reported as
+  `tracking-gaps` and left to loop closure.
+
+**The whole loop with the vote (2339 frames): 445 mm became 192 mm**, every
+frame placed, median relative rotation error 0.53 degrees, 43 minutes under
+load. 17 of the 24 fragments are within 15 mm on their own (before: 19 within
+25 mm). The error has moved to the joins: of the 11 steps more than 5 degrees
+or 50 mm off, 6 are on fragment boundaries (frames 300, 400, 1500, 1700, 1900,
+2000), and fragments 1, 2, 15 and 19 (50 to 74 mm) hold the rest. That is
+the loop-edge problem below, not tracking.
+
+The ground-up comparison of 2026-12-12 ([research/Ground-up design against
+MONOCLE.md](research/Ground-up%20design%20against%20MONOCLE.md), with the
+design and methods survey beside it) ranks what to do next.
+
+Next, in order (the comparison's order, section 4):
+
+0. **Fuse solved poses on the GPU core** instead of Open3D's constant-weight
+   volume in the sidecar: one fusion core, the owner's GPU request. Then DA3
+   with the poses and intrinsics we already know (`inference` takes
+   `extrinsics`, `intrinsics`, `use_ray_pose`; we pass none).
+1. **Loop edges for markerless scans, by appearance.** Replace the
+   prediction gate in `fragment_graph.py`: match the ORB features the
+   keyframes already carry across fragments, verify with the 3D RANSAC in
+   `pair_registration.py`, refine with coloured ICP, and let the line process
+   prune (Choi 2015). FPFH global matching stays for textureless pairs.
+   Check each accepted edge against the truth on teddy first; on a
+   symmetric object a wrong closure can agree with the rest.
 2. **Phase 3**: the Astra on the Ciclop, posed by motor angle.
 3. **DA3 measurements and known poses.** Measure the confidence cut against
    TUM teddy (per-pixel error of kept against dropped pixels, and the fused
@@ -816,13 +870,16 @@ Monorepo (pnpm workspaces + Turborepo), scope `@monoclejs`.
 ```
 apps/desktop/      Electron (main/preload/renderer) + Vue 3 app
 packages/protocol/ JSON-RPC framing + the sidecar contract
+packages/fusion/   TSDF fusion core: CPU reference and WebGPU kernels
 sidecar/           Python inference: depth, fusion, meshing, export
 scripts/           signed build; (screenshots + model fetch live under apps/desktop)
 docs/              architecture, roadmap, build, screenshots, this handoff
 ```
 
-The app's only workspace-library dependency is `@monoclejs/protocol`; all
-geometry and serialization run in the sidecar. The unused `core` and `mesh-io`
+The app depends on two workspace libraries: `@monoclejs/protocol` and
+`@monoclejs/fusion` (the TSDF core: a CPU reference in TypeScript and the
+WebGPU engine, see [FUSION-PLAN.md](FUSION-PLAN.md)). Scan recipes, offline
+pose estimation, meshing finish and export run in the sidecar. The unused `core` and `mesh-io`
 libraries (a TypeScript five-stage engine and mesh serializers that were never
 on the app's scan path) have been removed from the repo. The app's typed event
 `Emitter` is a local module at `apps/desktop/src/main/emitter.ts`. The desktop
