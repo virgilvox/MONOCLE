@@ -20,9 +20,33 @@ function scan(frames: HandheldScanResult['frames']): HandheldScanResult {
 }
 
 const FRAMES: HandheldScanResult['frames'] = [
-  { frame: 10, hostTime: 100, status: 'first', fused: true, relocalised: false, pose: MOVED },
-  { frame: 11, hostTime: 100.5, status: 'failed', fused: false, relocalised: false, pose: null },
-  { frame: 13, hostTime: 102, status: 'good', fused: true, relocalised: true, pose: MOVED },
+  {
+    frame: 10,
+    hostTime: 100,
+    status: 'first',
+    fused: true,
+    relocalised: false,
+    colour: true,
+    pose: MOVED,
+  },
+  {
+    frame: 11,
+    hostTime: 100.5,
+    status: 'failed',
+    fused: false,
+    relocalised: false,
+    colour: true,
+    pose: null,
+  },
+  {
+    frame: 13,
+    hostTime: 102,
+    status: 'good',
+    fused: true,
+    relocalised: true,
+    colour: false,
+    pose: MOVED,
+  },
 ]
 
 describe('depthHandheldRecord', () => {

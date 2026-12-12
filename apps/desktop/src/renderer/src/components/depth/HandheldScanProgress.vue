@@ -23,7 +23,11 @@ const advice = computed(() => {
 const rate = computed(() => {
   const status = handheld.status.value
   if (!status || status.frames === 0) return null
-  const parts = [`${Math.round(status.fps)} frames a second`, `${status.trackMs} ms each`]
+  const parts = [
+    `${Math.round(status.fps)} frames a second`,
+    `${status.trackMs} ms each`,
+    status.colour ? 'depth and colour' : 'depth only',
+  ]
   if (status.skipped > 0) parts.push(`${status.skipped.toLocaleString()} skipped`)
   return parts.join(', ')
 })

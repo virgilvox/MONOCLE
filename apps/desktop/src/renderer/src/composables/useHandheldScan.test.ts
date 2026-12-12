@@ -33,6 +33,7 @@ const SCAN: HandheldScanResult = {
       status: 'first',
       fused: true,
       relocalised: false,
+      colour: false,
       pose: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
     },
   ],

@@ -118,6 +118,14 @@ describe('TrackingWatch', () => {
     expect(watch.running).toBe('tracking')
   })
 
+  it('says whether most of the last second was tracked with colour', () => {
+    const watch = new TrackingWatch()
+    for (let i = 0; i < 10; i++) watch.add(frame('good'), false, i * 33, 7, i >= 4)
+    expect(watch.status('tracking', 0).colour).toBe(true)
+    for (let i = 10; i < 20; i++) watch.add(frame('good'), false, i * 33, 7, false)
+    expect(watch.status('tracking', 0).colour).toBe(false)
+  })
+
   it('gives no advice once the scan has stopped', () => {
     const watch = new TrackingWatch()
     fill(watch, () => frame('failed'), 5, true)

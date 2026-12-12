@@ -101,6 +101,8 @@ export interface HandheldLogEntry {
   status: FrameStatus
   fused: boolean
   relocalised: boolean
+  /** Tracked with its colour image as well as its depth. */
+  colour: boolean
   /** Camera to scan frame, column-major 4x4, metres; null where the frame was not placed. */
   pose: number[] | null
 }
@@ -197,6 +199,8 @@ export interface HandheldStatus {
   fps: number
   /** Mean milliseconds to track and fuse a frame, over the last second. */
   trackMs: number
+  /** Most frames over the last second were tracked with colour. */
+  colour: boolean
   error: string | null
 }
 

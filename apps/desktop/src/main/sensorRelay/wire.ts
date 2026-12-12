@@ -9,25 +9,33 @@
  * - `DPTH`: one depth frame: index u32, device time u64 (microseconds), host
  *   wall time f64 (seconds), width u32, height u32, then width * height u16
  *   millimetres, all little-endian.
+ * - `COLR`: the colour image registered to the depth frame with the same
+ *   index, sent just before it: index, width and height (u32), then the image
+ *   file's bytes (JPEG or PNG).
  * - `FAIL`: JSON `{"message": ...}`; the helper exits after sending it.
  *
  * Stdout arrives in arbitrary chunks, so the decoder buffers until a whole
  * message is in.
  */
 
-import type { DepthFrameMessage, SensorMeta } from '../../shared/sensorRelay'
+import type { DepthFrameMessage, EncodedImage, SensorMeta } from '../../shared/sensorRelay'
 
-export type { DepthFrameMessage, SensorMeta }
+export type { DepthFrameMessage, EncodedImage, SensorMeta }
 
 export type WireMessage =
   | { kind: 'meta'; meta: SensorMeta }
   | { kind: 'frame'; frame: DepthFrameMessage }
+  | { kind: 'colour'; index: number; colour: EncodedImage }
   | { kind: 'fail'; message: string }
+
+type Kind = 'META' | 'DPTH' | 'COLR' | 'FAIL'
+const KINDS: readonly string[] = ['META', 'DPTH', 'COLR', 'FAIL'] satisfies Kind[]
 
 export class WireError extends Error {}
 
 const PREFIX_BYTES = 8
 const FRAME_HEADER_BYTES = 28
+const COLOUR_HEADER_BYTES = 12
 /** Same cap as wire.py: a VGA frame is 614,400 bytes. */
 export const MAX_PAYLOAD = 64 * 1024 * 1024
 
@@ -45,13 +53,13 @@ export class WireDecoder {
       const head = this.peek(PREFIX_BYTES)
       const kind = head.toString('latin1', 0, 4)
       const length = head.readUInt32LE(4)
-      if (kind !== 'META' && kind !== 'DPTH' && kind !== 'FAIL') {
+      if (!KINDS.includes(kind)) {
         throw new WireError(`unknown message kind ${JSON.stringify(kind)}`)
       }
       if (length > MAX_PAYLOAD) throw new WireError(`message of ${length} bytes is too large`)
       if (this.buffered < PREFIX_BYTES + length) break
       const payload = this.take(PREFIX_BYTES + length).subarray(PREFIX_BYTES)
-      out.push(decodeMessage(kind, payload))
+      out.push(decodeMessage(kind as Kind, payload))
     }
     return out
   }
@@ -79,8 +87,9 @@ export class WireDecoder {
   }
 }
 
-function decodeMessage(kind: 'META' | 'DPTH' | 'FAIL', payload: Buffer): WireMessage {
+function decodeMessage(kind: Kind, payload: Buffer): WireMessage {
   if (kind === 'DPTH') return { kind: 'frame', frame: decodeFrame(payload) }
+  if (kind === 'COLR') return { kind: 'colour', ...decodeColour(payload) }
   let value: unknown
   try {
     value = JSON.parse(payload.toString('utf8'))
@@ -116,6 +125,27 @@ export function decodeFrame(payload: Buffer): DepthFrameMessage {
   return { index, deviceTimeUs, hostTime, width, height, depth }
 }
 
+export function decodeColour(payload: Buffer): { index: number; colour: EncodedImage } {
+  if (payload.length < COLOUR_HEADER_BYTES) {
+    throw new WireError('colour message shorter than its header')
+  }
+  const index = payload.readUInt32LE(0)
+  const width = payload.readUInt32LE(4)
+  const height = payload.readUInt32LE(8)
+  // A copy the image owns, as for depth.
+  const data = Uint8Array.from(payload.subarray(COLOUR_HEADER_BYTES))
+  const type = imageType(data)
+  if (!type) throw new WireError('colour message holds neither a JPEG nor a PNG')
+  return { index, colour: { type, width, height, data } }
+}
+
+/** What an image file is, from its first bytes. */
+function imageType(data: Uint8Array): EncodedImage['type'] | null {
+  if (data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return 'image/jpeg'
+  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+  return png.every((byte, i) => data[i] === byte) ? 'image/png' : null
+}
+
 function checkMeta(value: unknown): SensorMeta {
   const v = value as Partial<SensorMeta> | null
   const ok =
@@ -133,7 +163,7 @@ function checkMeta(value: unknown): SensorMeta {
 }
 
 /** Encode a message the way wire.py does; for tests and the replay source. */
-export function encodeMessage(kind: 'META' | 'DPTH' | 'FAIL', payload: Buffer): Buffer {
+export function encodeMessage(kind: Kind, payload: Buffer): Buffer {
   const head = Buffer.alloc(PREFIX_BYTES)
   head.write(kind, 0, 'latin1')
   head.writeUInt32LE(payload.length, 4)
@@ -151,4 +181,12 @@ export function encodeFrame(
   header.writeUInt32LE(frame.height, 24)
   const pixels = Buffer.from(frame.depth.buffer, frame.depth.byteOffset, frame.depth.byteLength)
   return encodeMessage('DPTH', Buffer.concat([header, pixels]))
+}
+
+export function encodeColour(index: number, colour: EncodedImage): Buffer {
+  const header = Buffer.alloc(COLOUR_HEADER_BYTES)
+  header.writeUInt32LE(index, 0)
+  header.writeUInt32LE(colour.width, 4)
+  header.writeUInt32LE(colour.height, 8)
+  return encodeMessage('COLR', Buffer.concat([header, colour.data]))
 }

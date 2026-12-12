@@ -1,7 +1,7 @@
 import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { decodePng16, encodePng16 } from './png16'
-import { encodeFrame, encodeMessage, WireDecoder, WireError } from './wire'
+import { encodeColour, encodeFrame, encodeMessage, WireDecoder, WireError } from './wire'
 
 const meta = {
   name: 'Simulated',
@@ -66,6 +66,27 @@ describe('sensor wire decoder', () => {
       expect(f.frame.depth.buffer.byteLength).toBe(31 * 17 * 2)
       expect(decoder.pending).toBe(0)
     }
+  })
+
+  it('reads a colour image, keeping its bytes as they were', () => {
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9])
+    const out = new WireDecoder().push(
+      Buffer.concat([
+        encodeColour(4, { type: 'image/jpeg', width: 4, height: 3, data: jpeg }),
+        encodeColour(5, { type: 'image/png', width: 4, height: 3, data: png }),
+      ]),
+    )
+    expect(out).toEqual([
+      { kind: 'colour', index: 4, colour: { type: 'image/jpeg', width: 4, height: 3, data: jpeg } },
+      { kind: 'colour', index: 5, colour: { type: 'image/png', width: 4, height: 3, data: png } },
+    ])
+    const gif = Uint8Array.from(Buffer.from('GIF89a'))
+    expect(() =>
+      new WireDecoder().push(
+        encodeColour(6, { type: 'image/png', width: 1, height: 1, data: gif }),
+      ),
+    ).toThrow(/neither a JPEG nor a PNG/)
   })
 
   it('rejects a corrupt stream', () => {

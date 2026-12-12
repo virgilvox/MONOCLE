@@ -126,6 +126,8 @@ class DepthFeed:
                 if message is None:
                     break
                 kind, payload = message
+                if kind == wire.COLOUR:
+                    continue  # the sidecar's depth stream has no use for colour
                 with self._arrived:
                     if kind == wire.DEPTH:
                         self._frames.append(wire.decode_frame(payload))

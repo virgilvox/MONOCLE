@@ -17,6 +17,15 @@ export interface SensorMeta {
   k: number[][]
 }
 
+/** A colour image as a file holds it, and its size. */
+export interface EncodedImage {
+  type: 'image/jpeg' | 'image/png'
+  width: number
+  height: number
+  /** The file's bytes, in a buffer of their own. */
+  data: Uint8Array<ArrayBuffer>
+}
+
 /** One depth frame as the sensor delivered it. */
 export interface DepthFrameMessage {
   index: number
@@ -27,6 +36,12 @@ export interface DepthFrameMessage {
   height: number
   /** Millimetres, 0 = no reading. */
   depth: Uint16Array
+  /**
+   * The colour image registered to this depth (seen from the depth camera),
+   * when the sensor sends one: a replayed recording does, OpenNI2 sensors do
+   * not.
+   */
+  colour?: EncodedImage
 }
 
 /** Per-frame facts known outside the sensor, written into the recording.

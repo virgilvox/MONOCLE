@@ -6,7 +6,7 @@ import {
   VOLUME_PRESETS,
 } from '@monoclejs/fusion'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { DepthFrameMessage, SensorMeta } from '../../../../shared/sensorRelay'
+import type { DepthFrameMessage, EncodedImage, SensorMeta } from '../../../../shared/sensorRelay'
 import {
   FIRST_FRAME_TIMEOUT_MS,
   type HandheldEngine,
@@ -64,15 +64,24 @@ function fakeEngine() {
     options: null as HandheldEngineOptions | null,
     fusedFirst: 0,
     tracked: [] as Uint16Array[],
+    /** The colour each frame was fused or tracked with, first frame first. */
+    colours: [] as (Uint8Array | Uint8ClampedArray | null)[],
     previews: [] as Mat4[],
     destroyed: false,
     failNext: null as Error | null,
     tracker: {
-      fuseAt: () => {
+      fuseAt: (_raw: Uint16Array, _pose: Mat4, colour?: Uint8Array | Uint8ClampedArray) => {
         engine.fusedFirst++
+        engine.colours.push(colour ?? null)
       },
-      track: (raw: Uint16Array, initial: Mat4, fuse: boolean) => {
+      track: (
+        raw: Uint16Array,
+        initial: Mat4,
+        fuse: boolean,
+        colour?: Uint8Array | Uint8ClampedArray,
+      ) => {
         engine.tracked.push(raw)
+        engine.colours.push(colour ?? null)
         if (engine.failNext) {
           const error = engine.failNext
           engine.failNext = null
@@ -106,7 +115,19 @@ function fakeEngine() {
 
 type FakeEngine = ReturnType<typeof fakeEngine>
 
-function setup(options: { engine?: FakeEngine; now?: () => number } = {}) {
+/** A colour image whose first byte the fake decoder paints the frame with; 0 will not decode. */
+function colourImage(shade: number): EncodedImage {
+  return { type: 'image/jpeg', width: WIDTH, height: HEIGHT, data: Uint8Array.from([shade]) }
+}
+
+async function fakeDecode(image: EncodedImage, width: number, height: number) {
+  if (image.data[0] === 0) throw new Error('corrupt JPEG')
+  return new Uint8ClampedArray(width * height * 4).fill(image.data[0]!)
+}
+
+function setup(
+  options: { engine?: FakeEngine; now?: () => number; decode?: typeof fakeDecode } = {},
+) {
   const engine = options.engine ?? fakeEngine()
   const reports: HandheldStatus[] = []
   let clock = 0
@@ -116,13 +137,18 @@ function setup(options: { engine?: FakeEngine; now?: () => number } = {}) {
       return engine as unknown as HandheldEngine
     },
     report: (status) => reports.push(status),
+    ...(options.decode ? { decodeColour: options.decode } : {}),
     // Each reading moves the clock on: frames are 40 ms apart, so every
     // frame may draw a preview unless a test says otherwise.
     now: options.now ?? (() => (clock += 40)),
   })
   host.onMeta(META)
   let index = 100
-  const send = (mm = 800, size: { width: number; height: number } = META): DepthFrameMessage => {
+  const send = (
+    mm = 800,
+    size: { width: number; height: number } = META,
+    colour?: EncodedImage,
+  ): DepthFrameMessage => {
     const frame = {
       index: index++,
       deviceTimeUs: 0,
@@ -130,6 +156,7 @@ function setup(options: { engine?: FakeEngine; now?: () => number } = {}) {
       width: size.width,
       height: size.height,
       depth: new Uint16Array(size.width * size.height).fill(mm),
+      ...(colour ? { colour } : {}),
     }
     host.onFrame(frame)
     return frame
@@ -199,6 +226,37 @@ describe('HandheldHost', () => {
     expect(scan.frames[2]!.pose).toBeNull()
     expect(scan.skipped).toBe(0)
     expect(engine.tracked).toHaveLength(2)
+  })
+
+  it('tracks with the colour of each frame, or on depth alone when it will not decode', async () => {
+    const { host, engine, send, reports } = setup({ decode: fakeDecode })
+    const begun = host.begin({ preset: 'room' })
+    send(800, META, colourImage(9))
+    await begun
+    send(800, META, colourImage(0))
+    await flush()
+    engine.settle()
+    await flush()
+    send(800, META)
+    engine.settle()
+    await flush()
+    send(800, META, colourImage(7))
+    await flush()
+    engine.settle()
+    await flush()
+    expect(engine.colours.map((c) => (c ? c[0] : null))).toEqual([9, null, null, 7])
+    expect(engine.colours[0]).toHaveLength(WIDTH * HEIGHT * 4)
+    const scan = await host.stop()
+    expect(scan.frames.map((f) => f.colour)).toEqual([true, false, false, true])
+    expect(reports.at(-1)!.colour).toBe(false)
+  })
+
+  it('ignores colour when it has no decoder', async () => {
+    const { host, engine, send } = setup()
+    const begun = host.begin({ preset: 'room' })
+    send(800, META, colourImage(9))
+    await begun
+    expect(engine.colours).toEqual([null])
   })
 
   it('tracks only the newest frame that waited, never falling behind', async () => {

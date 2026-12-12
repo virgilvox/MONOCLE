@@ -13,6 +13,7 @@ function status(partial: Partial<HandheldStatus>): HandheldStatus {
     skipped: 0,
     fps: 0,
     trackMs: 0,
+    colour: false,
     error: null,
     ...partial,
   }

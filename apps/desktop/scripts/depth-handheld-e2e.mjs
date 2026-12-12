@@ -13,7 +13,8 @@
 // RECORDING_DIR is a recording with true poses, as scripts/public-data/convert.py
 // writes from TUM RGB-D. The replay keeps the recorded pace, so the tracker
 // meets frames as fast as a real sensor sends them and skips what it cannot
-// keep up with. Markerless tracking is turned on for the run. Exits 1 when a
+// keep up with. A recording's colour goes with each frame, as a sensor's
+// registered colour would. Markerless tracking is turned on for the run. Exits 1 when a
 // check fails. Needs the sidecar's Python environment and WebGPU.
 import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -66,14 +67,17 @@ async function findSession(root) {
   return join(root, withTimes[0].name)
 }
 
+const recorded = (await readFile(join(recordingDir, 'frames.jsonl'), 'utf8'))
+  .trim()
+  .split('\n')
+  .map((line) => JSON.parse(line))
 const truthByFrame = new Map(
-  (await readFile(join(recordingDir, 'frames.jsonl'), 'utf8'))
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line))
+  recorded
     .filter((record) => record.pose)
     .map((record) => [record.index, columnMajor(record.pose)]),
 )
+// The replay sends a frame's colour when the recording has it.
+const recordedColour = recorded.some((record) => record.color)
 if (truthByFrame.size === 0) throw new Error('the recording has no true poses to score against')
 
 const userData = await mkdtemp(join(tmpdir(), 'monocle-e2e-data-'))
@@ -165,6 +169,12 @@ try {
   const record = JSON.parse(await readFile(join(session, 'frames/depth-handheld.json'), 'utf8'))
   check('tracked on the GPU', record.engine === 'gpu', record.engine)
   check('the chosen preset', record.preset === preset, record.preset)
+  const withColour = record.frames.filter((f) => f.colour).length
+  check(
+    recordedColour ? 'tracked with colour' : 'tracked on depth (the recording has no colour)',
+    recordedColour ? withColour >= 0.9 * record.frames.length : withColour === 0,
+    `${withColour} of ${record.frames.length} frames`,
+  )
   const placed = record.frames.filter((f) => f.pose)
   const fused = record.frames.filter((f) => f.fused)
   console.log(

@@ -4,7 +4,8 @@ It reads a recording in the sensor relay's format (``recording.json``,
 ``frames.jsonl``, ``depth/NNNNNN.png`` in 16-bit millimetres; see
 apps/desktop/src/main/sensorRelay/recorder.ts, and
 scripts/public-data/convert.py for public datasets) and hands its frames out
-at the pace they were recorded, under their recorded frame numbers, so the
+at the pace they were recorded, under their recorded frame numbers, each with
+the colour image the recording registered to it, so the
 app's whole live path (relay, fusion worker, tracker) runs on known data and
 its poses can be scored against a dataset's ground truth.
 
@@ -15,6 +16,7 @@ helper reports like a sensor that stopped.
 
 from __future__ import annotations
 
+import io
 import json
 import time
 from pathlib import Path
@@ -22,7 +24,7 @@ from typing import Any
 
 import numpy as np
 
-from .frames import DepthFrame
+from .frames import DepthFrame, EncodedImage
 
 
 class RecordingEnded(EOFError):
@@ -77,6 +79,7 @@ class ReplayDepthStream:
             device_time_us=int(record.get("deviceTimeUs", 0)),
             host_time_s=time.time(),
             index=int(record["index"]),
+            colour=_read_colour(self.folder, record.get("color")),
         )
 
     def close(self) -> None:
@@ -98,6 +101,18 @@ class ReplayDepthStream:
         wait = self._started + due - now
         if wait > 0:
             time.sleep(wait)
+
+
+def _read_colour(folder: Path, name: str | None) -> EncodedImage | None:
+    """The frame's colour file as it is, with its size from the header."""
+    if not name:
+        return None
+    from PIL import Image
+
+    data = (folder / name).read_bytes()
+    with Image.open(io.BytesIO(data)) as handle:
+        width, height = handle.size
+    return EncodedImage(data, width, height)
 
 
 def _read_depth(path: Path) -> np.ndarray:

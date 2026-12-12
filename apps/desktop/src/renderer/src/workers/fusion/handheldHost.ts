@@ -12,7 +12,9 @@
  * placed along that first view (`placeVolume`). Frames arrive at the
  * sensor's rate; while one is being tracked only the newest waiting frame is
  * kept, so tracking never falls behind the sensor. A skipped frame only
- * makes the next step longer.
+ * makes the next step longer. A frame's colour image, when the sensor sent
+ * one, is decoded only once the frame is taken, and adds the tracker's colour
+ * term; a frame whose colour will not decode is tracked on depth alone.
  */
 
 import {
@@ -33,7 +35,7 @@ import {
   VOLUME_PRESETS,
   voxelCount,
 } from '@monoclejs/fusion'
-import type { DepthFrameMessage, SensorMeta } from '../../../../shared/sensorRelay'
+import type { DepthFrameMessage, EncodedImage, SensorMeta } from '../../../../shared/sensorRelay'
 import type {
   HandheldBeginResult,
   HandheldLogEntry,
@@ -43,6 +45,7 @@ import type {
   HandheldState,
   HandheldStatus,
 } from './protocol'
+import type { ColourDecoder } from './colourDecode'
 import { intrinsicsOf, MAX_VOXELS, wholeFrame } from './sensorCamera'
 import { TrackingWatch } from './trackingWatch'
 
@@ -82,6 +85,8 @@ export interface HandheldHostDeps {
   /** Rejects where a hand-held scan cannot run (no WebGPU). */
   createEngine(options: HandheldEngineOptions): Promise<HandheldEngine>
   report(status: HandheldStatus): void
+  /** RGBA at the depth's size; without it colour images are ignored. */
+  decodeColour?: ColourDecoder
   /** Milliseconds; injected for tests. */
   now?: () => number
 }
@@ -290,7 +295,8 @@ export class HandheldHost {
         depthScale: depth.scale,
       })
       const began = this.now()
-      const first = await session.addFrame(frame.depth)
+      const colour = frame.colour ? await this.colourOf(frame.colour, camera) : undefined
+      const first = await session.addFrame(frame.depth, colour)
       if (this.starting !== starting) throw new Error('The scan ended.')
       const scan: Scan = {
         preset: starting.preset,
@@ -311,7 +317,7 @@ export class HandheldHost {
       this.starting = null
       clearTimeout(starting.timer)
       this.scan = scan
-      this.record(scan, frame, first, began)
+      this.record(scan, frame, first, began, colour !== undefined)
       starting.resolve({ preset: scan.preset, grid, truncation: scan.truncation, engine: 'gpu' })
     } catch (cause) {
       engine?.destroy()
@@ -325,11 +331,13 @@ export class HandheldHost {
     try {
       while (frame && scan.taking) {
         const began = this.now()
-        const tracked = await scan.session.addFrame(frame.depth)
+        const colour = frame.colour ? await this.colourOf(frame.colour, scan.camera) : undefined
+        if (!scan.taking) break
+        const tracked = await scan.session.addFrame(frame.depth, colour)
         // Stop may have come meanwhile; the frame is in the volume all the
         // same, so it goes in the log. After `end` there is no log to keep.
         if (this.scan !== scan) break
-        this.record(scan, frame, tracked, began)
+        this.record(scan, frame, tracked, began, colour !== undefined)
         frame = this.waiting
         this.waiting = null
       }
@@ -345,6 +353,7 @@ export class HandheldHost {
     frame: DepthFrameMessage,
     tracked: HandheldFrame,
     began: number,
+    colour: boolean,
   ): void {
     const now = this.now()
     scan.log.push({
@@ -353,15 +362,30 @@ export class HandheldHost {
       status: tracked.status,
       fused: tracked.fused,
       relocalised: tracked.relocalised,
+      colour,
       pose: tracked.pose ? Array.from(tracked.pose) : null,
     })
-    scan.watch.add(tracked, scan.session.state === 'lost', now, now - began)
+    scan.watch.add(tracked, scan.session.state === 'lost', now, now - began, colour)
     if (scan.taking) scan.state = scan.watch.running
     if (now - this.lastPreview >= PREVIEW_MS) {
       this.lastPreview = now
       scan.engine.preview(tracked.pose ?? scan.session.lastPose)
     }
     this.report(scan, now)
+  }
+
+  /** A frame's colour as RGBA, or undefined to track on depth alone. */
+  private async colourOf(
+    image: EncodedImage,
+    camera: Intrinsics,
+  ): Promise<Uint8ClampedArray | undefined> {
+    const decode = this.deps.decodeColour
+    if (!decode) return undefined
+    try {
+      return await decode(image, camera.width, camera.height)
+    } catch {
+      return undefined
+    }
   }
 
   /** Stop taking frames, and say why. */

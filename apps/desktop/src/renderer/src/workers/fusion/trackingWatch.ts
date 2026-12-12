@@ -38,15 +38,18 @@ export class TrackingWatch {
   private unplaced = 0
   private relocalised = 0
   private recent: Recent[] = []
-  /** Arrival time and cost of the frames tracked in the last second. */
-  private timings: { at: number; ms: number }[] = []
+  /** Arrival time, cost, and colour of the frames tracked in the last second. */
+  private timings: { at: number; ms: number; colour: boolean }[] = []
   private lost = false
   private settling = false
 
   constructor(private readonly gate: TrackGate = DEFAULT_TRACK_GATE) {}
 
-  /** One tracked frame; `lost` is the session's state after it. */
-  add(frame: HandheldFrame, lost: boolean, at: number, ms: number): void {
+  /**
+   * One tracked frame; `lost` is the session's state after it, `colour`
+   * whether it was tracked with its colour image.
+   */
+  add(frame: HandheldFrame, lost: boolean, at: number, ms: number, colour = false): void {
     this.frames++
     if (frame.fused) this.fused++
     if (frame.pose === null) this.unplaced++
@@ -67,7 +70,7 @@ export class TrackingWatch {
       })
       if (this.recent.length > WINDOW) this.recent.shift()
     }
-    this.timings.push({ at, ms })
+    this.timings.push({ at, ms, colour })
     while (this.timings.length > 0 && at - this.timings[0]!.at > 1000) this.timings.shift()
   }
 
@@ -114,6 +117,7 @@ export class TrackingWatch {
       skipped,
       fps: Math.round(fps * 10) / 10,
       trackMs: Math.round(trackMs * 10) / 10,
+      colour: timings.filter((t) => t.colour).length * 2 > timings.length,
       error,
     }
   }

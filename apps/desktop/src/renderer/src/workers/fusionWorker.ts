@@ -18,6 +18,7 @@
 import { paintDepth } from '../lib/depthPreview'
 import { FrameStream } from '../lib/frameStream'
 import type { DepthFrameMessage, FramePortMessage } from '../../../shared/sensorRelay'
+import { colourDecoder } from './fusion/colourDecode'
 import { handheldEngines, turntableEngines } from './fusion/engines'
 import { WorkerGpu } from './fusion/gpuDevice'
 import { HandheldHost } from './fusion/handheldHost'
@@ -44,6 +45,7 @@ const turntable = new TurntableHost({ createEngine: turntableEngines(gpu, canvas
 const handheld = new HandheldHost({
   createEngine: handheldEngines(gpu, canvas),
   report: (status) => post({ type: 'handheld', status }),
+  decodeColour: colourDecoder(),
 })
 const hosts = [turntable, handheld] as const
 

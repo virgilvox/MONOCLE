@@ -9,6 +9,15 @@ import numpy as np
 
 
 @dataclass(frozen=True)
+class EncodedImage:
+    """A colour image as a file holds it (JPEG or PNG), and its size."""
+
+    data: bytes
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
 class DepthFrame:
     """One depth image as the sensor delivered it."""
 
@@ -17,6 +26,9 @@ class DepthFrame:
     host_time_s: float  # wall clock (time.time()) when the frame was read: the
     # clock the app stamps color frames with, so the two can be paired
     index: int
+    # The colour image registered to this depth (seen from the depth camera),
+    # when the sensor has one: a replayed recording does, OpenNI2 sensors do not.
+    colour: EncodedImage | None = None
 
     @property
     def depth_m(self) -> np.ndarray:

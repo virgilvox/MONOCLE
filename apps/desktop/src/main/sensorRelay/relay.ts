@@ -9,6 +9,7 @@
 
 import type {
   DepthFrameMessage,
+  EncodedImage,
   FrameTags,
   RelayEvent,
   RelayStats,
@@ -23,7 +24,10 @@ export interface RelayOptions {
   launch: HelperLaunch
   /** Record every frame into this directory. */
   recordDir?: string
-  /** Receives each frame; may take ownership of `frame.depth`. */
+  /**
+   * Receives each frame, with its colour when the sensor sent one; may take
+   * ownership of `frame.depth` and the colour's bytes.
+   */
   sink: (frame: DepthFrameMessage) => void
   onEvent: (event: RelayEvent) => void
   statsIntervalMs?: number
@@ -47,6 +51,8 @@ export class SensorRelay {
   private firstFrameAt = 0
   private lastFrameAt = 0
   private tags: FrameTags = {}
+  /** A colour image waiting for its depth frame, which comes next. */
+  private colour: { index: number; colour: EncodedImage } | null = null
   private stopping: Promise<void> | null = null
 
   constructor(options: RelayOptions) {
@@ -60,6 +66,7 @@ export class SensorRelay {
     helper.on('message', (message) => {
       if (message.kind === 'meta') this.onMeta(message.meta)
       else if (message.kind === 'frame') this.onFrame(message.frame)
+      else if (message.kind === 'colour') this.colour = message
       else this.options.onEvent({ kind: 'error', message: message.message })
     })
     helper.on('error', (message) => this.options.onEvent({ kind: 'error', message }))
@@ -142,8 +149,11 @@ export class SensorRelay {
     return { ...this.stats(), fps: Math.round(fps * 10) / 10 }
   }
 
-  private onFrame(frame: DepthFrameMessage): void {
+  private onFrame(received: DepthFrameMessage): void {
+    const colour = this.colour?.index === received.index ? this.colour.colour : undefined
+    this.colour = null
     if (this.stopping) return
+    const frame = colour ? { ...received, colour } : received
     const now = Date.now()
     if (this.received === 0) this.firstFrameAt = now
     this.lastFrameAt = now
@@ -154,8 +164,12 @@ export class SensorRelay {
     }
     this.lastIndex = frame.index
     if (this.options.recordDir) {
-      // The sink may transfer the frame's buffer, so the recorder gets a copy.
-      const copy = { ...frame, depth: frame.depth.slice() }
+      // The sink may transfer the frame's buffers, so the recorder gets copies.
+      const copy = {
+        ...frame,
+        depth: frame.depth.slice(),
+        ...(colour ? { colour: { ...colour, data: colour.data.slice() } } : {}),
+      }
       const tags = this.tags
       void this.recorder.then((recorder) => recorder?.write(copy, tags))
     }

@@ -5,6 +5,7 @@
  *   recording.json      sensor, start and end time, frame count
  *   frames.jsonl        one line per frame: file, sensor index, times, tags
  *   depth/000000.png    16-bit millimetres, one file per frame
+ *   color/000000.jpg    the colour registered to it, when the sensor sent one
  *
  * About 0.6 GB a minute of noisy 640x480 depth at 30 fps. Frames queue in memory
  * while the disk catches up, up to MAX_QUEUE; past that the disk cannot keep
@@ -23,6 +24,7 @@ import { join } from 'node:path'
 import { encodePng16 } from './png16'
 import type {
   DepthFrameMessage,
+  EncodedImage,
   FrameTags,
   RecordingSummary,
   SensorMeta,
@@ -35,6 +37,8 @@ export interface FrameRecord extends FrameTags {
   index: number
   hostTime: number
   deviceTimeUs: number
+  /** The colour file, named as `convert.py` names it for public data. */
+  color?: string
 }
 
 const FORMAT = 'monocle-depth-recording'
@@ -66,6 +70,8 @@ export class DepthRecorder {
   }
 
   private lines!: WriteStream
+  /** The colour folder exists. */
+  private colourDir = false
 
   private constructor(dir: string, sensor: SensorMeta) {
     this.dir = dir
@@ -128,6 +134,18 @@ export class DepthRecorder {
     }
   }
 
+  /** Write a frame's colour beside its depth, under the same number. */
+  private async writeColour(colour: EncodedImage): Promise<string> {
+    if (!this.colourDir) {
+      await mkdir(join(this.dir, 'color'), { recursive: true })
+      this.colourDir = true
+    }
+    const ext = colour.type === 'image/png' ? 'png' : 'jpg'
+    const file = `color/${String(this.count).padStart(6, '0')}.${ext}`
+    await writeFile(join(this.dir, file), colour.data)
+    return file
+  }
+
   private async drain(): Promise<void> {
     try {
       while (this.queue.length && !this.failure) {
@@ -139,11 +157,13 @@ export class DepthRecorder {
           data: frame.depth,
         })
         await writeFile(join(this.dir, file), png)
+        const color = frame.colour ? await this.writeColour(frame.colour) : undefined
         const record: FrameRecord = {
           file,
           index: frame.index,
           hostTime: frame.hostTime,
           deviceTimeUs: frame.deviceTimeUs,
+          ...(color ? { color } : {}),
           ...tags,
         }
         this.lines.write(`${JSON.stringify(record)}\n`)

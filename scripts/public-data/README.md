@@ -94,7 +94,10 @@ closure and no offline refinement. ATE in millimetres after rigid alignment.
 
 Grading counts only the pixels whose point lands inside the volume (since
 2026-12-12, so the object preset is not graded on the background). That took
-kt2 with colour from 9.1 to 8.3 mm and left the others no worse.
+kt2 with colour from 9.1 to 8.3 mm and left the others no worse. With it,
+the object preset (0.768 m at 3 mm, depth to 2 m) tracks TUM teddy depth
+only to 15.6 mm, 44 frames lost where the camera looks away; before, a
+0.8 m volume read to 4 m lost 412.
 
 About 19 ms a frame through the harness (6.5 ms of it the GPU's track and
 fuse). Depth alone slides along kt0's bare wall and ceiling (frames 955 to
@@ -104,14 +107,18 @@ Kintinuous 72 mm, ElasticFusion 9 mm with its loop closures.
 ## In the app, live (2026-12-12, M1)
 
 `depth-handheld-e2e.mjs`: the built app, the recording replayed as the sensor
-at its recorded 30 frames a second, the hand-held host tracking only the
-newest frame. Depth only: live scans do not take colour yet.
+at its recorded 30 frames a second with each frame's registered colour, the
+hand-held host tracking only the newest frame. ATE in millimetres.
 
-| Sequence              | Preset | Tracked a second | Skipped | Placed       | ATE, mm |
-| --------------------- | ------ | ---------------: | ------: | ------------ | ------: |
-| ICL-NUIM kt2          | room   |             29.6 |       0 | 878 of 878   |     5.3 |
-| TUM teddy, all        | person |             28.5 |      30 | 2194 of 2307 |    18.2 |
-| TUM teddy, first 30 s | person |             28.6 |       0 | 872 of 872   |    18.6 |
+| Sequence     | Preset | Depth only | Depth and colour | Placed, with colour | Tracked a second |
+| ------------ | ------ | ---------: | ---------------: | ------------------- | ---------------: |
+| ICL-NUIM kt0 | room   |          - |              8.2 | 1500 of 1500        |             29.5 |
+| ICL-NUIM kt2 | room   |        5.3 |              7.7 | 870 of 870          |             29.3 |
+| TUM teddy    | person |       18.2 |             15.5 | 2304 of 2333        |             28.8 |
+
+Depth only lost 113 of teddy's frames and slid along kt0's wall (444 mm in
+the harness); colour placed all but 29 of teddy's. Tracking kept the sensor's
+rate with colour decoding included.
 
 ICL stamps its frames with frame numbers. `convert.py` writes them as
 seconds at 30 Hz; a recording converted before 2026-12-12 replays at one

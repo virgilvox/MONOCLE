@@ -120,6 +120,11 @@ sensor helper (Python) --stdout, wire.py format--> relay (utilityProcess)
   slower", "too little shape in view"). One scan runs at a time. The GPU
   engines are made in `engines.ts`, on one device (`gpuDevice.ts`) and one
   preview canvas (`previewCanvas.ts`).
+- A sensor may send each depth frame's colour, registered to it, just before
+  the frame (`COLR`). The relay attaches it to the frame and records it as
+  `color/NNNNNN.jpg`; the hand-held host decodes it (`colourDecode.ts`) for
+  the tracker's colour term. A replayed recording sends its colour; OpenNI2
+  sensors send none.
 - Frame tags (`setTags`) go into the recording and down the helper's stdin as
   JSON lines. The simulated sensor's turntable scene
   (`sensors/fake_turntable.py`) turns its object to the `degrees` tag, so the

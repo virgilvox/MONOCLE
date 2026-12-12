@@ -416,14 +416,22 @@ In the app (2026-12-12), behind the opt-in switch:
   is kept whole, an object or a person is cropped to the scan).
 - `sensors/replay.py` plays a recording as the live sensor, and
   `apps/desktop/scripts/depth-handheld-e2e.mjs` drives the built app on it and
-  scores the saved poses. Live in the app, depth only: ICL kt2 5.3 mm with
-  every frame placed, TUM teddy 18.2 mm, at the sensor's 30 frames a second
-  (`scripts/public-data/README.md`).
+  scores the saved poses.
+- Colour: a sensor may send each depth frame's registered colour image just
+  before it (`COLR` on the helper's wire). The relay pairs the two and
+  records the colour beside the depth; the worker decodes it only for frames
+  it tracks and adds the colour term. A replay sends its recording's colour;
+  OpenNI2 sensors send none yet.
 
-Left for this phase: colour from the UVC camera into the live tracker (needs
-the colour-to-depth registration checked on the Astra), the frames recorded
-during a hand-held scan so the rebuild can re-fuse them, and the first scan
-with the owner's Astra Pro.
+Live in the app at the sensor's 30 frames a second, depth and colour: ICL
+kt0 8.2 mm (444 with depth alone), kt2 7.7, TUM teddy 15.5
+(`scripts/public-data/README.md`).
+
+Left for this phase: colour from the Astra Pro (its colour camera is a UVC
+webcam, so the depth-to-colour registration needs checking on the device
+first), a colour channel in the volume for coloured meshes, the frames
+recorded during a hand-held scan so the rebuild can re-fuse them, and the
+first scan with the owner's Astra Pro.
 
 ### Phase 6: evaluation and offline rebuild
 

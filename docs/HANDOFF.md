@@ -62,10 +62,17 @@ RECORDING_DIR --preset room` replays a recording as the sensor
 - The old depth-live path (`depthStage` beside webcam frames) is no longer
   called by the app; the sidecar side and `window.api.depth.stream/stage`
   are still there to remove once colour is back.
-- Not done: colour into the live tracker, recording frames during a
-  hand-held scan for the rebuild, a first scan on the Astra Pro. The object
-  preset lost 412 of TUM teddy's frames in the harness before its volume and
-  range were cut to 0.768 m and 2 m; that needs a fresh look.
+- Colour: frames may carry their registered colour (`COLR` on the helper's
+  wire, paired in the relay); the worker tracks with it. Replays send it, so
+  kt0's bare wall holds live at 8.2 mm. The Astra Pro sends none yet.
+- Not done: colour from the Astra Pro's UVC camera, coloured meshes,
+  recording frames during a hand-held scan for the rebuild, a first scan on
+  the Astra Pro.
+- Object preset (0.768 m at 3 mm, depth to 2 m) on TUM teddy, depth only:
+  15.6 mm ATE, 44 frames lost in one stretch where the camera looked away.
+  Relocalising came back 140 mm off and settled within 7 frames; none of
+  those frames was fused. So a rebuild must re-fuse only frames marked
+  `fused`, never every placed pose.
 
 ### Markerless tracker on the GPU (2026-12-12, later)
 

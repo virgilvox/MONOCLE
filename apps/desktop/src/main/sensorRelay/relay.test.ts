@@ -119,6 +119,38 @@ describe('sensor relay', () => {
     expect(Array.from(png.data)).toEqual(Array.from(frame(4).depth))
   })
 
+  it('gives a frame the colour sent just before it, and records both', async () => {
+    const dir = await tempDir()
+    const helper = new ScriptedHelper()
+    const sunk: DepthFrameMessage[] = []
+    const relay = new SensorRelay({
+      launch,
+      recordDir: dir,
+      // Taking the colour's bytes, as a transfer would, must not touch the recording.
+      sink: (f) => {
+        sunk.push({ ...f, ...(f.colour ? { colour: { ...f.colour } } : {}) })
+        f.colour?.data.fill(0)
+      },
+      onEvent: () => {},
+      createHelper: () => helper as unknown as SensorHelper,
+    })
+    const jpeg = () => Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 7, 7])
+    const colour = { type: 'image/jpeg' as const, width: 8, height: 6, data: jpeg() }
+    relay.start()
+    helper.send({ kind: 'meta', meta })
+    helper.send({ kind: 'colour', index: 0, colour })
+    helper.send({ kind: 'frame', frame: frame(0) })
+    // A colour for another frame is not this one's.
+    helper.send({ kind: 'colour', index: 9, colour: { ...colour, data: jpeg() } })
+    helper.send({ kind: 'frame', frame: frame(1) })
+    await relay.stop()
+
+    expect(sunk.map((f) => f.colour?.type ?? null)).toEqual(['image/jpeg', null])
+    const { records } = await readRecording(dir)
+    expect(records.map((r) => r.color)).toEqual(['color/000000.jpg', undefined])
+    expect(Array.from(await readFile(join(dir, 'color/000000.jpg')))).toEqual(Array.from(jpeg()))
+  })
+
   it('records a copy, so a sink that takes the buffer cannot corrupt the recording', async () => {
     const dir = await tempDir()
     const helper = new ScriptedHelper()
