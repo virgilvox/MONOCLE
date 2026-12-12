@@ -23,15 +23,22 @@ export interface VolumePreset {
   voxel: number
   /** Truncation distance, metres. */
   truncation: number
+  /**
+   * Readings farther than this are dropped, metres. Depth noise grows with
+   * the square of distance, and a far reading is worth more to a room than
+   * to an object, whose volume ends well before it.
+   */
+  maxDepth: number
 }
 
 export const VOLUME_PRESETS: Record<ScanPreset, VolumePreset> = {
-  // A shoe, a bust, a toy: 0.8 m cube at 3 mm, 267^3, 76 MB.
-  object: { size: 0.8, voxel: 0.003, truncation: 0.015 },
-  // A seated or standing person: 2 m cube at 8 mm, 250^3, 62 MB.
-  person: { size: 2, voxel: 0.008, truncation: 0.04 },
-  // A room: 5.12 m cube at 2 cm, 256^3, 67 MB.
-  room: { size: 5.12, voxel: 0.02, truncation: 0.08 },
+  // A shoe, a bust, a toy: 0.768 m cube at 3 mm, 256^3, 64 MiB, the most
+  // the app's fusion worker allocates.
+  object: { size: 0.768, voxel: 0.003, truncation: 0.015, maxDepth: 2 },
+  // A seated or standing person: 2 m cube at 8 mm, 250^3, 60 MiB.
+  person: { size: 2, voxel: 0.008, truncation: 0.04, maxDepth: 3 },
+  // A room: 5.12 m cube at 2 cm, 256^3, 64 MiB.
+  room: { size: 5.12, voxel: 0.02, truncation: 0.08, maxDepth: 4 },
 }
 
 /**

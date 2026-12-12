@@ -1,5 +1,6 @@
-"""A surface fused in the app (the depth camera on the turntable) goes through
-the walk recipe's finish and export without frames: pipelines/given_mesh.py."""
+"""A surface fused in the app (the depth camera on the turntable, or held in
+the hand) goes through the walk recipe's finish and export without frames:
+pipelines/given_mesh.py and given_records.py."""
 
 from __future__ import annotations
 
@@ -12,12 +13,12 @@ import pytest
 
 from monocle_sidecar.backends.base import BackendConfig
 from monocle_sidecar.errors import InvalidParams
-from monocle_sidecar.pipelines.given_mesh import (
-    FUSED_MESH_FILE,
-    GivenMeshFusion,
-    RECORD_FILE,
-    has_given_mesh,
-    read_record,
+from monocle_sidecar.pipelines.given_mesh import FUSED_MESH_FILE, GivenMeshFusion, has_given_mesh
+from monocle_sidecar.pipelines.given_records import (
+    HANDHELD_RECORD_FILE,
+    TURNTABLE_RECORD_FILE,
+    read_given_record,
+    record_path,
 )
 from monocle_sidecar.pipelines.scan_engine import engine_kind
 
@@ -46,6 +47,38 @@ def _record(stops: list[dict] | None = None) -> dict:
     }
 
 
+def _handheld(preset: str = "object", poses: list | None = None) -> dict:
+    """A hand-held record: the camera steps along x, one frame lost."""
+    if poses is None:
+        poses = []
+        for step in range(10):
+            pose = np.eye(4)
+            pose[0, 3] = 0.01 * step
+            poses.append(pose.tolist())
+        poses[4] = None
+    return {
+        "version": 1,
+        "preset": preset,
+        "grid": {"origin": [-0.4, -0.4, 0.4], "voxelSize": 0.003, "dims": [256, 256, 256]},
+        "truncation": 0.015,
+        "camera": {"fx": 570, "fy": 570, "cx": 320, "cy": 240, "width": 640, "height": 480},
+        "depth": {"scale": 0.001, "minDepth": 0.3, "maxDepth": 2, "edges": None},
+        "engine": "gpu",
+        "skipped": 0,
+        "frames": [
+            {
+                "frame": 100 + index,
+                "hostTime": 1000 + index / 30,
+                "status": "good" if pose is not None else "failed",
+                "fused": pose is not None,
+                "relocalised": False,
+                "pose": pose,
+            }
+            for index, pose in enumerate(poses)
+        ],
+    }
+
+
 def _ply(vertices: np.ndarray, faces: np.ndarray) -> bytes:
     """Binary PLY as the app's encodePly writes it."""
     header = (
@@ -67,7 +100,7 @@ def _sphere(center=(0.0, 0.05, 0.7), radius=0.03) -> tuple[np.ndarray, np.ndarra
 
 def _stage(folder: Path, vertices: np.ndarray, faces: np.ndarray, record: dict | None = None) -> None:
     (folder / FUSED_MESH_FILE).write_bytes(_ply(vertices, faces))
-    (folder / RECORD_FILE).write_text(json.dumps(record or _record()), encoding="utf-8")
+    (folder / TURNTABLE_RECORD_FILE).write_text(json.dumps(record or _record()), encoding="utf-8")
 
 
 def test_a_staged_mesh_is_finished_as_it_is(tmp_path):
@@ -79,28 +112,29 @@ def test_a_staged_mesh_is_finished_as_it_is(tmp_path):
 
 
 def test_the_record_must_carry_a_pose_for_every_stop(tmp_path):
-    with pytest.raises(InvalidParams, match="no depth-turntable.json"):
-        read_record(tmp_path)
-    (tmp_path / RECORD_FILE).write_text("{", encoding="utf-8")
+    with pytest.raises(InvalidParams, match="no record beside it"):
+        read_given_record(tmp_path)
+    path = tmp_path / TURNTABLE_RECORD_FILE
+    path.write_text("{", encoding="utf-8")
     with pytest.raises(InvalidParams, match="cannot be read"):
-        read_record(tmp_path)
-    (tmp_path / RECORD_FILE).write_text(json.dumps({**_record(), "version": 2}), encoding="utf-8")
+        read_given_record(tmp_path)
+    path.write_text(json.dumps({**_record(), "version": 2}), encoding="utf-8")
     with pytest.raises(InvalidParams, match="version 1"):
-        read_record(tmp_path)
-    (tmp_path / RECORD_FILE).write_text(json.dumps(_record(stops=[])), encoding="utf-8")
+        read_given_record(tmp_path)
+    path.write_text(json.dumps(_record(stops=[])), encoding="utf-8")
     with pytest.raises(InvalidParams, match="no stops"):
-        read_record(tmp_path)
+        read_given_record(tmp_path)
     bad = _record()
     bad["stops"][1]["pose"] = [[1, 0], [0, 1]]
-    (tmp_path / RECORD_FILE).write_text(json.dumps(bad), encoding="utf-8")
+    path.write_text(json.dumps(bad), encoding="utf-8")
     with pytest.raises(InvalidParams, match="4x4 pose"):
-        read_record(tmp_path)
+        read_given_record(tmp_path)
 
 
 def test_each_stop_is_placed_at_the_inverse_of_its_recorded_pose(tmp_path):
     stops = _record()["stops"]
     stops[2]["valid"] = 0.01
-    (tmp_path / RECORD_FILE).write_text(json.dumps(_record(stops)), encoding="utf-8")
+    (tmp_path / TURNTABLE_RECORD_FILE).write_text(json.dumps(_record(stops)), encoding="utf-8")
     engine = GivenMeshFusion(tmp_path)
     placed = engine.placed_poses
     assert sorted(placed) == [0, 1, 2, 3]
@@ -157,4 +191,68 @@ def test_an_empty_staged_surface_says_where_to_look(tmp_path):
 
     _stage(tmp_path, np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64))
     with pytest.raises(EmptyResult, match="no surface over the platform"):
+        GivenMeshFusion(tmp_path).finish()
+
+
+def test_a_handheld_record_places_every_tracked_frame(tmp_path):
+    record = _handheld()
+    (tmp_path / HANDHELD_RECORD_FILE).write_text(json.dumps(record), encoding="utf-8")
+    engine = GivenMeshFusion(tmp_path)
+    placed = engine.placed_poses
+    # The lost frame has no pose and is left out; the rest keep their places.
+    assert sorted(placed) == [0, 1, 2, 3, 5, 6, 7, 8, 9]
+    for index in placed:
+        assert np.allclose(placed[index] @ np.asarray(record["frames"][index]["pose"]), np.eye(4))
+    # An object stands on something finishing cuts away.
+    assert not engine.isolated
+    # One frame in ten is not worth a warning.
+    assert engine.warnings == []
+
+
+def test_a_room_is_kept_whole_and_lost_tracking_is_reported(tmp_path):
+    poses = [np.eye(4).tolist()] * 4 + [None] * 6
+    (tmp_path / HANDHELD_RECORD_FILE).write_text(json.dumps(_handheld("room", poses)), encoding="utf-8")
+    engine = GivenMeshFusion(tmp_path)
+    assert engine.isolated
+    assert engine.warnings and "6 of 10 frames" in engine.warnings[0]
+
+
+def test_a_handheld_record_is_checked(tmp_path):
+    path = tmp_path / HANDHELD_RECORD_FILE
+    path.write_text(json.dumps({**_handheld(), "preset": "car"}), encoding="utf-8")
+    with pytest.raises(InvalidParams, match="no scan preset"):
+        read_given_record(tmp_path)
+    path.write_text(json.dumps({**_handheld(), "frames": []}), encoding="utf-8")
+    with pytest.raises(InvalidParams, match="no frames"):
+        read_given_record(tmp_path)
+    path.write_text(json.dumps(_handheld(poses=[None, None])), encoding="utf-8")
+    with pytest.raises(InvalidParams, match="places no frame"):
+        read_given_record(tmp_path)
+    bad = _handheld()
+    bad["frames"][2]["pose"] = [[1, 0, 0], [0, 1, 0]]
+    path.write_text(json.dumps(bad), encoding="utf-8")
+    with pytest.raises(InvalidParams, match="not 4x4"):
+        read_given_record(tmp_path)
+
+
+def test_the_newer_record_wins_when_both_are_there(tmp_path):
+    import os
+
+    turntable = tmp_path / TURNTABLE_RECORD_FILE
+    handheld = tmp_path / HANDHELD_RECORD_FILE
+    turntable.write_text(json.dumps(_record()), encoding="utf-8")
+    handheld.write_text(json.dumps(_handheld()), encoding="utf-8")
+    os.utime(turntable, ns=(1_000_000_000, 1_000_000_000))
+    assert record_path(tmp_path) == handheld
+    os.utime(handheld, ns=(500_000_000, 500_000_000))
+    assert record_path(tmp_path) == turntable
+
+
+def test_an_empty_handheld_surface_says_how_to_scan(tmp_path):
+    pytest.importorskip("open3d")
+    from monocle_sidecar.errors import EmptyResult
+
+    (tmp_path / FUSED_MESH_FILE).write_bytes(_ply(np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)))
+    (tmp_path / HANDHELD_RECORD_FILE).write_text(json.dumps(_handheld()), encoding="utf-8")
+    with pytest.raises(EmptyResult, match="hand-held scan fused no surface"):
         GivenMeshFusion(tmp_path).finish()

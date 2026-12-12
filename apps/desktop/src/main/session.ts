@@ -17,10 +17,12 @@ const STAGED_FILE: Record<StagedKind, { prefix: string; ext: string; single?: bo
   intrinsics: { prefix: 'intrinsics', ext: 'json', single: true },
   // ciclop/turntable.py reads the angle of every view from it.
   turntable: { prefix: 'turntable', ext: 'json', single: true },
-  // A surface fused in the app (the depth camera on the turntable), and the
-  // record of its stops; pipelines/given_mesh.py reads both.
+  // A surface fused in the app, and the record of how: the depth camera's
+  // turntable stops, or a hand-held scan's poses. pipelines/given_mesh.py
+  // reads the mesh and whichever record is there.
   'fused-mesh': { prefix: 'fused-mesh', ext: 'ply', single: true },
   'depth-turntable': { prefix: 'depth-turntable', ext: 'json', single: true },
+  'depth-handheld': { prefix: 'depth-handheld', ext: 'json', single: true },
 }
 
 /** Whether an untrusted value from the renderer names a staged kind. */
@@ -45,6 +47,7 @@ function emptyCounts(): Record<StagedKind, number> {
     turntable: 0,
     'fused-mesh': 0,
     'depth-turntable': 0,
+    'depth-handheld': 0,
   }
 }
 

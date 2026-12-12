@@ -104,6 +104,23 @@ describe('useSensorRelay', () => {
     expect(relay.error.value).toBeTruthy()
   })
 
+  it("passes the worker's unprompted reports to listeners, and answers to calls", async () => {
+    const env = install()
+    const relay = useSensorRelay(() => env.worker)
+    const heard: unknown[] = []
+    const stop = relay.onReport((report) => heard.push(report))
+    const answer = relay.fusion.call('release', {})
+    const status = { state: 'tracking', fused: 3 }
+    env.worker.onmessage?.({ data: { type: 'handheld', status } } as MessageEvent)
+    env.worker.onmessage?.({ data: { type: 'result', id: 1, value: null } } as MessageEvent)
+    await expect(answer).resolves.toBeNull()
+    expect(heard).toEqual([{ type: 'handheld', status }])
+
+    stop()
+    env.worker.onmessage?.({ data: { type: 'handheld', status } } as MessageEvent)
+    expect(heard).toHaveLength(1)
+  })
+
   it('lets go of everything on dispose', async () => {
     const env = install()
     const relay = useSensorRelay(() => env.worker)

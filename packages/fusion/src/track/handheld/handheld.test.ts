@@ -164,7 +164,7 @@ describe('volume placement', () => {
     const grid = placeVolume({ ...VOLUME_PRESETS.object, kind: 'object' }, frame, k, 0.001, pose)
     const c = gridCentre(grid)
     for (let a = 0; a < 3; a++) expect(c[a]).toBeCloseTo(pose[12 + a] + pose[8 + a] * 1, 6)
-    expect(grid.dims).toEqual([267, 267, 267])
+    expect(grid.dims).toEqual([256, 256, 256])
     expect(grid.voxelSize).toBe(0.003)
   })
 

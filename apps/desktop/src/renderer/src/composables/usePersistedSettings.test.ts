@@ -52,6 +52,7 @@ describe('usePersistedSettings', () => {
     first.liveEnabled.value = true
     first.cameraDeviceId.value = 'usb-cam'
     useCaptureStore().setMarkerless(true)
+    useCaptureStore().setHandheldPreset('room')
     await nextTick()
     expect(saved(storage).backendOverride).toBe('depth-anything-3')
     first.scope.stop()
@@ -63,6 +64,7 @@ describe('usePersistedSettings', () => {
     expect(useSetupStore().open).toBe(false)
     expect(capture.depthModel).toBe('da2')
     expect(capture.markerless).toBe(true)
+    expect(capture.handheldPreset).toBe('room')
     // The scene method always moves the camera: the lock comes back with it.
     expect(capture.effectiveMotion).toBe('camera')
     expect(second.liveEnabled.value).toBe(true)
@@ -97,6 +99,7 @@ describe('usePersistedSettings', () => {
         motion: 'camera',
         depthModel: 'auto',
         markerless: false,
+        handheldPreset: 'person',
         liveEnabled: false,
         cameraDeviceId: null,
       }),

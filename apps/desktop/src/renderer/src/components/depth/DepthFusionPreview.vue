@@ -1,17 +1,20 @@
 <script setup lang="ts">
 /**
  * The depth camera's view through the fusion worker: the live depth until a
- * turntable scan begins, then the surface fused so far. The worker draws into
- * this canvas itself (it owns it as an OffscreenCanvas), so depth frames
- * never pass through the page.
+ * scan begins, then the surface fused so far (from the turntable's stop, or
+ * from where the hand-held camera is). The worker draws into this canvas
+ * itself (it owns it as an OffscreenCanvas), so depth frames never pass
+ * through the page.
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { injectCiclopRun } from '../../composables/useCiclopRun'
+import { injectHandheldScan } from '../../composables/useHandheldScan'
 import { injectSensorRelay } from '../../composables/useSensorRelay'
 import { useCaptureStore } from '../../stores/capture'
 
 const relay = injectSensorRelay()
 const run = injectCiclopRun()
+const handheld = injectHandheldScan()
 const capture = useCaptureStore()
 const canvas = ref<HTMLCanvasElement | null>(null)
 
@@ -31,6 +34,9 @@ watch(
 
 const caption = computed(() => {
   if (run.running.value === 'depth-turntable') return 'The surface fused so far'
+  if (handheld.phase.value === 'scanning') {
+    return 'The surface fused so far, as the depth camera sees it'
+  }
   if (capture.fusedMeshStaged) return 'The surface from this scan.'
   const status = relay.status.value
   if (status === 'starting') return 'Opening the depth camera'

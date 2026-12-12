@@ -1,3 +1,4 @@
+import type { ScanPreset } from '@monoclejs/fusion'
 import type {
   CaptureMotion,
   DepthModel,
@@ -50,6 +51,8 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
   /** Whether a depth recording without camera poses may have them estimated
    * from the depth (docs/FUSION-PLAN.md, section 2). Off by default. */
   const markerless = ref(false)
+  /** What a hand-held depth scan holds: it sizes the volume. */
+  const handheldPreset = ref<ScanPreset>('object')
 
   const activePreset = computed(
     () => SCAN_PRESETS.find((p) => p.id === presetId.value) ?? DEFAULT_PRESET,
@@ -146,6 +149,10 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
     markerless.value = next
   }
 
+  function setHandheldPreset(next: ScanPreset): void {
+    handheldPreset.value = next
+  }
+
   function setBackendOverride(id: string | null): void {
     backendOverride.value = id
   }
@@ -200,6 +207,7 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
     backendLock,
     depthModel,
     markerless,
+    handheldPreset,
     activePreset,
     captureStrategy,
     quality,
@@ -222,6 +230,7 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
     setBackendLock,
     setDepthModel,
     setMarkerless,
+    setHandheldPreset,
     setBackendOverride,
     setQualityOverride,
     setColorOverride,

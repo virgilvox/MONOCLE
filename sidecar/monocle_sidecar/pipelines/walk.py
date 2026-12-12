@@ -164,13 +164,14 @@ def _fuse_params(
 
     kind = engine_kind(motion, frames_dir, depth_model)
     if kind == "given-mesh":
-        from .given_mesh import FUSED_MESH_FILE, RECORD_FILE
+        from .given_mesh import FUSED_MESH_FILE
+        from .given_records import record_path
 
         folder = Path(frames_dir)
         return {
             "engine": kind,
             "mesh": hash_file(folder / FUSED_MESH_FILE),
-            "record": hash_file(folder / RECORD_FILE),
+            "record": hash_file(record_path(folder)),
         }
     if kind == "rgbd":
         # Measured depth: no depth model and no masks are involved. Raises

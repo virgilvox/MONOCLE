@@ -5,6 +5,7 @@
  * keeps its default for it. Pure, so the rules are tested without storage.
  */
 
+import type { ScanPreset } from '@monoclejs/fusion'
 import type {
   CaptureMotion,
   DepthModel,
@@ -34,6 +35,7 @@ export interface SavedSettings {
   motion: CaptureMotion
   depthModel: DepthModel
   markerless: boolean
+  handheldPreset: ScanPreset
   liveEnabled: boolean
   cameraDeviceId: string | null
 }
@@ -43,6 +45,7 @@ const CICLOP_MODES: CiclopMode[] = ['turntable', 'laser', 'depth']
 const DEPTH_MODES: DepthCameraMode[] = ['live', 'import']
 const DEVICES: ReconstructDevice[] = ['auto', 'cpu', 'mps', 'cuda']
 const MOTIONS: CaptureMotion[] = ['camera', 'object']
+const HANDHELD_PRESETS: ScanPreset[] = ['object', 'person', 'room']
 const DEPTH_MODELS: DepthModel[] = ['auto', 'da2', 'da3']
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
@@ -114,6 +117,7 @@ export function decodeSettings(raw: string | null): Partial<SavedSettings> {
     motion: oneOf(data.motion, MOTIONS),
     depthModel: oneOf(data.depthModel, DEPTH_MODELS),
     markerless: bool(data.markerless),
+    handheldPreset: oneOf(data.handheldPreset, HANDHELD_PRESETS),
     liveEnabled: bool(data.liveEnabled),
     cameraDeviceId: nullableString(data.cameraDeviceId),
   }

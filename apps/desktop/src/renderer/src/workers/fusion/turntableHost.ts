@@ -1,7 +1,7 @@
 /**
- * The fusion worker's logic, apart from the worker and the GPU so it runs
- * in tests on the CPU reference: depth frames in from the relay, the median
- * of a few frames at each platter stop, fused at the motor angle
+ * The fusion worker's turntable scan, apart from the worker and the GPU so
+ * it runs in tests on the CPU reference: depth frames in from the relay, the
+ * median of a few frames at each platter stop, fused at the motor angle
  * (docs/FUSION-PLAN.md, phase 3), or kept to calibrate the turntable axis.
  *
  * The pose is the motor angle about the calibrated axis and nothing else:
@@ -29,23 +29,22 @@ import {
   voxelCount,
 } from '@monoclejs/fusion'
 import type { DepthFrameMessage, SensorMeta } from '../../../../shared/sensorRelay'
+import { intrinsicsOf, MAX_VOXELS, wholeFrame } from './sensorCamera'
 import type {
   BeginResult,
   CalibrationResult,
-  FusionMethod,
   FusionMethods,
   StopResult,
+  TurntableMethod,
   TurntableSetup,
 } from './protocol'
 
-/** The volume's size limit: 256^3 packed voxels is 64 MiB, and as much again to mesh. */
-export const MAX_VOXELS = 256 ** 3
 /** A stop that gets no frames for this long fails: the sensor has stopped. */
 export const CAPTURE_TIMEOUT_MS = 5000
 /** Voxels observed with less weight than this are left out of the mesh. */
 export const MESH_MIN_WEIGHT = 1
 
-export interface EngineOptions {
+export interface TurntableEngineOptions {
   grid: GridSpec
   camera: Intrinsics
   depth: DepthInput
@@ -53,15 +52,15 @@ export interface EngineOptions {
 }
 
 /** A backend and a way to show what it holds. */
-export interface Engine {
+export interface TurntableEngine {
   backend: FusionBackend
   kind: BeginResult['engine']
   /** Draw the fused surface as seen from `pose`; may do nothing. */
   preview(pose: Mat4, k: Intrinsics): void
 }
 
-export interface HostDeps {
-  createEngine(options: EngineOptions): Promise<Engine>
+export interface TurntableHostDeps {
+  createEngine(options: TurntableEngineOptions): Promise<TurntableEngine>
 }
 
 interface PendingCapture {
@@ -80,10 +79,10 @@ interface KeptStop {
   raw: Uint16Array
 }
 
-export class FusionHost {
-  private readonly deps: HostDeps
+export class TurntableHost {
+  private readonly deps: TurntableHostDeps
   private meta: SensorMeta | null = null
-  private engine: Engine | null = null
+  private engine: TurntableEngine | null = null
   private session: FusionSession | null = null
   private setup: TurntableSetup | null = null
   private readonly queue: PendingCapture[] = []
@@ -93,7 +92,7 @@ export class FusionHost {
   private fusedStops = 0
   private ended = false
 
-  constructor(deps: HostDeps) {
+  constructor(deps: TurntableHostDeps) {
     this.deps = deps
   }
 
@@ -124,7 +123,7 @@ export class FusionHost {
   onFrame(frame: DepthFrameMessage): void {
     const head = this.queue[0]
     if (!head) return
-    if (frame.depth.length !== frame.width * frame.height) return
+    if (!wholeFrame(frame)) return
     head.frames.push(frame.depth)
     head.numbers.push(frame.index)
     if (head.frames.length >= head.want) {
@@ -141,7 +140,7 @@ export class FusionHost {
   }
 
   /** Run one call from the page. */
-  async call(method: FusionMethod, params: unknown): Promise<unknown> {
+  async call(method: TurntableMethod, params: unknown): Promise<unknown> {
     switch (method) {
       case 'begin':
         return this.begin(params as TurntableSetup)
@@ -149,9 +148,6 @@ export class FusionHost {
         return this.capture(params as FusionMethods['capture']['params'])
       case 'startSweep':
         this.kept = []
-        this.held = false
-        return null
-      case 'release':
         this.held = false
         return null
       case 'calibrate':
@@ -163,6 +159,11 @@ export class FusionHost {
       default:
         throw new Error(`unknown fusion call ${String(method)}`)
     }
+  }
+
+  /** Go back to the live depth after a finished scan's preview was kept on show. */
+  release(): void {
+    this.held = false
   }
 
   async begin(setup: TurntableSetup): Promise<BeginResult> {
@@ -309,18 +310,6 @@ export class FusionHost {
       clearTimeout(pending.timer)
       pending.reject(new Error(message))
     }
-  }
-}
-
-/** The sensor's pinhole from the relay's row-major 3x3. */
-export function intrinsicsOf(meta: SensorMeta): Intrinsics {
-  return {
-    fx: meta.k[0]![0]!,
-    fy: meta.k[1]![1]!,
-    cx: meta.k[0]![2]!,
-    cy: meta.k[1]![2]!,
-    width: meta.width,
-    height: meta.height,
   }
 }
 

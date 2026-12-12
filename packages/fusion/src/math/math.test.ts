@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   fromRowMajor,
+  toRows,
   identity,
   invertRigid,
   multiply,
@@ -29,6 +30,16 @@ describe('mat4', () => {
     const m = fromRowMajor([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 0, 0, 1])
     expect(m[12]).toBe(4) // row 0, column 3: the x translation
     expect(m[1]).toBe(5) // row 1, column 0
+  })
+
+  it('writes a pose back as rows', () => {
+    const rows = [
+      [1, 2, 3, 4],
+      [5, 6, 7, 8],
+      [9, 10, 11, 12],
+      [0, 0, 0, 1],
+    ]
+    expect(toRows(fromRowMajor(rows.flat()))).toEqual(rows)
   })
 
   it('inverts a rigid transform', () => {

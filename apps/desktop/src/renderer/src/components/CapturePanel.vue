@@ -9,7 +9,8 @@ import CiclopBoard from './ciclop/CiclopBoard.vue'
 import CiclopDepth from './ciclop/CiclopDepth.vue'
 import CiclopRunProgress from './ciclop/CiclopRunProgress.vue'
 import CiclopScan from './ciclop/CiclopScan.vue'
-import DepthSensorPanel from './depth/DepthSensorPanel.vue'
+import DepthHandheldPanel from './depth/DepthHandheldPanel.vue'
+import HandheldScanProgress from './depth/HandheldScanProgress.vue'
 import DeviceSelect from './DeviceSelect.vue'
 import Icon from './Icon.vue'
 import ImportMedia from './ImportMedia.vue'
@@ -17,7 +18,7 @@ import MethodLine from './MethodLine.vue'
 import MotionChoice from './MotionChoice.vue'
 import ScanPhases from './ScanPhases.vue'
 import type { useCamera } from '../composables/useCamera'
-import { injectDepthSensor } from '../composables/useDepthSensor'
+import { injectHandheldScan } from '../composables/useHandheldScan'
 import { useScanSession } from '../composables/useScanSession'
 import { useCaptureStore } from '../stores/capture'
 import { useEngineStore } from '../stores/engine'
@@ -36,7 +37,7 @@ const capture = useCaptureStore()
 const engine = useEngineStore()
 const session = useScanSession()
 const setup = useSetupStore()
-const depth = injectDepthSensor()
+const handheld = injectHandheldScan()
 const ciclopMode = computed(() => setup.activeCiclopMode)
 // A recorded depth capture needs no camera and no scan: only the import.
 const depthImport = computed(() => setup.method === 'depth-import')
@@ -52,6 +53,19 @@ const enough = computed(
   () => capture.targetFrames > 0 && capture.frameCount >= capture.targetFrames,
 )
 const captured = computed(() => !capture.scanning && capture.frameCount > 0)
+// A hand-held depth scan keeps what it fused when finished, so Finish is the
+// main action once anything is fused; it waits while the scan starts or saves.
+const handheldBusy = computed(
+  () =>
+    setup.liveDepthCamera &&
+    (handheld.phase.value === 'starting' || handheld.phase.value === 'saving'),
+)
+const finishReady = computed(() =>
+  setup.liveDepthCamera ? (handheld.status.value?.fused ?? 0) > 0 : enough.value,
+)
+const finishLabel = computed(() =>
+  setup.liveDepthCamera || capture.hasCapture ? 'Finish scan' : 'Stop scan',
+)
 const scanTitle = computed(() => {
   if (ciclopMode.value === 'laser') return 'Laser scan'
   if (ciclopMode.value === 'depth') return 'Turntable scan with the depth camera'
@@ -66,7 +80,7 @@ const scanTitle = computed(() => {
     <template v-if="!capture.scanning">
       <MethodLine />
       <DeviceSelect
-        v-if="!depthImport && ciclopMode !== 'depth'"
+        v-if="!depthImport && ciclopMode !== 'depth' && !setup.liveDepthCamera"
         :devices="camera.devices.value"
         :active-device-id="camera.activeDeviceId.value"
         :active="cameraActive"
@@ -82,7 +96,7 @@ const scanTitle = computed(() => {
         <CiclopScan v-else :mode="ciclopMode" :camera-active="cameraActive" />
       </template>
 
-      <DepthSensorPanel v-else-if="setup.liveDepthCamera" :camera-active="cameraActive" />
+      <DepthHandheldPanel v-else-if="setup.liveDepthCamera" />
 
       <section v-else-if="!depthImport" class="panel">
         <h2>What moves</h2>
@@ -195,6 +209,8 @@ const scanTitle = computed(() => {
 
         <CiclopRunProgress v-else-if="capturing && ciclopMode" :stoppable="false" />
 
+        <HandheldScanProgress v-else-if="capturing && setup.liveDepthCamera" />
+
         <template v-else-if="capturing">
           <div class="count">
             <span class="numeric big">{{ capture.frameCount }}</span>
@@ -209,18 +225,19 @@ const scanTitle = computed(() => {
             The live preview stopped ({{ props.liveError }}). The scan keeps going; build the model
             when you finish.
           </p>
-          <p v-if="setup.liveDepthCamera && depth.stageError.value" class="warn small" role="alert">
-            No depth for the last frame: {{ depth.stageError.value }}
-          </p>
           <button class="quiet" @click="session.captureFrame">
             <Icon name="focus-box" :size="14" />
             Keep this frame too
           </button>
         </template>
 
-        <button :class="enough ? 'cta' : 'stop'" @click="session.toggleScan">
+        <button
+          :class="finishReady ? 'cta' : 'stop'"
+          :disabled="handheldBusy"
+          @click="session.toggleScan"
+        >
           <Icon name="stop" :size="14" />
-          {{ capture.hasCapture ? 'Finish scan' : 'Stop scan' }}
+          {{ finishLabel }}
         </button>
       </div>
     </section>

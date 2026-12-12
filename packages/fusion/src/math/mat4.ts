@@ -41,6 +41,11 @@ export function fromRowMajor(values: ArrayLike<number>): Mat4 {
   return m
 }
 
+/** Four rows of four, as JSON records and Python's numpy read a pose. */
+export function toRows(m: Mat4): number[][] {
+  return [0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => m[c * 4 + r]))
+}
+
 export function multiply(a: Mat4, b: Mat4): Mat4 {
   const out = new Float64Array(16)
   for (let c = 0; c < 4; c++) {

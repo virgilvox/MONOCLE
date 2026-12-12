@@ -18,7 +18,12 @@ import {
 } from '@monoclejs/fusion/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SensorMeta } from '../../../../shared/sensorRelay'
-import { boundedGrid, CAPTURE_TIMEOUT_MS, type Engine, FusionHost } from './fusionHost'
+import {
+  boundedGrid,
+  CAPTURE_TIMEOUT_MS,
+  type TurntableEngine,
+  TurntableHost,
+} from './turntableHost'
 
 const DEG = Math.PI / 180
 
@@ -56,9 +61,9 @@ function raw(depth: DepthImage, noiseMm = 0, seed = 1): Uint16Array {
   return out
 }
 
-function cpuHost(previews: Mat4[] = []): FusionHost {
-  return new FusionHost({
-    createEngine: async (options): Promise<Engine> => ({
+function cpuHost(previews: Mat4[] = []): TurntableHost {
+  return new TurntableHost({
+    createEngine: async (options): Promise<TurntableEngine> => ({
       backend: new CpuFusion(options),
       kind: 'cpu',
       preview: (pose) => previews.push(pose),
@@ -67,7 +72,7 @@ function cpuHost(previews: Mat4[] = []): FusionHost {
 }
 
 let frameNumber = 0
-function send(host: FusionHost, depth: Uint16Array, width: number, height: number): void {
+function send(host: TurntableHost, depth: Uint16Array, width: number, height: number): void {
   host.onFrame({ index: frameNumber++, deviceTimeUs: 0, hostTime: 0, width, height, depth })
 }
 
@@ -75,7 +80,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('FusionHost, a turntable scan', () => {
+describe('TurntableHost, a scan', () => {
   it('fuses the median of each stop at the motor angle into the true shape', async () => {
     const k = testCamera(160, 120)
     const rig = turntableRig(k)
@@ -133,7 +138,7 @@ describe('FusionHost, a turntable scan', () => {
     host.end()
     expect(host.fusing).toBe(false)
     expect(host.showsSurface).toBe(true)
-    await host.call('release', {})
+    host.release()
     expect(host.showsSurface).toBe(false)
   })
 
@@ -189,7 +194,7 @@ describe('FusionHost, a turntable scan', () => {
   })
 })
 
-describe('FusionHost, calibration', () => {
+describe('TurntableHost, calibration', () => {
   it('solves the axis from a board turned through the stops', async () => {
     const k = testCamera(320, 240)
     const centre: [number, number, number] = [0, 0.1, 0.8]

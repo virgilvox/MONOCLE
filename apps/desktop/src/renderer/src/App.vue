@@ -18,8 +18,9 @@ import UpdateBanner from './components/UpdateBanner.vue'
 import WorkflowStepper from './components/WorkflowStepper.vue'
 import { useCamera } from './composables/useCamera'
 import { provideCiclopRun, useCiclopRun } from './composables/useCiclopRun'
-import { provideDepthSensor, useDepthSensor } from './composables/useDepthSensor'
+import { provideDepthSensors, useDepthSensors } from './composables/useDepthSensors'
 import { useEngineHealth } from './composables/useEngineHealth'
+import { provideHandheldScan, useHandheldScan } from './composables/useHandheldScan'
 import { useLiveReconstruction } from './composables/useLiveReconstruction'
 import { useMachineProfile } from './composables/useMachineProfile'
 import { usePersistedSettings } from './composables/usePersistedSettings'
@@ -53,14 +54,17 @@ const setup = useSetupStore()
 const ciclop = useCiclopStore()
 const grab = async () => (await stage.value?.grab()) ?? null
 // The depth camera through the relay, into the fusion worker: the depth
-// camera on the turntable fuses there (docs/FUSION-PLAN.md, phase 3).
+// camera on the turntable and in the hand fuse there (docs/FUSION-PLAN.md).
 const sensorRelay = useSensorRelay()
 provideSensorRelay(sensorRelay)
 const ciclopRun = useCiclopRun({ grab, relay: sensorRelay })
 provideCiclopRun(ciclopRun)
-// The depth sensor's stream outlives its panel, which unmounts during a scan.
-const depthSensor = useDepthSensor()
-provideDepthSensor(depthSensor)
+const handheldScan = useHandheldScan(sensorRelay)
+provideHandheldScan(handheldScan)
+// The depth sensors plugged in, listed by the engine.
+provideDepthSensors(useDepthSensors())
+/** The depth camera fuses in the app: on the turntable, or held in the hand. */
+const depthFusion = computed(() => setup.activeCiclopMode === 'depth' || setup.liveDepthCamera)
 
 const session = createScanSession({
   camera,
@@ -77,7 +81,12 @@ const session = createScanSession({
   cameraSize: () => scannerCameraSize(setup.scanner, setup.liveDepthCamera),
   preferredCamera: () =>
     setup.liveDepthCamera ? depthColorCamera(camera.devices.value) : undefined,
-  depth: { sensor: depthSensor, active: () => setup.liveDepthCamera },
+  handheld: {
+    scan: handheldScan,
+    // Hand-held tracking is markerless: only with the user's consent.
+    active: () => setup.liveDepthCamera && capture.markerless,
+    preset: () => capture.handheldPreset,
+  },
 })
 provideScanSession(session)
 
@@ -100,21 +109,10 @@ watch(
   { immediate: true },
 )
 
-// Leaving the live depth method stops the sensor's stream.
-watch(
-  () => setup.liveDepthCamera,
-  (live) => {
-    if (!live) void depthSensor.stop()
-  },
-)
-
-// Leaving the depth camera on the turntable stops the relay's stream.
-watch(
-  () => setup.activeCiclopMode === 'depth',
-  (depthTurntable) => {
-    if (!depthTurntable) void sensorRelay.stop()
-  },
-)
+// Leaving the methods that fuse depth in the app stops the relay's stream.
+watch(depthFusion, (fusing) => {
+  if (!fusing) void sensorRelay.stop()
+})
 
 // A Ciclop's camera is mounted on its side; Horus turns it upright.
 const cameraRotation = computed(() => (setup.scanner === 'ciclop' ? ciclop.settings.rotation : 0))
@@ -208,8 +206,8 @@ onBeforeUnmount(() => session.dispose())
         :stream="camera.stream.value"
         :camera-active="camera.active.value"
         :rotation="cameraRotation"
-        :driven="setup.activeCiclopMode !== null"
-        :depth-turntable="setup.activeCiclopMode === 'depth'"
+        :driven="setup.activeCiclopMode !== null || setup.liveDepthCamera"
+        :depth-fusion="depthFusion"
         :scanning="capture.scanning"
         :strategy="capture.captureStrategy"
         :staged="capture.frameCount || capture.laserStepCount"

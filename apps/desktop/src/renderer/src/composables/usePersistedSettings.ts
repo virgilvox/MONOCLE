@@ -48,6 +48,7 @@ export function usePersistedSettings(options: PersistOptions) {
   if (saved.motion !== undefined) capture.motion = saved.motion
   if (saved.depthModel !== undefined) capture.depthModel = saved.depthModel
   if (saved.markerless !== undefined) capture.markerless = saved.markerless
+  if (saved.handheldPreset !== undefined) capture.handheldPreset = saved.handheldPreset
   if (saved.scanner !== undefined) setup.scanner = saved.scanner
   if (saved.ciclopMode !== undefined) setup.ciclopMode = saved.ciclopMode
   if (saved.depthMode !== undefined) setup.depthMode = saved.depthMode
@@ -91,6 +92,7 @@ export function usePersistedSettings(options: PersistOptions) {
       motion: capture.motion,
       depthModel: capture.depthModel,
       markerless: capture.markerless,
+      handheldPreset: capture.handheldPreset,
       liveEnabled: options.liveEnabled.value,
       cameraDeviceId: lastCamera.value,
     }

@@ -21,9 +21,12 @@ export interface TrackOutcome {
   status: TrackStatus
   /** Whether the frame went into the volume. */
   fused: boolean
-  /** Residuals over pixels with depth: how much of the view found the model. */
+  /**
+   * Residuals over `depthPixels`: how much of the view inside the volume
+   * found the model.
+   */
   inlierShare: number
-  /** Pixels that land where the model has observed empty space, over pixels with depth. */
+  /** Pixels that land where the model has observed empty space, over `depthPixels`. */
   freeShare: number
   /** Root mean square distance of the residuals, metres. */
   rms: number
@@ -39,6 +42,10 @@ export interface TrackOutcome {
    */
   conditioning: number
   residuals: number
+  /**
+   * Pixels with depth whose point lands inside the volume. What lies beyond
+   * it (the room behind an object) cannot find the model and is not counted.
+   */
   depthPixels: number
   iterations: number
   /** Eigenvalues of the prior-whitened Gauss-Newton matrix, unsorted. */

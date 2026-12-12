@@ -130,7 +130,7 @@ export const METHODS: MethodInfo[] = [
     scanner: 'depth-camera',
     label: 'Live depth camera',
     description:
-      'Measured depth from a sensor plugged in, such as the Orbbec Astra Pro. No model guesses the shape. Held in the hand, it needs Markerless tracking (experimental) in Settings.',
+      'Measured depth from a sensor plugged in, such as the Orbbec Astra Pro, fused live as you walk around an object, a person or a room. No model guesses the shape. Needs Markerless tracking (experimental) in Settings.',
     icon: 'lens',
     needsDa3: false,
   },

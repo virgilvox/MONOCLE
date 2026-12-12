@@ -6,11 +6,12 @@
  * template's event wiring.
  */
 
+import type { ScanPreset } from '@monoclejs/fusion'
 import { computed, inject, provide, type InjectionKey, type Ref } from 'vue'
 import { useCamera } from './useCamera'
 import { useCaptureLoop } from './useCaptureLoop'
 import type { CiclopRun } from './useCiclopRun'
-import type { DepthSensor } from './useDepthSensor'
+import type { HandheldScan } from './useHandheldScan'
 import type { MediaKind } from '../../../shared/ipc'
 import type { CiclopMode } from '../lib/methods'
 import { useCaptureStore } from '../stores/capture'
@@ -32,32 +33,20 @@ export interface ScanSessionOptions {
   cameraSize?: () => { width: number; height: number } | undefined
   /** The camera the scanner should use when none was picked, if any. */
   preferredCamera?: () => string | undefined
-  /** A depth sensor, and whether the chosen method scans with it. */
-  depth?: { sensor: DepthSensor; active: () => boolean }
+  /**
+   * A hand-held depth scan, whether the chosen method runs one (the depth
+   * camera held in the hand, with markerless tracking on), and its preset.
+   */
+  handheld?: { scan: HandheldScan; active: () => boolean; preset: () => ScanPreset }
 }
 
 export function createScanSession(options: ScanSessionOptions) {
   const capture = useCaptureStore()
   const engine = useEngineStore()
 
-  const depthActive = (): boolean => options.depth?.active() ?? false
+  const handheldActive = (): boolean => options.handheld?.active() ?? false
 
-  const loop = useCaptureLoop({
-    grab: options.grab,
-    onSingleFrameDone: stopScan,
-    // A depth camera's depth for each kept color frame, paired by time.
-    onStaged: async (frame) => {
-      const sessionId = capture.sessionId
-      if (!depthActive() || !options.depth || !sessionId) return
-      await options.depth.sensor.stageDepth(
-        sessionId,
-        frame.index,
-        frame.grabbedAt,
-        frame.width,
-        frame.height,
-      )
-    },
-  })
+  const loop = useCaptureLoop({ grab: options.grab, onSingleFrameDone: stopScan })
 
   const canReconstruct = computed(
     () =>
@@ -92,15 +81,16 @@ export function createScanSession(options: ScanSessionOptions) {
   }
 
   async function beginScan(): Promise<void> {
-    if (depthActive() && options.depth) {
-      // Depth comes from the sensor's stream: start it (or keep it) before
-      // any frame is kept. On failure the panel shows the sensor's error.
-      options.depth.sensor.resetScan()
-      if (!(await options.depth.sensor.ensureStreaming())) return
-    }
     loop.resetGate()
     options.showCamera()
     await capture.beginScan()
+    if (handheldActive() && options.handheld) {
+      // The depth camera tracks itself against what it has fused: no empty
+      // scene. The scan runs until the user finishes it.
+      capture.skipEmptyScene()
+      if (!(await options.handheld.scan.begin(options.handheld.preset()))) await stopScan()
+      return
+    }
     if (ciclopMode() === 'laser') {
       // A laser scan needs no empty scene: the lasers find the object.
       capture.skipEmptyScene()
@@ -122,9 +112,8 @@ export function createScanSession(options: ScanSessionOptions) {
       void ciclopTurntable()
       return
     }
-    // The camera stays on screen with the live mesh as an inset over it. A
-    // depth camera's scan has no live mesh: the preview is AI depth.
-    if (options.liveEnabled.value && options.canLive.value && !depthActive()) options.startLive()
+    // The camera stays on screen with the live mesh as an inset over it.
+    if (options.liveEnabled.value && options.canLive.value) options.startLive()
     loop.startLoop()
   }
 
@@ -169,6 +158,8 @@ export function createScanSession(options: ScanSessionOptions) {
     options.ciclop?.run.cancel()
     loop.stopLoop()
     options.stopLive()
+    // A hand-held scan stages what it fused while the session is still open.
+    await options.handheld?.scan.finish()
     await capture.endScan()
   }
 
@@ -205,6 +196,7 @@ export function createScanSession(options: ScanSessionOptions) {
 
   function dispose(): void {
     options.ciclop?.run.cancel()
+    options.handheld?.scan.cancel()
     loop.stopLoop()
     options.stopLive()
   }

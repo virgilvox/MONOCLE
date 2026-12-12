@@ -124,6 +124,7 @@ export const useCaptureStore = defineStore('capture', () => {
     backendLock: settings.backendLock,
     depthModel: settings.depthModel,
     markerless: settings.markerless,
+    handheldPreset: settings.handheldPreset,
     activePreset: settings.activePreset,
     captureStrategy: settings.captureStrategy,
     quality: settings.quality,
@@ -146,6 +147,7 @@ export const useCaptureStore = defineStore('capture', () => {
     setBackendLock: settings.setBackendLock,
     setDepthModel: settings.setDepthModel,
     setMarkerless: settings.setMarkerless,
+    setHandheldPreset: settings.setHandheldPreset,
     setBackendOverride: settings.setBackendOverride,
     setQualityOverride: settings.setQualityOverride,
     setColorOverride: settings.setColorOverride,
@@ -175,6 +177,7 @@ export const useCaptureStore = defineStore('capture', () => {
     stageTurntable: session.stageTurntable,
     stageFusedMesh: session.stageFusedMesh,
     stageDepthTurntable: session.stageDepthTurntable,
+    stageDepthHandheld: session.stageDepthHandheld,
     fusedMeshStaged: session.fusedMeshStaged,
 
     // Reconstruct job and result.

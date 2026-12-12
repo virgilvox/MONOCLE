@@ -151,6 +151,13 @@ export function useCaptureSession() {
     fusedMeshStaged.value = true
   }
 
+  /** Stage a hand-held depth scan's record: its volume and every frame's pose. */
+  async function stageDepthHandheld(json: Uint8Array): Promise<void> {
+    const id = sessionId.value
+    if (!id) return
+    await window.api.session.stageFrame({ sessionId: id, data: json, kind: 'depth-handheld' })
+  }
+
   /** Stage a depth turntable scan's record: its axis, volume and stops. */
   async function stageDepthTurntable(json: Uint8Array): Promise<void> {
     const id = sessionId.value
@@ -182,5 +189,6 @@ export function useCaptureSession() {
     stageTurntable,
     stageFusedMesh,
     stageDepthTurntable,
+    stageDepthHandheld,
   }
 }

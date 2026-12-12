@@ -3,10 +3,25 @@
  *
  * Page to worker: the relay's frames port, the preview canvas, and calls.
  * Each call names a method of `FusionMethods` and gets one `result` or
- * `failed` back with its id. Worker to page, unprompted: stream stats.
+ * `failed` back with its id. Worker to page, unprompted: stream stats, and a
+ * hand-held scan's tracking status.
+ *
+ * Two kinds of scan share the worker, one at a time: the depth camera on a
+ * turntable (`TurntableMethods`) and the depth camera held in the hand
+ * (`HandheldMethods`).
  */
 
-import type { CylinderCrop, GridSpec, MeshData, TurntableAxis, Vec3 } from '@monoclejs/fusion'
+import type {
+  CylinderCrop,
+  DepthInput,
+  FrameStatus,
+  GridSpec,
+  Intrinsics,
+  MeshData,
+  ScanPreset,
+  TurntableAxis,
+  Vec3,
+} from '@monoclejs/fusion'
 import type { FrameStreamStats } from '../../lib/frameStream'
 
 /** A turntable scan: each stop is placed by the motor angle about the axis. */
@@ -47,8 +62,8 @@ export interface BeginResult {
   engine: 'gpu' | 'cpu'
 }
 
-/** Each method's parameters and result. */
-export interface FusionMethods {
+/** A turntable scan's methods: each one's parameters and result. */
+export interface TurntableMethods {
   /** Start a turntable scan (and drop any earlier one). */
   begin: { params: TurntableSetup; result: BeginResult }
   /**
@@ -66,11 +81,124 @@ export interface FusionMethods {
   /** Free the volume. A scan that fused anything keeps its last preview on
    * show until `release`, so the user sees what was scanned. */
   end: { params: Record<string, never>; result: null }
+}
+
+export interface HandheldBeginResult {
+  preset: ScanPreset
+  /** The volume, placed along the first frame's view. */
+  grid: GridSpec
+  /** Truncation distance, metres. */
+  truncation: number
+  engine: 'gpu'
+}
+
+/** One frame a hand-held scan tracked, for the record kept with the mesh. */
+export interface HandheldLogEntry {
+  /** The sensor's frame number, as a recording's frames.jsonl numbers it. */
+  frame: number
+  /** Seconds since the epoch when the sensor helper read the frame. */
+  hostTime: number
+  status: FrameStatus
+  fused: boolean
+  relocalised: boolean
+  /** Camera to scan frame, column-major 4x4, metres; null where the frame was not placed. */
+  pose: number[] | null
+}
+
+/** What a hand-held scan did, from its first frame to Stop. */
+export interface HandheldScanResult {
+  preset: ScanPreset
+  grid: GridSpec
+  truncation: number
+  camera: Intrinsics
+  depth: DepthInput
+  engine: 'gpu'
+  /** Every frame tracked, in order. */
+  frames: HandheldLogEntry[]
+  /** Frames the sensor sent while tracking was busy with an earlier one, not tracked. */
+  skipped: number
+}
+
+/** A hand-held scan's methods. Markerless tracking: the page calls them only
+ * when the user has turned it on (docs/FUSION-PLAN.md, section 2). */
+export interface HandheldMethods {
+  /**
+   * Start a hand-held scan (and drop any earlier one) on the next frame: the
+   * camera there is the scan's frame. Resolves once that frame is fused.
+   */
+  handheldBegin: { params: { preset: ScanPreset }; result: HandheldBeginResult }
+  /** Stop tracking; the volume stays for `handheldMesh`. */
+  handheldStop: { params: Record<string, never>; result: HandheldScanResult }
+  /** The fused surface in the scan frame (the first frame's camera), metres. */
+  handheldMesh: { params: { minWeight?: number }; result: MeshData }
+  /** Free the volume, keeping its last preview on show until `release`. */
+  handheldEnd: { params: Record<string, never>; result: null }
+}
+
+/** Methods that are not one scan's. */
+export interface SharedMethods {
   /** Go back to the live depth after a scan's preview was kept on show. */
   release: { params: Record<string, never>; result: null }
 }
 
+export type FusionMethods = TurntableMethods & HandheldMethods & SharedMethods
 export type FusionMethod = keyof FusionMethods
+export type TurntableMethod = keyof TurntableMethods
+export type HandheldMethod = keyof HandheldMethods
+
+const HANDHELD_METHODS: Record<HandheldMethod, true> = {
+  handheldBegin: true,
+  handheldStop: true,
+  handheldMesh: true,
+  handheldEnd: true,
+}
+
+export function isHandheldMethod(method: string): method is HandheldMethod {
+  return Object.hasOwn(HANDHELD_METHODS, method)
+}
+
+/**
+ * How a hand-held scan is going.
+ *
+ * - `starting`: waiting for the first frame.
+ * - `tracking`: following the camera and fusing what tracks well.
+ * - `settling`: found again after being lost; fusing resumes after a few
+ *   frames that track well, so a wrong match cannot smear the model.
+ * - `lost`: no pose; the scan waits for a view it recognises.
+ * - `stopped`: Stop was pressed, or the stream ended.
+ * - `failed`: tracking stopped on an error (`error` says which).
+ */
+export type HandheldState = 'starting' | 'tracking' | 'settling' | 'lost' | 'stopped' | 'failed'
+
+/**
+ * What would help, read from the last few frames.
+ *
+ * - `lost`: point the camera back at something already scanned.
+ * - `fast`: frames jump further than tracking follows: move more slowly.
+ * - `range`: little of the view lands in the volume: the subject is out of
+ *   view, too near the sensor, or too far.
+ * - `flat`: the view holds too little shape to fix the motion (a bare wall
+ *   or floor): bring more of the subject into view.
+ */
+export type HandheldAdvice = 'none' | 'lost' | 'fast' | 'range' | 'flat'
+
+export interface HandheldStatus {
+  state: HandheldState
+  advice: HandheldAdvice
+  /** Frames tracked. */
+  frames: number
+  fused: number
+  /** Frames that got no pose (failed, or while lost). */
+  unplaced: number
+  relocalised: number
+  /** Frames the sensor sent while tracking was busy, not tracked. */
+  skipped: number
+  /** Frames tracked per second, over the last second. */
+  fps: number
+  /** Mean milliseconds to track and fuse a frame, over the last second. */
+  trackMs: number
+  error: string | null
+}
 
 export type FusionRequest =
   | { type: 'port'; port: MessagePort }
@@ -79,5 +207,6 @@ export type FusionRequest =
 
 export type FusionReport =
   | { type: 'stats'; stats: FrameStreamStats }
+  | { type: 'handheld'; status: HandheldStatus }
   | { type: 'result'; id: number; value: unknown }
   | { type: 'failed'; id: number; message: string }

@@ -5,7 +5,9 @@
  *
  * Main hands the frames port to the page as a window message; this hands it
  * on to the worker, so frames never touch the page's main thread. `fusion`
- * makes calls into the worker (begin a scan, fuse a stop, mesh it).
+ * makes calls into the worker (begin a scan, fuse a stop, mesh it), and
+ * `onReport` hears what the worker says unprompted (a hand-held scan's
+ * tracking status).
  */
 
 import {
@@ -57,6 +59,7 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
   const recording = shallowRef<RecordingSummary | null>(null)
   const error = ref<string | null>(null)
   let worker: WorkerLike | null = null
+  const listeners = new Set<(report: FusionReport) => void>()
   const fusion = new FusionClient((message, transfer = []) =>
     ensureWorker().postMessage(message, transfer),
   )
@@ -89,8 +92,9 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
     if (worker) return worker
     const created = createWorker()
     created.onmessage = (event) => {
-      if (event.data.type === 'stats') workerStats.value = event.data.stats
-      else fusion.take(event.data)
+      const report = event.data
+      if (report.type === 'stats') workerStats.value = report.stats
+      else if (!fusion.take(report)) for (const listener of listeners) listener(report)
     }
     worker = created
     return created
@@ -133,12 +137,19 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
     return window.api.sensorRelay.setTags(tags)
   }
 
+  /** Hear the worker's unprompted reports. Returns a function that stops. */
+  function onReport(listener: (report: FusionReport) => void): () => void {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
+
   function dispose(): void {
     unsubscribe()
     window.removeEventListener('message', onWindowMessage)
     void stop()
     worker?.terminate()
     worker = null
+    listeners.clear()
     fusion.failAll('The fusion worker was closed.')
   }
 
@@ -153,6 +164,7 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
     start,
     stop,
     setTags,
+    onReport,
     dispose,
   }
 }

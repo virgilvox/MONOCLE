@@ -7,6 +7,7 @@ import {
 import type { Intrinsics } from '../../../../packages/fusion/src/camera/intrinsics'
 import { GpuFusion } from '../../../../packages/fusion/src/gpu/gpuFusion'
 import { GpuTracker } from '../../../../packages/fusion/src/gpu/tracker/gpuTracker'
+import { gpuTrackerPort } from '../../../../packages/fusion/src/gpu/tracker/port'
 import {
   DEFAULT_GPU_TRACK_OPTIONS,
   type GpuTrackOptions,
@@ -106,16 +107,11 @@ export async function setup(cfg: SetupConfig) {
   }
   tracker = await GpuTracker.create(gpu.trackingLink(), track)
   const t = tracker
-  session = new HandheldSession(
-    {
-      fuseAt: (r, p, c) => t.fuseAt(r, p, c),
-      track: (r, i, f, c) => t.track(r, i, f, c),
-      retrack: (i) => t.retrack(i),
-    },
-    pose,
-    cfg.camera,
-    { ...DEFAULT_HANDHELD_OPTIONS, depthScale: depth.scale, ...cfg.handheld },
-  )
+  session = new HandheldSession(gpuTrackerPort(t), pose, cfg.camera, {
+    ...DEFAULT_HANDHELD_OPTIONS,
+    depthScale: depth.scale,
+    ...cfg.handheld,
+  })
   const first = await session.addFrame(
     raw,
     cfg.firstColour ? await decodeColour(cfg.firstColour) : undefined,

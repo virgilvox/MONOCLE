@@ -1,25 +1,17 @@
 import { reactive, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { StagedFrame } from './useCaptureLoop'
-
 // The session orders calls between the camera, the capture loop, the store and
 // the Ciclop; each is replaced with a recorder so only that order is tested.
 const hoisted = vi.hoisted(() => ({
   capture: null as null | Record<string, unknown>,
   loop: null as null | Record<string, ReturnType<typeof vi.fn>>,
-  onStaged: null as null | ((frame: StagedFrame) => Promise<void>),
 }))
 
 vi.mock('../stores/capture', () => ({ useCaptureStore: () => hoisted.capture }))
 vi.mock('../stores/engine', () => ({
   useEngineStore: () => ({ status: 'ready', resetProgress: vi.fn() }),
 }))
-vi.mock('./useCaptureLoop', () => ({
-  useCaptureLoop: (options: { onStaged: (frame: StagedFrame) => Promise<void> }) => {
-    hoisted.onStaged = options.onStaged
-    return hoisted.loop
-  },
-}))
+vi.mock('./useCaptureLoop', () => ({ useCaptureLoop: () => hoisted.loop }))
 
 import { createScanSession, type ScanSessionOptions } from './useScanSession'
 
@@ -58,11 +50,19 @@ function session(overrides: Partial<ScanSessionOptions> = {}) {
   return { options, scan: createScanSession(options) }
 }
 
-function depthSensor(streaming: boolean) {
+function handheldScan(begins: boolean) {
+  const order: string[] = []
   return {
-    resetScan: vi.fn(),
-    ensureStreaming: vi.fn(async () => streaming),
-    stageDepth: vi.fn(async () => {}),
+    order,
+    begin: vi.fn(async () => {
+      order.push('begin')
+      return begins
+    }),
+    finish: vi.fn(async () => {
+      order.push('finish')
+      return true
+    }),
+    cancel: vi.fn(),
   }
 }
 
@@ -116,27 +116,49 @@ describe('createScanSession', () => {
     expect(hoisted.loop!.startLoop).not.toHaveBeenCalled()
   })
 
-  it('does not start a depth camera scan when the sensor will not stream', async () => {
-    const sensor = depthSensor(false)
-    const { scan } = session({ depth: { sensor: sensor as never, active: () => true } })
+  it('runs a hand-held depth scan without an empty scene, until it is finished', async () => {
+    const handheld = handheldScan(true)
+    const { scan } = session({
+      handheld: { scan: handheld as never, active: () => true, preset: () => 'room' },
+    })
     await scan.toggleScan()
-    expect(sensor.ensureStreaming).toHaveBeenCalled()
-    expect(hoisted.capture!.beginScan).not.toHaveBeenCalled()
+    expect(hoisted.capture!.skipEmptyScene).toHaveBeenCalled()
+    expect(handheld.begin).toHaveBeenCalledWith('room')
+    expect(hoisted.loop!.startLoop).not.toHaveBeenCalled()
+    expect(hoisted.capture!.endScan).not.toHaveBeenCalled()
+
+    const end = hoisted.capture!.endScan as ReturnType<typeof vi.fn>
+    end.mockImplementation(async () => handheld.order.push('end'))
+    await scan.toggleScan()
+    // What was fused is staged while the session is still open.
+    expect(handheld.order).toEqual(['begin', 'finish', 'end'])
   })
 
-  it('stages the depth for each kept frame of a depth camera scan', async () => {
-    const sensor = depthSensor(true)
-    const { scan } = session({ depth: { sensor: sensor as never, active: () => true } })
+  it('ends the session when a hand-held scan cannot begin', async () => {
+    const handheld = handheldScan(false)
+    const { scan } = session({
+      handheld: { scan: handheld as never, active: () => true, preset: () => 'object' },
+    })
     await scan.toggleScan()
-    await hoisted.onStaged!({ index: 3, grabbedAt: 1000, width: 640, height: 480 })
-    expect(sensor.stageDepth).toHaveBeenCalledWith('/tmp/session', 3, 1000, 640, 480)
+    expect(hoisted.capture!.endScan).toHaveBeenCalledTimes(1)
   })
 
-  it('stages no depth when the scan does not use a depth camera', async () => {
-    const sensor = depthSensor(true)
-    const { scan } = session({ depth: { sensor: sensor as never, active: () => false } })
+  it('leaves the hand-held scan alone for other methods', async () => {
+    const handheld = handheldScan(true)
+    const { scan } = session({
+      handheld: { scan: handheld as never, active: () => false, preset: () => 'object' },
+    })
     await scan.toggleScan()
-    await hoisted.onStaged!({ index: 0, grabbedAt: 1000, width: 640, height: 480 })
-    expect(sensor.stageDepth).not.toHaveBeenCalled()
+    expect(handheld.begin).not.toHaveBeenCalled()
+    expect(hoisted.loop!.startLoop).toHaveBeenCalled()
+  })
+
+  it('drops an open hand-held scan when disposed', () => {
+    const handheld = handheldScan(true)
+    const { scan } = session({
+      handheld: { scan: handheld as never, active: () => true, preset: () => 'object' },
+    })
+    scan.dispose()
+    expect(handheld.cancel).toHaveBeenCalled()
   })
 })

@@ -172,10 +172,14 @@ fn addPixel(x: u32, y: u32, s: ptr<function, array<vec4<f32>, 8>>) {
   if (x >= level.width || y >= level.height) { return; }
   let z = depth[y * level.width + x];
   if (z <= 0.0 || z > level.maxDepth) { return; }
-  (*s)[7].y += 1.0;
   let pc = vec3<f32>((f32(x) - level.cx) * z / level.fx, (f32(y) - level.cy) * z / level.fy, z);
   let q = (st.pose * vec4<f32>(pc, 1.0)).xyz;
   if (photo.enabled != 0u) { addPhoto(x, y, q, s); }
+  // The shares count only pixels whose point lands in the volume: the room
+  // behind a scanned object is not a poor fit, only somewhere not modelled.
+  let cell = (q - grid.origin) / grid.voxel;
+  if (any(cell < vec3<f32>(0.0)) || any(cell >= vec3<f32>(grid.dims))) { return; }
+  (*s)[7].y += 1.0;
   var ok = false;
   var sat = 0.0;
   let smp = sampleTrack(q, level.truncation, &ok, &sat);

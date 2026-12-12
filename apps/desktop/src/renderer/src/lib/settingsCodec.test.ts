@@ -21,6 +21,7 @@ const FULL: SavedSettings = {
   motion: 'object',
   depthModel: 'da2',
   markerless: true,
+  handheldPreset: 'room',
   liveEnabled: true,
   cameraDeviceId: 'abc123',
 }

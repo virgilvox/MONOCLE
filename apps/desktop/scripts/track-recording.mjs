@@ -3,10 +3,10 @@
 // recording's ground truth (TUM-style ATE after rigid alignment, and RPE).
 //
 //   node apps/desktop/scripts/track-recording.mjs RECORDING_DIR
-//     [--preset room|person|object]   volume size, voxel and truncation
+//     [--preset room|person|object]   the app's volume preset (VOLUME_PRESETS)
 //     [--size 5.12] [--voxel 0.02] [--truncation 0.08]   override the preset
 //     [--frames N] [--start 0] [--every 1]
-//     [--max-depth 4]
+//     [--max-depth 4]                the preset's own by default
 //     [--track '{"robustK":3}']      GPU tracker overrides (JSON)
 //     [--handheld '{"lostAfter":5}'] session overrides (JSON)
 //     [--poses OUT.jsonl]            each frame's tracked pose (row-major)
@@ -36,22 +36,21 @@ const option = (name, fallback) => {
 const quiet = rest.includes('--quiet')
 // Colour frames feed the tracker's colour term when the recording has them.
 const useColour = !rest.includes('--no-colour')
-const PRESETS = {
-  object: { size: 0.8, voxel: 0.003, truncation: 0.015 },
-  person: { size: 2, voxel: 0.008, truncation: 0.04 },
-  room: { size: 5.12, voxel: 0.02, truncation: 0.08 },
-}
+const { VOLUME_PRESETS } = await loadModule(
+  join(here, '../../../packages/fusion/src/track/handheld/volumePlacement.ts'),
+)
 const kind = option('preset', 'room')
+if (!VOLUME_PRESETS[kind]) throw new Error(`no preset ${kind}`)
 const preset = {
   kind,
-  ...PRESETS[kind],
+  ...VOLUME_PRESETS[kind],
   ...(option('size') ? { size: Number(option('size')) } : {}),
   ...(option('voxel') ? { voxel: Number(option('voxel')) } : {}),
   ...(option('truncation') ? { truncation: Number(option('truncation')) } : {}),
 }
 const start = Number(option('start', '0'))
 const every = Number(option('every', '1'))
-const maxDepth = Number(option('max-depth', '4'))
+const maxDepth = Number(option('max-depth', String(preset.maxDepth)))
 const track = JSON.parse(option('track', '{}'))
 const handheld = JSON.parse(option('handheld', '{}'))
 
@@ -250,12 +249,6 @@ async function bundle(entry, format) {
 }
 
 async function loadModule(entry) {
-  const colourOf = async (record) => {
-    if (!useColour || !record.color) return undefined
-    const type = record.color.endsWith('.png') ? 'image/png' : 'image/jpeg'
-    return { b64: (await readFile(join(recordingDir, record.color))).toString('base64'), type }
-  }
-
   const code = await bundle(entry, 'es')
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
 }

@@ -10,6 +10,7 @@ export type { SelfTestCheck, SelfTestOptions, SelfTestReport } from './selfTest/
 export { benchGpuFusion } from './selfTest/bench'
 export type { BenchOptions, BenchReport } from './selfTest/bench'
 export { GpuTracker } from './tracker/gpuTracker'
+export { gpuTrackerPort } from './tracker/port'
 export { DEFAULT_GPU_TRACK_OPTIONS } from './tracker/options'
 export type { GpuTrackLevel, GpuTrackOptions } from './tracker/options'
 export type { TrackingLink } from './gpuFusion'
