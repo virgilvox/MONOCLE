@@ -20,6 +20,7 @@ import {
   indicesInRange,
   nearestDistances,
   stats,
+  vertexColourError,
 } from './selfTest/compare'
 import {
   CAMERA_BYTES,
@@ -75,9 +76,11 @@ describe('uniform layouts', () => {
       'cy',
       'width',
       'height',
-      'pad0',
-      'pad1',
+      'skip',
+      'hasColour',
     ])
+    expect(new Uint32Array(packCamera(k, pose))[39]).toBe(0)
+    expect(new Uint32Array(packCamera(k, pose, true))[39]).toBe(1)
   })
 
   it('writes the identity pose as the identity twice', () => {
@@ -219,6 +222,19 @@ describe('self-test comparisons', () => {
     expect(c.tsdf.count).toBe(3)
     expect(c.tsdf.max).toBeCloseTo(0.05, 6)
     expect(c.weightRelative.max).toBeCloseTo(0.5, 12)
+  })
+
+  it('measures vertex colours against the truth, channel by channel', () => {
+    const mesh = {
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0),
+      indices: new Uint32Array(0),
+      colors: Uint8Array.of(10, 20, 30, 200, 200, 200),
+    }
+    const e = vertexColourError(mesh, (x) => (x === 0 ? [10, 25, 30] : [190, 200, 230]))
+    expect(e.count).toBe(2)
+    expect(e.max).toBe(30)
+    expect(e.mean).toBe(17.5)
+    expect(vertexColourError({ ...mesh, colors: undefined }, () => [0, 0, 0]).count).toBe(0)
   })
 
   it('compares images on pixels valid in both', () => {

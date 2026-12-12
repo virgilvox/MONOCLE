@@ -6,6 +6,9 @@
  * so a tracker without a working colour term keeps the error and one with
  * it removes it. The same frames are tracked both ways; the check needs the
  * colour run accurate and several times better than the depth-only one.
+ *
+ * The colour run also keeps colour in the volume, and the mesh's vertex
+ * colours are measured against the wall's texture where each vertex lies.
  */
 
 import { DEFAULT_DEPTH_INPUT } from '../../camera/depthInput'
@@ -18,6 +21,7 @@ import { DEFAULT_INTEGRATE_OPTIONS } from '../../volume/tsdfVolume'
 import { GpuFusion } from '../gpuFusion'
 import { GpuTracker } from '../tracker/gpuTracker'
 import type { Checker } from './checks'
+import { type Stats, vertexColourError } from './compare'
 import { CLEAN_DEPTH_TRACKING } from './tracking'
 
 /** The wall is the plane z = WALL_Z in world metres. */
@@ -30,6 +34,10 @@ export const COLOUR_TRACKING_LIMITS = {
   maxAngle: 0.0044,
   /** Colour's worst position error over depth-only's: colour must fix what depth cannot. */
   maxRatio: 0.33,
+  /** Mean vertex colour error, levels of 255 (measured 0.5 on the M1). */
+  maxColourMean: 2,
+  /** Nearly every vertex within this of the texture, levels of 255 (measured 2.1). */
+  maxColourP99: 8,
 } as const
 
 /** Brightness 0 to 1 of the wall at (x, y): smooth, aperiodic and textured at several scales. */
@@ -68,13 +76,14 @@ async function trackWall(
   frames: number,
   kick: number,
   useColour: boolean,
-): Promise<{ distance: number; angle: number; ms: number }> {
+): Promise<{ distance: number; angle: number; ms: number; colour: Stats }> {
   const grid = cubeAround([0, 0, WALL_Z], 1.2, 128)
   const gpu = await GpuFusion.create(device, {
     grid,
     camera: k,
     depth: { ...DEFAULT_DEPTH_INPUT, minDepth: 0.1 },
     fuse: { ...DEFAULT_INTEGRATE_OPTIONS, truncation: 4 * grid.voxelSize },
+    colour: useColour,
   })
   const tracker = await GpuTracker.create(gpu.trackingLink(), CLEAN_DEPTH_TRACKING)
   // 8 mm across and 4 mm down per frame, turning 0.3 degrees about the view axis.
@@ -111,7 +120,12 @@ async function trackWall(
       distance = Math.max(distance, error.distance)
       angle = Math.max(angle, error.angle)
     }
-    return { distance, angle, ms: ms / (frames - 1) }
+    const mesh = await gpu.extractMesh({ minWeight: 0 })
+    const colour = vertexColourError(mesh, (x, y) => {
+      const grey = 255 * wallTexture(x, y)
+      return [grey, grey, grey]
+    })
+    return { distance, angle, ms: ms / (frames - 1), colour }
   } finally {
     tracker.destroy()
     gpu.destroy()
@@ -133,6 +147,17 @@ export async function checkColourTracking(
     colour.distance / Math.max(depthOnly.distance, 1e-9),
     COLOUR_TRACKING_LIMITS.maxRatio,
   )
+  scope.check(
+    'fused colour, mean error (levels)',
+    colour.colour.mean,
+    COLOUR_TRACKING_LIMITS.maxColourMean,
+  )
+  scope.check(
+    'fused colour, 99th percentile (levels)',
+    colour.colour.p99,
+    COLOUR_TRACKING_LIMITS.maxColourP99,
+  )
+  scope.note('coloured vertices', colour.colour.count)
   scope.note('depth-only worst position error (m)', depthOnly.distance)
   scope.note('track and fuse ms per frame', colour.ms)
 }

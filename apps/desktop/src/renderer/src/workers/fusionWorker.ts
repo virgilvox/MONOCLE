@@ -115,10 +115,11 @@ function route(method: FusionMethod, params: unknown): unknown {
 /** The buffers of a mesh result, moved to the page rather than copied. */
 function transferables(value: unknown): Transferable[] {
   if (!value || typeof value !== 'object') return []
-  const { positions, indices } = value as { positions?: unknown; indices?: unknown }
-  return positions instanceof Float32Array && indices instanceof Uint32Array
-    ? [positions.buffer, indices.buffer]
-    : []
+  const { positions, indices, colors } = value as Record<string, unknown>
+  if (!(positions instanceof Float32Array && indices instanceof Uint32Array)) return []
+  return colors instanceof Uint8Array
+    ? [positions.buffer, indices.buffer, colors.buffer]
+    : [positions.buffer, indices.buffer]
 }
 
 async function answer(id: number, method: FusionMethod, params: unknown): Promise<void> {

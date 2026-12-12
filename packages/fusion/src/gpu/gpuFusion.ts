@@ -7,6 +7,10 @@
  * maximum buffer limits: a 256^3 volume is 64 MiB, its mesh cell index
  * another 64 MiB, and 384^3 passes the default 128 MiB binding limit.
  *
+ * With `colour`, the volume also keeps a colour per voxel (another 4 bytes
+ * each) from frames that come with a colour image registered to the depth,
+ * and meshes carry a colour per vertex.
+ *
  * Nothing here waits on the GPU per frame. `integrate` and `preview` only
  * encode and submit; reads (`readVolume`, `extractMesh`, ...) are for tests
  * and for finishing a scan.
@@ -16,6 +20,7 @@ import type { DepthInput } from '../camera/depthInput'
 import type { Intrinsics } from '../camera/intrinsics'
 import type { Mat4 } from '../math/mat4'
 import type { MeshData } from '../mesh/surfaceNets'
+import type { FrameColour } from '../track/handheld/handheldSession'
 import {
   type FusionBackend,
   frameIntrinsics,
@@ -47,6 +52,8 @@ export interface GpuFusionOptions {
   camera: Intrinsics
   depth: DepthInput
   fuse: IntegrateOptions
+  /** Keep a colour per voxel from frames that come with colour. */
+  colour?: boolean
 }
 
 /** See `GpuFusion.trackingLink`. */
@@ -57,11 +64,16 @@ export interface TrackingLink {
   truncation: number
   /** The frame in metres, before edge removal. */
   depth: GPUBuffer
+  /** The frame's colour, RGBA8 per pixel, when it came with one. */
+  colourFrame: GPUBuffer
   volume: GPUBuffer
   gridUniform: GPUBuffer
   cameraUniform: GPUBuffer
-  /** Write a raw frame and the camera uniform (at `pose`) for the next submit. */
-  upload(raw: Uint16Array, pose: Mat4): void
+  /**
+   * Write a raw frame, its colour if any, and the camera uniform (at `pose`)
+   * for the next submit.
+   */
+  upload(raw: Uint16Array, pose: Mat4, colour?: FrameColour): void
   encodePrepare(pass: GPUComputePassEncoder): void
   encodeIntegrate(pass: GPUComputePassEncoder): void
 }
@@ -114,6 +126,10 @@ export class GpuFusion implements FusionBackend {
   private readonly depthB: GPUBuffer
   private readonly confidence: GPUBuffer
   private readonly volume: GPUBuffer
+  private readonly colourFrame: GPUBuffer
+  /** A colour per voxel, or one word when the volume keeps none. */
+  private readonly colourVolume: GPUBuffer
+  readonly keepsColour: boolean
   private readonly cameraUniform: GPUBuffer
   private readonly gridUniform: GPUBuffer
   private readonly frameUniform: GPUBuffer
@@ -155,6 +171,7 @@ export class GpuFusion implements FusionBackend {
     this.grid = options.grid
     this.camera = options.camera
     this.fuse = options.fuse
+    this.keepsColour = options.colour === true
     this.pipelines = pipelines
     const pixels = options.camera.width * options.camera.height
     const buffer = (label: string, size: number, usage: number) =>
@@ -164,6 +181,12 @@ export class GpuFusion implements FusionBackend {
     this.depthB = buffer('depth, edges removed', pixels * 4, S().STORAGE | S().COPY_SRC)
     this.confidence = buffer('confidence', pixels * 4, S().STORAGE | S().COPY_SRC)
     this.volume = buffer('volume', voxelCount(options.grid) * 4, S().STORAGE | S().COPY_SRC)
+    this.colourFrame = buffer('colour frame', pixels * 4, S().STORAGE | S().COPY_DST)
+    this.colourVolume = buffer(
+      'colour volume',
+      this.keepsColour ? voxelCount(options.grid) * 4 : 4,
+      S().STORAGE | S().COPY_SRC,
+    )
     this.cameraUniform = buffer('camera', CAMERA_BYTES, S().UNIFORM | S().COPY_DST)
     this.gridUniform = buffer('grid', GRID_BYTES, S().UNIFORM | S().COPY_DST)
     this.frameUniform = buffer('frame', FRAME_BYTES, S().UNIFORM | S().COPY_DST)
@@ -197,9 +220,15 @@ export class GpuFusion implements FusionBackend {
         b(this.depthB),
         b(this.confidence),
         b(this.volume),
+        b(this.colourFrame),
+        b(this.colourVolume),
       ]),
     }
-    this.clearBind = bind(pipelines.clear, [b(this.gridUniform), b(this.volume)])
+    this.clearBind = bind(pipelines.clear, [
+      b(this.gridUniform),
+      b(this.volume),
+      b(this.colourVolume),
+    ])
     this.reset()
   }
 
@@ -217,10 +246,17 @@ export class GpuFusion implements FusionBackend {
   /**
    * Fuse one raw frame (`camera.width * camera.height` values in the input's
    * units) seen from `pose`, camera to volume. With `crop`, pixels outside
-   * the turntable's cylinder are dropped after edge removal.
+   * the turntable's cylinder are dropped after edge removal. `colour`, for a
+   * volume that keeps it, is the frame's RGBA registered to the depth.
    */
-  integrate(raw: Uint16Array, pose: Mat4, crop?: TurntableCrop, k?: Intrinsics): void {
-    this.upload(raw, pose, k)
+  integrate(
+    raw: Uint16Array,
+    pose: Mat4,
+    crop?: TurntableCrop,
+    k?: Intrinsics,
+    colour?: FrameColour,
+  ): void {
+    this.upload(raw, pose, k, colour)
     if (crop) {
       this.device.queue.writeBuffer(this.cropUniform, 0, packCrop(crop.axis, crop.cylinder))
     }
@@ -244,25 +280,42 @@ export class GpuFusion implements FusionBackend {
       grid: this.grid,
       truncation: this.fuse.truncation,
       depth: this.depthA,
+      colourFrame: this.colourFrame,
       volume: this.volume,
       gridUniform: this.gridUniform,
       cameraUniform: this.cameraUniform,
-      upload: (raw, pose) => this.upload(raw, pose),
+      upload: (raw, pose, colour) => this.upload(raw, pose, undefined, colour),
       encodePrepare: (pass) => this.encodePrepare(pass, false),
       encodeIntegrate: (pass) => this.encodeIntegrate(pass),
     }
   }
 
-  private upload(raw: Uint16Array, pose: Mat4, k?: Intrinsics): void {
+  private upload(raw: Uint16Array, pose: Mat4, k?: Intrinsics, colour?: FrameColour): void {
     const { width, height } = this.camera
     if (raw.length !== width * height) {
       throw new Error(`depth frame has ${raw.length} values, expected ${width}x${height}`)
     }
+    if (colour && colour.length !== width * height * 4) {
+      throw new Error(`colour frame is ${colour.length} bytes, expected ${width}x${height} RGBA`)
+    }
     this.writeRaw(raw)
+    if (colour) {
+      const bytes = colour.buffer as ArrayBuffer
+      this.device.queue.writeBuffer(
+        this.colourFrame,
+        0,
+        bytes,
+        colour.byteOffset,
+        colour.byteLength,
+      )
+    }
+    // A frame's colour is fused only where the volume keeps colour; the
+    // tracker reads the colour frame either way.
+    const fusesColour = colour !== undefined && this.keepsColour
     this.device.queue.writeBuffer(
       this.cameraUniform,
       0,
-      packCamera(frameIntrinsics(this.camera, k), pose),
+      packCamera(frameIntrinsics(this.camera, k), pose, fusesColour),
     )
   }
 
@@ -333,7 +386,20 @@ export class GpuFusion implements FusionBackend {
     return { tsdf, weight }
   }
 
-  /** Mesh the volume on the GPU and read back only the mesh. */
+  /**
+   * The colour volume: per voxel pack4x8unorm(r, g, b, observations / 255),
+   * 0 where no colour was seen. Empty when the volume keeps no colour.
+   */
+  async readColour(): Promise<Uint32Array> {
+    if (!this.keepsColour) return new Uint32Array(0)
+    return new Uint32Array(await this.read(this.colourVolume, voxelCount(this.grid) * 4))
+  }
+
+  /**
+   * Mesh the volume on the GPU and read back only the mesh. A volume that
+   * keeps colour gives each vertex the colour of its cell's corners, weighted
+   * by how often each was seen; a vertex no colour reached is mid grey.
+   */
   async extractMesh(options: MeshOptions = {}): Promise<MeshData> {
     const maxVertices = options.maxVertices ?? 1 << 21
     const maxTriangles = options.maxTriangles ?? 1 << 22
@@ -367,6 +433,10 @@ export class GpuFusion implements FusionBackend {
       usage: S().STORAGE | S().COPY_SRC,
     })
     const vertexCell = this.device.createBuffer({ size: maxVertices * 4, usage: S().STORAGE })
+    const vertexColour = this.device.createBuffer({
+      size: maxVertices * 4,
+      usage: S().STORAGE | S().COPY_SRC,
+    })
     const triangles = this.device.createBuffer({
       size: maxTriangles * 12,
       usage: S().STORAGE | S().COPY_SRC,
@@ -387,7 +457,10 @@ export class GpuFusion implements FusionBackend {
     encoder.clearBuffer(cellVertex)
     const pass = encoder.beginComputePass({ label: 'surface nets' })
     pass.setPipeline(this.pipelines.cells)
-    pass.setBindGroup(0, bind(this.pipelines.cells, [vertices, vertexCell]))
+    pass.setBindGroup(
+      0,
+      bind(this.pipelines.cells, [vertices, vertexCell, this.colourVolume, vertexColour]),
+    )
     pass.dispatchWorkgroups(...this.voxelGroups())
     pass.setPipeline(this.pipelines.quads)
     pass.setBindGroup(0, bind(this.pipelines.quads, [vertexCell, triangles]))
@@ -399,7 +472,9 @@ export class GpuFusion implements FusionBackend {
     const count = new Uint32Array(await this.read(counters, 16))
     if (count[0] > maxVertices || count[1] > maxTriangles) {
       // A cut-short mesh has holes and triangles naming vertices it lost.
-      for (const buffer of [meshUniform, vertices, vertexCell, triangles]) buffer.destroy()
+      for (const buffer of [meshUniform, vertices, vertexCell, vertexColour, triangles]) {
+        buffer.destroy()
+      }
       throw new Error(
         `the surface needs ${count[0]} vertices and ${count[1]} triangles, ` +
           `more than the ${maxVertices} and ${maxTriangles} reserved`,
@@ -407,9 +482,10 @@ export class GpuFusion implements FusionBackend {
     }
     const vertexCount = count[0]
     const triangleCount = count[1]
-    const [v, t] = await Promise.all([
+    const [v, t, c] = await Promise.all([
       this.read(vertices, Math.max(16, vertexCount * 16)),
       this.read(triangles, Math.max(12, triangleCount * 12)),
+      this.keepsColour ? this.read(vertexColour, Math.max(4, vertexCount * 4)) : null,
     ])
     const packed = new Float32Array(v)
     const positions = new Float32Array(vertexCount * 3)
@@ -419,8 +495,15 @@ export class GpuFusion implements FusionBackend {
       positions[i * 3 + 2] = packed[i * 4 + 2]
     }
     const indices = new Uint32Array(t).slice(0, triangleCount * 3)
-    for (const buffer of [meshUniform, vertices, vertexCell, triangles]) buffer.destroy()
-    return { positions, indices }
+    for (const buffer of [meshUniform, vertices, vertexCell, vertexColour, triangles]) {
+      buffer.destroy()
+    }
+    return c
+      ? { positions, indices, colors: vertexColours(new Uint32Array(c), vertexCount) }
+      : {
+          positions,
+          indices,
+        }
   }
 
   destroy(): void {
@@ -430,6 +513,8 @@ export class GpuFusion implements FusionBackend {
       this.depthB,
       this.confidence,
       this.volume,
+      this.colourFrame,
+      this.colourVolume,
       this.cameraUniform,
       this.gridUniform,
       this.frameUniform,
@@ -510,6 +595,22 @@ export class GpuFusion implements FusionBackend {
     staging.destroy()
     return copy
   }
+}
+
+/** Mid grey, for a vertex no colour reached. */
+const NO_COLOUR = 128
+
+/** RGB per vertex from the cells kernel's packed colours (0 = none seen). */
+function vertexColours(packed: Uint32Array, count: number): Uint8Array {
+  const rgb = new Uint8Array(count * 3)
+  for (let i = 0; i < count; i++) {
+    const p = packed[i]
+    const seen = p !== 0
+    rgb[i * 3] = seen ? p & 0xff : NO_COLOUR
+    rgb[i * 3 + 1] = seen ? (p >>> 8) & 0xff : NO_COLOUR
+    rgb[i * 3 + 2] = seen ? (p >>> 16) & 0xff : NO_COLOUR
+  }
+  return rgb
 }
 
 /** IEEE half to number, for reading the packed volume back. */

@@ -20,6 +20,8 @@ export interface MeshData {
   positions: Float32Array
   /** Three vertex indices per triangle. */
   indices: Uint32Array
+  /** RGB per vertex, when the volume kept colour. */
+  colors?: Uint8Array
 }
 
 export interface ExtractOptions {

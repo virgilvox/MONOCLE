@@ -11,11 +11,32 @@
  * 256^3 on the M1) and keep 3 significant digits, ample for a live volume;
  * the offline rebuild works in full precision.
  *
- * The camera's `pad0` is a skip flag: the GPU tracker writes the camera this
- * pass reads and sets the flag when the frame should not be fused.
+ * The camera's `skip` flag is set by the GPU tracker, which writes the camera
+ * this pass reads, when the frame should not be fused.
+ *
+ * Colour, for a volume that keeps it: one u32 per voxel,
+ * pack4x8unorm(r, g, b, n / 255) with n the observations averaged, the
+ * layout InfiniTAM keeps (RGB8 and an 8-bit weight). A frame adds its colour
+ * only where the voxel sits within `COLOUR_BAND` of the truncation of the
+ * measured surface, so colour comes from the surface and not from what lies
+ * in front of it. n stops at `MAX_COLOUR_WEIGHT`, so the colour keeps
+ * following the latest views a little (lighting changes as the camera
+ * moves). A step is a 33rd of the difference, so once n is full a view that
+ * differs by less than about 17 levels in 255 no longer moves the stored
+ * colour: the price of 8 bits, small for a vertex colour.
+ * The colour is that frame's pixel: the image is registered to the depth.
  */
 
 import { CAMERA_STRUCT, FRAME_STRUCT, GRID_STRUCT, VOXEL_FNS } from './common'
+
+/** Colour is fused within this share of the truncation of the surface. */
+export const COLOUR_BAND = 0.5
+/** Observations a voxel's colour averages at most. */
+export const MAX_COLOUR_WEIGHT = 32
+
+const COLOUR_CONSTANTS = /* wgsl */ `
+const COLOUR_BAND: f32 = ${COLOUR_BAND.toFixed(3)};
+const MAX_COLOUR_WEIGHT: f32 = ${MAX_COLOUR_WEIGHT.toFixed(1)};`
 
 export const INTEGRATE_WGSL = /* wgsl */ `
 ${CAMERA_STRUCT}
@@ -27,7 +48,10 @@ ${FRAME_STRUCT}
 @group(0) @binding(3) var<storage, read> depth: array<f32>;
 @group(0) @binding(4) var<storage, read> conf: array<f32>;
 @group(0) @binding(5) var<storage, read_write> vol: array<u32>;
+@group(0) @binding(6) var<storage, read> colourFrame: array<u32>;
+@group(0) @binding(7) var<storage, read_write> colourVol: array<u32>;
 ${VOXEL_FNS}
+${COLOUR_CONSTANTS}
 
 fn readDepth(x: f32, y: f32, u: i32, v: i32) -> f32 {
   let w = i32(cam.width);
@@ -54,8 +78,8 @@ fn readDepth(x: f32, y: f32, u: i32, v: i32) -> f32 {
 
 @compute @workgroup_size(4, 4, 4)
 fn main(@builtin(global_invocation_id) g: vec3<u32>) {
-  // The tracker sets pad0 when a frame failed its quality gate.
-  if (cam.pad0 != 0u || any(g >= grid.dims)) { return; }
+  // The tracker sets skip when a frame failed its quality gate.
+  if (cam.skip != 0u || any(g >= grid.dims)) { return; }
   let p = (cam.camFromWorld * vec4<f32>(voxelCentre(g), 1.0)).xyz;
   if (p.z <= 1e-6) { return; }
   let x = cam.fx * p.x / p.z + cam.cx;
@@ -80,17 +104,30 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
   let old = unpack2x16float(vol[index]);
   let total = old.y + w;
   vol[index] = pack2x16float(vec2<f32>((old.x * old.y + value * w) / total, min(total, fp.maxWeight)));
+  if (cam.hasColour != 0u && abs(sdf) < COLOUR_BAND * fp.truncation) {
+    let seen = unpack4x8unorm(colourVol[index]);
+    let n = round(seen.w * 255.0);
+    let rgb = unpack4x8unorm(colourFrame[v * i32(cam.width) + u]).xyz;
+    let mixed = (seen.xyz * n + rgb) / (n + 1.0);
+    colourVol[index] = pack4x8unorm(vec4<f32>(mixed, min(n + 1.0, MAX_COLOUR_WEIGHT) / 255.0));
+  }
 }`
 
-/** Set every voxel to unobserved: distance 1, weight 0. */
+/**
+ * Set every voxel to unobserved: distance 1, weight 0, and no colour. A
+ * volume without colour binds a one-word colour buffer, left alone.
+ */
 export const CLEAR_VOLUME_WGSL = /* wgsl */ `
 ${GRID_STRUCT}
 @group(0) @binding(0) var<uniform> grid: Grid;
 @group(0) @binding(1) var<storage, read_write> vol: array<u32>;
+@group(0) @binding(2) var<storage, read_write> colourVol: array<u32>;
 ${VOXEL_FNS}
 
 @compute @workgroup_size(4, 4, 4)
 fn main(@builtin(global_invocation_id) g: vec3<u32>) {
   if (any(g >= grid.dims)) { return; }
-  vol[voxelIndex(g)] = pack2x16float(vec2<f32>(1.0, 0.0));
+  let index = voxelIndex(g);
+  vol[index] = pack2x16float(vec2<f32>(1.0, 0.0));
+  if (index < arrayLength(&colourVol)) { colourVol[index] = 0u; }
 }`

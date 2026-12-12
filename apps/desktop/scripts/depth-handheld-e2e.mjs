@@ -9,6 +9,7 @@
 //     [--seconds N]                   finish after N s, not at the recording's end
 //     [--max-ate-mm 40]               the pose error that fails the run
 //     [--shot out.png]                the window while scanning
+//     [--model out.ply]               a copy of the exported model
 //
 // RECORDING_DIR is a recording with true poses, as scripts/public-data/convert.py
 // writes from TUM RGB-D. The replay keeps the recorded pace, so the tracker
@@ -16,7 +17,7 @@
 // keep up with. A recording's colour goes with each frame, as a sensor's
 // registered colour would. Markerless tracking is turned on for the run. Exits 1 when a
 // check fails. Needs the sidecar's Python environment and WebGPU.
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -39,6 +40,7 @@ const preset = option('preset', 'room')
 const seconds = option('seconds', null)
 const maxAteMm = Number(option('max-ate-mm', '40'))
 const shotPath = option('shot', null)
+const modelPath = option('model', null)
 
 /** Row-major 4x4 rows, or 16 numbers, to a column-major Float64Array. */
 function columnMajor(pose) {
@@ -48,12 +50,13 @@ function columnMajor(pose) {
   return m
 }
 
-/** Vertex and face counts of a binary PLY. */
+/** Vertex and face counts of a PLY, and whether its vertices have colours. */
 function plyCounts(bytes) {
-  const header = bytes.subarray(0, bytes.indexOf('end_header\n')).toString('latin1')
+  const header = bytes.subarray(0, bytes.indexOf('end_header')).toString('latin1')
   return {
     vertices: Number(/element vertex (\d+)/.exec(header)?.[1] ?? 0),
     faces: Number(/element face (\d+)/.exec(header)?.[1] ?? 0),
+    coloured: /property uchar red/.test(header),
   }
 }
 
@@ -146,14 +149,11 @@ try {
   await timed('scanned', async () => {
     await button(/^start scan$/i).click()
     const ended = page.getByText(/stopped sending frames/i).first()
-    if (seconds) {
-      await Promise.race([
-        page.waitForTimeout(Number(seconds) * 1000),
-        ended.waitFor({ timeout: Number(seconds) * 1000 }),
-      ])
-    } else {
-      await ended.waitFor({ timeout: 30 * 60 * 1000 })
-    }
+    // Until the recording ends, or for --seconds if that comes first.
+    const limit = seconds ? Number(seconds) * 1000 : 30 * 60 * 1000
+    await ended.waitFor({ timeout: limit }).catch((error) => {
+      if (!seconds) throw error
+    })
     if (shotPath) await page.screenshot({ path: shotPath })
     await button(/^finish scan$/i).click()
     await button(/build the 3d model/i).waitFor({ timeout: 120000 })
@@ -204,9 +204,17 @@ try {
 
   const mesh = plyCounts(await readFile(join(session, 'frames/fused-mesh.ply')))
   check('surface fused', mesh.faces > 5000, `${mesh.vertices} vertices, ${mesh.faces} triangles`)
+  check('surface coloured', mesh.coloured === recordedColour, String(mesh.coloured))
   const outputs = await readdir(join(session, 'output'))
   const meshes = outputs.filter((name) => /\.(ply|obj|glb|stl)$/i.test(name))
   check('model exported', meshes.length > 0, meshes.join(', ') || 'nothing')
+  if (modelPath && outputs.includes('scan.ply')) {
+    await copyFile(join(session, 'output', 'scan.ply'), modelPath)
+  }
+  if (outputs.includes('scan.ply')) {
+    const exported = plyCounts(await readFile(join(session, 'output', 'scan.ply')))
+    check('model coloured', exported.coloured === recordedColour, String(exported.coloured))
+  }
   check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | ') || 'none')
   exitCode = checks.every((c) => c.passed) ? 0 : 1
 } catch (error) {

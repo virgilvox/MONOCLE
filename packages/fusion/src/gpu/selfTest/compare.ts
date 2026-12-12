@@ -167,3 +167,23 @@ export function indicesInRange(mesh: MeshData): boolean {
   for (const i of mesh.indices) if (i >= n) return false
   return true
 }
+
+/**
+ * How far a mesh's vertex colours are from the true colour at each vertex:
+ * per vertex the largest channel difference, in levels of 255. A mesh
+ * without colours has none to measure.
+ */
+export function vertexColourError(
+  mesh: MeshData,
+  truth: (x: number, y: number, z: number) => [number, number, number],
+): Stats {
+  const colors = mesh.colors
+  if (!colors) return stats([])
+  const p = mesh.positions
+  const errors = new Float64Array(p.length / 3)
+  for (let i = 0; i < errors.length; i++) {
+    const want = truth(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])
+    errors[i] = Math.max(...want.map((c, j) => Math.abs(c - colors[i * 3 + j])))
+  }
+  return stats(errors)
+}

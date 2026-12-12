@@ -246,6 +246,8 @@ describe('HandheldHost', () => {
     await flush()
     expect(engine.colours.map((c) => (c ? c[0] : null))).toEqual([9, null, null, 7])
     expect(engine.colours[0]).toHaveLength(WIDTH * HEIGHT * 4)
+    // The first frame came with colour, so the volume keeps it.
+    expect(engine.options!.colour).toBe(true)
     const scan = await host.stop()
     expect(scan.frames.map((f) => f.colour)).toEqual([true, false, false, true])
     expect(reports.at(-1)!.colour).toBe(false)
@@ -257,6 +259,7 @@ describe('HandheldHost', () => {
     send(800, META, colourImage(9))
     await begun
     expect(engine.colours).toEqual([null])
+    expect(engine.options!.colour).toBe(false)
   })
 
   it('tracks only the newest frame that waited, never falling behind', async () => {

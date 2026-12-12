@@ -214,7 +214,9 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
   whether you are scanning an object, a person or a room, start the depth
   camera, and walk around the subject. The app tracks the camera from the
   depth on the GPU and fuses as you go, showing the surface so far and
-  saying when to slow down or show more shape. Measured depth is fused
+  saying when to slow down or show more shape. When the depth comes with a
+  colour image registered to it, tracking uses the colour too and the model
+  comes out coloured. Measured depth is fused
   directly, so the scale is real. A Stray Scanner recording is placed where
   the phone tracked itself. A recording without camera positions (TUM,
   ETH3D) also needs Markerless tracking, which works out the camera path from

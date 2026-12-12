@@ -18,7 +18,7 @@
  *   its weakest motion at 1e-4 of its strongest, furnished views 3e-3 to 6e-3.
  * - `FINISH_WGSL` scores the final pose at the finest level, grades it
  *   (good, poor, failed) and writes the camera the integrate pass reads,
- *   with `pad0` set to 1 when the frame must not be fused.
+ *   with `skip` set to 1 when the frame must not be fused.
  */
 
 import { CAMERA_STRUCT } from './common'
@@ -286,8 +286,8 @@ fn finish() {
   camOut.cy = cam.cy;
   camOut.width = cam.width;
   camOut.height = cam.height;
-  camOut.pad0 = select(1u, 0u, fuse);
-  camOut.pad1 = cam.pad1;
+  camOut.skip = select(1u, 0u, fuse);
+  camOut.hasColour = cam.hasColour;
 }
 
 @compute @workgroup_size(64)

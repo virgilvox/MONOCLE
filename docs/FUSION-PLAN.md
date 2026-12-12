@@ -422,6 +422,15 @@ In the app (2026-12-12), behind the opt-in switch:
   records the colour beside the depth; the worker decodes it only for frames
   it tracks and adds the colour term. A replay sends its recording's colour;
   OpenNI2 sensors send none yet.
+- Coloured meshes: when the stream carries colour the volume keeps a colour
+  per voxel (`GpuFusion` with `colour`, 4 bytes a voxel: RGB8 and an 8-bit
+  count, as InfiniTAM keeps it). The integrate kernel, still one invocation
+  per voxel, averages a frame's pixel into voxels within half the truncation
+  of the measured surface, up to 32 views. Surface nets colour each vertex
+  from its cell's corners. The GPU self-test fuses the textured wall and
+  measures vertex colours against the texture: 0.5 levels in 255 on
+  average. The PLY carries the colours to the sidecar, which exports them
+  when colour output is on.
 
 Live in the app at the sensor's 30 frames a second, depth and colour: ICL
 kt0 8.2 mm (444 with depth alone), kt2 7.7, TUM teddy 15.5
@@ -429,9 +438,8 @@ kt0 8.2 mm (444 with depth alone), kt2 7.7, TUM teddy 15.5
 
 Left for this phase: colour from the Astra Pro (its colour camera is a UVC
 webcam, so the depth-to-colour registration needs checking on the device
-first), a colour channel in the volume for coloured meshes, the frames
-recorded during a hand-held scan so the rebuild can re-fuse them, and the
-first scan with the owner's Astra Pro.
+first), the frames recorded during a hand-held scan so the rebuild can
+re-fuse them, and the first scan with the owner's Astra Pro.
 
 ### Phase 6: evaluation and offline rebuild
 

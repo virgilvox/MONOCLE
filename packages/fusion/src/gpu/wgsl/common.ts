@@ -8,12 +8,17 @@
  * them up, so pixel lookups use floor(x + 0.5) to match the CPU reference.
  */
 
+/**
+ * The camera a frame is fused from. `skip` is set by the GPU tracker when the
+ * frame must not be fused; `hasColour` says the frame's colour image is in
+ * the colour buffer, for a volume that keeps colour.
+ */
 export const CAMERA_STRUCT = /* wgsl */ `
 struct Camera {
   camFromWorld: mat4x4<f32>,
   worldFromCam: mat4x4<f32>,
   fx: f32, fy: f32, cx: f32, cy: f32,
-  width: u32, height: u32, pad0: u32, pad1: u32,
+  width: u32, height: u32, skip: u32, hasColour: u32,
 }`
 
 export const GRID_STRUCT = /* wgsl */ `

@@ -98,7 +98,6 @@ export class GpuTracker {
   private readonly levels: LevelGpu[] = []
   private score!: { begin: GPUBindGroup; accumulate: Pair<GPUBindGroup>; finish: GPUBindGroup }
   private queue: Promise<unknown> = Promise.resolve()
-  private readonly colour: GPUBuffer
   private readonly photo: GPUBuffer
   /** Which image set the next frame writes; the other holds the reference. */
   private current: 0 | 1 = 0
@@ -140,8 +139,6 @@ export class GpuTracker {
     this.state = this.buffer('track state', STATE_BYTES, U().STORAGE | U().COPY_SRC | U().COPY_DST)
     this.camOut = this.buffer('tracked camera', CAMERA_BYTES, U().STORAGE | U().COPY_SRC)
     this.staging = this.buffer('track readback', STATE_BYTES, U().MAP_READ | U().COPY_DST)
-    const { width, height } = link.camera
-    this.colour = this.buffer('track colour', width * height * 4, U().STORAGE | U().COPY_DST)
     this.photo = this.buffer('track photo', PHOTO_BYTES, U().UNIFORM | U().COPY_DST)
     this.build()
   }
@@ -153,12 +150,10 @@ export class GpuTracker {
    */
   fuseAt(raw: Uint16Array, pose: Mat4, colour?: Uint8Array | Uint8ClampedArray): Promise<void> {
     return this.serial(async () => {
-      this.checkColour(colour)
-      this.link.upload(raw, pose)
+      this.link.upload(raw, pose, colour)
       this.pending = colour
         ? meanBrightness(colour, this.link.camera.width, this.link.camera.height)
         : null
-      if (colour) this.writeColour(colour)
       const encoder = this.device.createCommandEncoder({ label: 'fuse first frame' })
       const pass = encoder.beginComputePass({ label: 'prepare' })
       this.link.encodePrepare(pass)
@@ -177,23 +172,6 @@ export class GpuTracker {
     })
   }
 
-  private checkColour(colour?: Uint8Array | Uint8ClampedArray): void {
-    const { width, height } = this.link.camera
-    if (colour && colour.length !== width * height * 4) {
-      throw new Error(`colour frame is ${colour.length} bytes, expected ${width}x${height} RGBA`)
-    }
-  }
-
-  private writeColour(colour: Uint8Array | Uint8ClampedArray): void {
-    this.device.queue.writeBuffer(
-      this.colour,
-      0,
-      colour.buffer as ArrayBuffer,
-      colour.byteOffset,
-      colour.byteLength,
-    )
-  }
-
   /**
    * Track a new frame starting from `initial` (camera to world), and fuse it
    * at the solved pose if it grades good and `fuse` is true. `colour`, if
@@ -208,11 +186,9 @@ export class GpuTracker {
   ): Promise<TrackOutcome> {
     return this.serial(async () => {
       const { width, height } = this.link.camera
-      this.checkColour(colour)
-      this.link.upload(raw, initial)
+      this.link.upload(raw, initial, colour)
       this.device.queue.writeBuffer(this.state, 0, packStateHead(initial, fuse))
       this.pending = colour ? meanBrightness(colour, width, height) : null
-      if (colour) this.writeColour(colour)
       this.writePhoto(this.pending !== null)
       const encoder = this.device.createCommandEncoder({ label: 'track frame' })
       const pass = encoder.beginComputePass({ label: 'prepare and track' })
@@ -462,7 +438,7 @@ export class GpuTracker {
         accumulate: accumulate(params, l),
         solve: bind('solve', [params, partials, this.state]),
         image: [0, 1].map((set) =>
-          bind('image', [imageParams, this.colour, depths[l], images[set][l]]),
+          bind('image', [imageParams, link.colourFrame, depths[l], images[set][l]]),
         ) as Pair<GPUBindGroup>,
         imageGroups: pixelGroups(ks[l]),
       })

@@ -69,6 +69,8 @@ export interface HandheldEngineOptions {
   camera: Intrinsics
   depth: DepthInput
   fuse: IntegrateOptions
+  /** Keep a colour per voxel: the stream sends colour this worker can decode. */
+  colour: boolean
 }
 
 /** What a hand-held scan needs from the GPU. */
@@ -289,6 +291,7 @@ export class HandheldHost {
         camera,
         depth,
         fuse: { ...DEFAULT_INTEGRATE_OPTIONS, truncation: preset.truncation },
+        colour: frame.colour !== undefined && this.deps.decodeColour !== undefined,
       })
       const session = new HandheldSession(engine.tracker, FIRST_POSE, camera, {
         ...DEFAULT_HANDHELD_OPTIONS,

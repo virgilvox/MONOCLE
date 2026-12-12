@@ -6,6 +6,11 @@
  *
  * `cellVertex` holds vertex index + 1 per cell (0 = none) and must be cleared
  * before the cell pass; `counters` [0] vertices, [1] triangles.
+ *
+ * The cell pass also colours each vertex from the colour volume: the mean of
+ * its cell's corners, weighted by how often each was seen, packed as
+ * pack4x8unorm with alpha 1, or 0 where no corner has colour. A volume that
+ * keeps no colour binds a one-word buffer, which reads as none.
  */
 
 import { GRID_STRUCT, MESH_STRUCT, VOXEL_FNS } from './common'
@@ -32,6 +37,22 @@ export const SURFACE_CELLS_WGSL = /* wgsl */ `
 ${HEADER}
 @group(0) @binding(5) var<storage, read_write> vertices: array<vec4<f32>>;
 @group(0) @binding(6) var<storage, read_write> vertexCell: array<u32>;
+@group(0) @binding(7) var<storage, read> colourVol: array<u32>;
+@group(0) @binding(8) var<storage, read_write> vertexColour: array<u32>;
+
+fn cellColour(g: vec3<u32>) -> u32 {
+  var rgb = vec3<f32>(0.0);
+  var seen = 0.0;
+  for (var k = 0u; k < 8u; k++) {
+    let index = voxelIndex(g + vec3<u32>(k & 1u, (k >> 1u) & 1u, k >> 2u));
+    if (index >= arrayLength(&colourVol)) { continue; }
+    let c = unpack4x8unorm(colourVol[index]);
+    rgb += c.xyz * c.w;
+    seen += c.w;
+  }
+  if (seen <= 0.0) { return 0u; }
+  return pack4x8unorm(vec4<f32>(rgb / seen, 1.0));
+}
 
 @compute @workgroup_size(4, 4, 4)
 fn main(@builtin(global_invocation_id) g: vec3<u32>) {
@@ -66,6 +87,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
   cellVertex[voxelIndex(g)] = index + 1u;
   vertices[index] = vec4<f32>(p, 1.0);
   vertexCell[index] = voxelIndex(g);
+  vertexColour[index] = cellColour(g);
 }`
 
 export const SURFACE_QUADS_WGSL = /* wgsl */ `

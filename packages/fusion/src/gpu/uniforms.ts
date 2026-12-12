@@ -16,7 +16,8 @@ import type { IntegrateOptions } from '../volume/tsdfVolume'
 /** struct Camera: camFromWorld, worldFromCam, fx fy cx cy, width height pad pad. */
 export const CAMERA_BYTES = 160
 
-export function packCamera(k: Intrinsics, pose: Mat4): ArrayBuffer {
+/** `hasColour`: the frame's colour is in the colour buffer (see `CAMERA_STRUCT`). */
+export function packCamera(k: Intrinsics, pose: Mat4, hasColour = false): ArrayBuffer {
   const buffer = new ArrayBuffer(CAMERA_BYTES)
   const f = new Float32Array(buffer)
   const u = new Uint32Array(buffer)
@@ -28,6 +29,7 @@ export function packCamera(k: Intrinsics, pose: Mat4): ArrayBuffer {
   f[35] = k.cy
   u[36] = k.width
   u[37] = k.height
+  u[39] = hasColour ? 1 : 0
   return buffer
 }
 
