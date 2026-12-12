@@ -39,7 +39,7 @@ export interface SavedSettings {
 }
 
 const SCANNERS: ScannerKind[] = ['webcam', 'ciclop', 'depth-camera']
-const CICLOP_MODES: CiclopMode[] = ['turntable', 'laser']
+const CICLOP_MODES: CiclopMode[] = ['turntable', 'laser', 'depth']
 const DEPTH_MODES: DepthCameraMode[] = ['live', 'import']
 const DEVICES: ReconstructDevice[] = ['auto', 'cpu', 'mps', 'cuda']
 const MOTIONS: CaptureMotion[] = ['camera', 'object']

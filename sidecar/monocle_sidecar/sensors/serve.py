@@ -1,7 +1,7 @@
 """The sensor helper: one process that owns a depth sensor and streams it.
 
     python -m monocle_sidecar.sensors.serve --sensor openni2 [--uri URI]
-    python -m monocle_sidecar.sensors.serve --sensor fake
+    python -m monocle_sidecar.sensors.serve --sensor fake [--scene turntable]
     python -m monocle_sidecar.sensors.serve --list
 
 Frames go to stdout in the format of :mod:`.wire`, written on their own
@@ -10,6 +10,10 @@ sensor drop frames. The helper stops when its
 stdin closes (the sidecar went away or asked it to stop), so it never outlives
 the process that started it. ``--list`` prints the connected sensors as JSON
 and exits.
+
+Lines on stdin are JSON commands about the frames to come. ``{"degrees": d}``
+is the turntable's angle: the simulated turntable turns its object to it, and
+a real sensor ignores it.
 
 The sensor runs here and not in the sidecar because OpenNI2 is native code
 that can crash, claims the device exclusively, changes the working directory
@@ -37,12 +41,12 @@ EXIT_GRACE_S = 3.0
 FIRST_FRAME_TIMEOUT_MS = 10_000
 
 
-def open_stream(sensor: str, uri: str | None) -> tuple[Any, Any, dict[str, Any]]:
+def open_stream(sensor: str, uri: str | None, scene: str | None = None) -> tuple[Any, Any, dict[str, Any]]:
     """``(runtime or None, stream, meta)`` for the named sensor."""
     if sensor == "fake":
         from .fake import FakeDepthStream
 
-        stream = FakeDepthStream()
+        stream = FakeDepthStream(scene=scene or "orbit")
         return None, stream, _meta(stream.name, stream.uri, stream)
     from .openni2 import OpenNI2
 
@@ -79,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="monocle_sidecar.sensors.serve")
     parser.add_argument("--sensor", choices=SENSORS, default="openni2")
     parser.add_argument("--uri")
+    parser.add_argument("--scene", choices=("turntable",), help="the simulated sensor's scene")
     parser.add_argument("--list", action="store_true")
     args = parser.parse_args(argv)
     out = sys.stdout.buffer
@@ -93,11 +98,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     stop = threading.Event()
-    threading.Thread(target=_stop_on_stdin_close, args=(stop,), daemon=True).start()
+    commands = Commands()
+    threading.Thread(target=_read_commands, args=(stop, commands), daemon=True).start()
     writer = QueuedWriter(out)
     runtime = stream = None
     try:
-        runtime, stream, meta = open_stream(args.sensor, args.uri)
+        runtime, stream, meta = open_stream(args.sensor, args.uri, args.scene)
+        commands.stream = stream
         writer.put(wire.encode_json(wire.META, meta))
         stream_frames(stream, writer, stop)
         return 0
@@ -118,10 +125,44 @@ def _meta(name: str, uri: str, stream: Any) -> dict[str, Any]:
     return {"name": name, "uri": uri, "width": stream.width, "height": stream.height, "k": stream.k.tolist()}
 
 
-def _stop_on_stdin_close(stop: threading.Event) -> None:
+class Commands:
+    """Applies stdin's JSON lines to the stream, once there is one."""
+
+    def __init__(self) -> None:
+        self._degrees: float | None = None
+        self._stream: Any = None
+
+    def apply(self, line: bytes) -> None:
+        try:
+            command = json.loads(line)
+        except ValueError:
+            return
+        degrees = command.get("degrees") if isinstance(command, dict) else None
+        if isinstance(degrees, (int, float)) and not isinstance(degrees, bool):
+            self._degrees = float(degrees)
+        self._push()
+
+    def _push(self) -> None:
+        set_angle = getattr(self.stream, "set_angle", None)
+        if set_angle is not None and self._degrees is not None:
+            set_angle(self._degrees)
+
+    @property
+    def stream(self) -> Any:
+        return self._stream
+
+    @stream.setter
+    def stream(self, value: Any) -> None:
+        # An angle told before the sensor opened still applies.
+        self._stream = value
+        self._push()
+
+
+def _read_commands(stop: threading.Event, commands: Commands) -> None:
+    """Apply each command line; stop when stdin closes."""
     try:
-        while sys.stdin.buffer.read(1024):
-            pass
+        for line in sys.stdin.buffer:
+            commands.apply(line)
     except (OSError, ValueError):
         pass
     stop.set()

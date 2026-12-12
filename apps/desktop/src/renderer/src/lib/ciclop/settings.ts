@@ -7,11 +7,15 @@
 
 import type { CiclopCalibration } from '@monoclejs/protocol'
 import { isRotation, type Rotation } from '../frameRotation'
+import type { DepthAxisCalibration } from './depthTurntable'
 import {
+  DEFAULT_DEPTH_VIEWS,
   DEFAULT_LASER_STEP,
   DEFAULT_VIEWS,
+  DEPTH_VIEW_CHOICES,
   LASER_STEPS,
   VIEW_CHOICES,
+  type DepthViewCount,
   type LaserStepDegrees,
   type ViewCount,
 } from './sequence'
@@ -44,6 +48,11 @@ export interface CiclopSettings {
   /** The camera rotation the calibration was made at (null: not recorded).
    * The calibration's camera and platform are in that image's frame. */
   calibrationRotation: Rotation | null
+  /** Stops in one turn with the depth camera. */
+  depthViews: DepthViewCount
+  /** The depth camera's turntable axis, from a board sweep; separate from the
+   * webcam's calibration, since the two cameras stand in different places. */
+  depthAxis: DepthAxisCalibration | null
 }
 
 export const DEFAULT_PATTERN: PatternSettings = {
@@ -62,6 +71,8 @@ export const DEFAULT_CICLOP_SETTINGS: CiclopSettings = {
   calibration: null,
   calibratedAt: null,
   calibrationRotation: null,
+  depthViews: DEFAULT_DEPTH_VIEWS,
+  depthAxis: null,
 }
 
 /**
@@ -109,6 +120,10 @@ export function decodeCiclopSettings(raw: string | null): CiclopSettings {
   if (LASER_CHOICES.includes(data.lasers as LaserChoice))
     settings.lasers = data.lasers as LaserChoice
   settings.pattern = decodePattern(data.pattern)
+  if (DEPTH_VIEW_CHOICES.includes(data.depthViews as DepthViewCount)) {
+    settings.depthViews = data.depthViews as DepthViewCount
+  }
+  if (looksLikeDepthAxis(data.depthAxis)) settings.depthAxis = data.depthAxis
   if (looksLikeCalibration(data.calibration)) {
     settings.calibration = data.calibration
     settings.calibratedAt = typeof data.calibratedAt === 'string' ? data.calibratedAt : null
@@ -152,5 +167,30 @@ export function looksLikeCalibration(value: unknown): value is CiclopCalibration
     data.platform !== null &&
     Array.isArray(data.lasers) &&
     data.lasers.length === 2
+  )
+}
+
+/** A saved depth-camera axis: finite numbers in the right shape. */
+export function looksLikeDepthAxis(value: unknown): value is DepthAxisCalibration {
+  if (typeof value !== 'object' || value === null) return false
+  const data = value as Record<string, unknown>
+  const vec3 = (v: unknown) =>
+    Array.isArray(v) &&
+    v.length === 3 &&
+    v.every((x) => typeof x === 'number' && Number.isFinite(x))
+  const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+  const sensor = data.sensor as Record<string, unknown> | null | undefined
+  return (
+    vec3(data.axis) &&
+    vec3(data.point) &&
+    (data.direction === 1 || data.direction === -1) &&
+    finite(data.rms) &&
+    finite(data.angleScale) &&
+    typeof data.calibratedAt === 'string' &&
+    typeof sensor === 'object' &&
+    sensor !== null &&
+    typeof sensor.name === 'string' &&
+    Number.isInteger(sensor.width) &&
+    Number.isInteger(sensor.height)
   )
 }

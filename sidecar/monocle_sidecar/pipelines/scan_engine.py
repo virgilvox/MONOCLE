@@ -154,7 +154,12 @@ def engine_kind(motion: str, frames_dir: Path, depth_model: str = DEFAULT_DEPTH_
     """The final engine for this capture: measured depth wins over models.
 
     The one place the choice is made, so the stage cache key and the engine
-    that runs always agree."""
+    that runs always agree. A surface already fused in the app (the depth
+    camera on the turntable) is finished as it is."""
+    from .given_mesh import has_given_mesh
+
+    if has_given_mesh(frames_dir):
+        return "given-mesh"
     if is_depth_capture(frames_dir):
         return "rgbd"
     if motion == "object" and is_turntable_capture(frames_dir):
@@ -247,6 +252,10 @@ def build_final_engine(
     """The engine the final scan runs (see :func:`engine_kind`). ``checkpoint``
     is the Depth Anything 3 size, for the DA3 engine only."""
     kind = engine_kind(motion, frames_dir, depth_model)
+    if kind == "given-mesh":
+        from .given_mesh import GivenMeshFusion
+
+        return GivenMeshFusion(frames_dir)
     if kind == "rgbd":
         return build_rgbd_engine(frames_dir, markerless)
     if kind == "turntable":

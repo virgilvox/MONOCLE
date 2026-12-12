@@ -6,6 +6,7 @@
 
 import { BrowserWindow, type WebContents } from 'electron'
 import { Channel } from '../../shared/ipc'
+import type { SimulatedScene } from '../../shared/sensorRelay'
 import { handleTrusted } from '../ipcGuard'
 import { assertUnderTmp } from '../paths'
 import type { SessionManager } from '../session'
@@ -20,7 +21,7 @@ const SIDECAR_RELEASE_MS = 8000
 
 export interface RelayIpcDeps {
   host: SensorRelayHost
-  launch(sensor: SensorSource, uri?: string): HelperLaunch
+  launch(sensor: SensorSource, uri?: string, scene?: SimulatedScene): HelperLaunch
   sessions: SessionManager
   supervisor: SidecarSupervisor
 }
@@ -45,7 +46,7 @@ export function registerSensorRelayIpc({ host, launch, sessions, supervisor }: R
     }
     const sender = event.sender
     const started = await host.start(
-      launch(request.sensor, request.uri),
+      launch(request.sensor, request.uri, request.scene),
       sender,
       recordDir,
       freeSensor,

@@ -50,8 +50,11 @@ try {
     const unsubscribe = window.api.sensorRelay.onEvent((event) => {
       if (event.kind !== 'stats') relayEvents.push(event)
     })
-    window.addEventListener('message', (event) => {
+    // The app hands this port to its fusion worker. Taking it first, in the
+    // capture phase, keeps the frames on this page for checksumming.
+    const claim = (event) => {
       if (event.source !== window || event.data?.type !== 'monocle:sensor-port') return
+      event.stopImmediatePropagation()
       const port = event.ports[0]
       port.onmessage = ({ data }) => {
         if (data.type === 'meta') meta = data.meta
@@ -72,7 +75,8 @@ try {
         sums[f.index] = sum
       }
       port.start()
-    })
+    }
+    window.addEventListener('message', claim, { capture: true })
     const sessionId = await window.api.session.begin()
     await window.api.sensorRelay.start({ sensor: 'fake', sessionId })
     await new Promise((resolve) => setTimeout(resolve, seconds * 1000))

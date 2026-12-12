@@ -1,7 +1,9 @@
 """A stand-in depth sensor for tests, screenshots, and work without hardware.
 
 It renders a small scene analytically (no Open3D): a tabletop plane, a back
-wall, and a sphere circling slowly as on a turntable. It then degrades the
+wall, and a sphere circling slowly as on a turntable; or, with
+``scene="turntable"``, a Ciclop-sized turntable whose object turns to the
+angle :meth:`FakeDepthStream.set_angle` gives (:mod:`.fake_turntable`). It then degrades the
 depth the way an Astra-class structured-light sensor does: no reading nearer
 than 0.6 m or past 8 m, noise growing with the square of distance, millimetre
 steps, and holes along depth edges. Same interface as
@@ -16,6 +18,8 @@ import time
 import numpy as np
 
 from .frames import DepthFrame, pinhole_from_fov
+
+SCENES = ("orbit", "turntable")
 
 # The Astra Pro's measured fields of view at 640x480, in radians.
 ASTRA_HFOV = 1.0226
@@ -49,7 +53,10 @@ class FakeDepthStream:
         paced: bool = True,
         seed: int = 0,
         turn_deg_per_s: float = 20.0,
+        scene: str = "orbit",
     ) -> None:
+        if scene not in SCENES:
+            raise ValueError(f"scene must be one of {', '.join(SCENES)}, got {scene!r}")
         self.width, self.height = width, height
         self.k = pinhole_from_fov(width, height, ASTRA_HFOV, ASTRA_VFOV)
         self._fps = fps
@@ -64,6 +71,12 @@ class FakeDepthStream:
         self._dy = (v - self.k[1, 2]) / self.k[1, 1]
         self._ray_len2 = self._dx * self._dx + self._dy * self._dy + 1.0
         self._background = _static_scene(self._dy)
+        self._degrees = 0.0
+        self._turntable = None
+        if scene == "turntable":
+            from .fake_turntable import TurntableScene
+
+            self._turntable = TurntableScene(self._dx, self._dy)
         rows, cols = NOISE_BANK_MARGIN
         self._noise = self._rng.standard_normal((height + rows, width + cols))
 
@@ -89,6 +102,10 @@ class FakeDepthStream:
         mm = np.round(z * 1000.0).astype(np.uint16)
         return _drop_edges(mm)
 
+    def set_angle(self, degrees: float) -> None:
+        """Turn the turntable scene's object to ``degrees``; other scenes ignore it."""
+        self._degrees = float(degrees)
+
     def close(self) -> None:
         pass
 
@@ -109,6 +126,8 @@ class FakeDepthStream:
             self._index = max(self._index, int((now - self._start) * self._fps))
 
     def _exact(self, t: float) -> np.ndarray:
+        if self._turntable is not None:
+            return self._turntable.depth(self._degrees)
         z = self._background.copy()
         # A 9 cm sphere circling 6 cm around a point 0.8 m out, resting near the table.
         angle = self._turn * t

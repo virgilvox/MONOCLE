@@ -4,13 +4,14 @@ import {
   box,
   cylinderY,
   lookAt,
+  plane,
   renderDepth,
   testCamera,
   turnedAboutY,
   union,
 } from '../testing/scenes'
 import { axisFromPlanes, CalibrationError } from './axisFromPlanes'
-import { calibrateFromSweep } from './boardSweep'
+import { boardFoot, calibrateFromSweep } from './boardSweep'
 import { fitPlane, ransacPlane, seededRandom } from './planes'
 
 const DEG = Math.PI / 180
@@ -110,21 +111,27 @@ describe('axis from planes', () => {
 })
 
 describe('calibration from a rendered board sweep', () => {
-  it('finds the axis from depth alone', () => {
+  /** Sweep a board on a platter and check the solved axis against the truth. */
+  function sweepAndCheck(below: 'nothing' | 'table') {
     const k = testCamera(320, 240)
     // A platter 10 cm in radius whose top is the plane y = 0.1 (up is -y),
     // with a 16 x 12 cm board standing on it 1 cm off the axis.
     const centre: [number, number, number] = [0, 0.1, 0.8]
     const platter = cylinderY([0, 0.105, 0.8], 0.1, 0.005)
     const board = box([0.01, 0.04, 0.8], [0.08, 0.06, 0.002])
+    // The table the scanner stands on, 3 cm below the platter top: near
+    // enough that the board's plane meets it within the search radius.
+    const parts = below === 'table' ? [platter, plane([0, -1, 0], -0.13)] : [platter]
     const camera = lookAt([0, -0.25, 0.15], [0, 0.04, 0.8])
     const degrees = [-60, -45, -30, -15, 0, 15, 30, 45, 60]
     const frames = degrees.map((deg) => ({
       degrees: deg,
-      depth: renderDepth(union(platter, turnedAboutY(board, centre, deg * DEG)), k, camera),
+      depth: renderDepth(union(...parts, turnedAboutY(board, centre, deg * DEG)), k, camera),
     }))
     const { calibration, used } = calibrateFromSweep(frames, k)
-    expect(used).toBe(degrees.length)
+    // The table can hide the board's lower edge at a steep angle; the app
+    // needs five views.
+    expect(used).toBeGreaterThanOrEqual(below === 'table' ? degrees.length - 1 : degrees.length)
 
     const toCamera = invertRigid(camera)
     const trueAxis = transformPoint(toCamera, [0, -1, 0]).map(
@@ -141,5 +148,35 @@ describe('calibration from a rendered board sweep', () => {
     expect(Math.abs(along)).toBeLessThan(0.004)
     expect(calibration.direction).toBe(1)
     expect(Math.abs(calibration.angleScale - 1)).toBeLessThan(0.02)
+  }
+
+  it('finds the axis from depth alone', () => sweepAndCheck('nothing'))
+
+  // The board's plane runs on below the platter and meets the table past its
+  // edge; the axis point must stay on the platter top, where the scan's crop
+  // is measured from.
+  it('keeps the axis point on the platter with a table below it', () => sweepAndCheck('table'))
+})
+
+describe("the board's foot", () => {
+  const up: Vec3 = [0, -1, 0]
+  /** Points on an upright board from height `from` to `to` (up is -y). */
+  const column = (from: number, to: number, step = 0.001): Vec3[] =>
+    Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => [
+      0,
+      -(from + i * step),
+      0.8,
+    ])
+
+  it('is the bottom of the board', () => {
+    const foot = boardFoot(column(0, 0.12), up, 0.01)
+    expect(-foot[1]).toBeLessThan(0.004)
+  })
+
+  it("leaves out where the board's plane meets the table below a gap", () => {
+    // The table 6 cm down, met along a line of 40 points past the platter's edge.
+    const table = column(-0.062, -0.058, 0.0001)
+    const foot = boardFoot([...column(0, 0.12), ...table], up, 0.01)
+    expect(Math.abs(-foot[1])).toBeLessThan(0.004)
   })
 })

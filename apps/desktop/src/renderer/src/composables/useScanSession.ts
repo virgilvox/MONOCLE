@@ -12,6 +12,7 @@ import { useCaptureLoop } from './useCaptureLoop'
 import type { CiclopRun } from './useCiclopRun'
 import type { DepthSensor } from './useDepthSensor'
 import type { MediaKind } from '../../../shared/ipc'
+import type { CiclopMode } from '../lib/methods'
 import { useCaptureStore } from '../stores/capture'
 import { useEngineStore } from '../stores/engine'
 
@@ -26,7 +27,7 @@ export interface ScanSessionOptions {
   startLive: () => void
   stopLive: () => void
   /** The Ciclop's runs, and which one the chosen method uses (null: none). */
-  ciclop?: { run: CiclopRun; mode: () => 'turntable' | 'laser' | null }
+  ciclop?: { run: CiclopRun; mode: () => CiclopMode | null }
   /** The capture size the scanner wants, when it is not the default. */
   cameraSize?: () => { width: number; height: number } | undefined
   /** The camera the scanner should use when none was picked, if any. */
@@ -65,7 +66,7 @@ export function createScanSession(options: ScanSessionOptions) {
       (capture.captureStrategy === 'synthetic' || capture.hasCapture),
   )
 
-  const ciclopMode = (): 'turntable' | 'laser' | null => options.ciclop?.mode() ?? null
+  const ciclopMode = (): CiclopMode | null => options.ciclop?.mode() ?? null
 
   async function startCamera(deviceId: string | undefined): Promise<void> {
     // A denial needs no check here: start then fails with NotAllowedError,
@@ -106,6 +107,12 @@ export function createScanSession(options: ScanSessionOptions) {
       void ciclopLaserScan()
       return
     }
+    if (ciclopMode() === 'depth') {
+      // Nor does the depth camera: only what stands over the platform is fused.
+      capture.skipEmptyScene()
+      void ciclopDepthScan()
+      return
+    }
     // A turn-the-object scan first captures the empty scene.
     if (!capture.needsEmptyScene) startCapturing()
   }
@@ -130,6 +137,13 @@ export function createScanSession(options: ScanSessionOptions) {
 
   async function ciclopLaserScan(): Promise<void> {
     await options.ciclop?.run.runLaserScan()
+    if (capture.scanning) await stopScan()
+  }
+
+  /** The depth camera on the turntable: fused stop by stop in the app, and
+   * the surface staged when the turn is done. */
+  async function ciclopDepthScan(): Promise<void> {
+    await options.ciclop?.run.runDepthTurntable()
     if (capture.scanning) await stopScan()
   }
 

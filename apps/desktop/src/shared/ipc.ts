@@ -124,7 +124,14 @@ export interface LiveReconstructRequest {
  * (one JSON file).
  */
 export type StagedKind =
-  'frame' | 'background' | 'laser' | 'calibration' | 'intrinsics' | 'turntable'
+  | 'frame'
+  | 'background'
+  | 'laser'
+  | 'calibration'
+  | 'intrinsics'
+  | 'turntable'
+  | 'fused-mesh'
+  | 'depth-turntable'
 
 /** Stage a single encoded keyframe into an active capture session. */
 export interface StageFrameRequest {

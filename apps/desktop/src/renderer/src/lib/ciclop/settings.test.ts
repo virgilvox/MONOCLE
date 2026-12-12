@@ -32,6 +32,18 @@ const calibration = {
   report: { poses: 40 },
 }
 
+function depthAxis() {
+  return {
+    axis: [0, -0.9, -0.43] as [number, number, number],
+    point: [0, 0.1, 0.72] as [number, number, number],
+    direction: 1 as const,
+    rms: 0.0008,
+    angleScale: 1.003,
+    sensor: { name: 'Astra Pro', width: 640, height: 480 },
+    calibratedAt: '2026-12-12T10:00:00.000Z',
+  }
+}
+
 describe('Ciclop settings', () => {
   it('round-trips every field', () => {
     const settings = {
@@ -44,6 +56,8 @@ describe('Ciclop settings', () => {
       calibration: calibration as never,
       calibratedAt: '2026-12-10T10:00:00.000Z',
       calibrationRotation: 90 as const,
+      depthViews: 180 as const,
+      depthAxis: depthAxis(),
     }
     expect(decodeCiclopSettings(encodeCiclopSettings(settings))).toEqual(settings)
   })
@@ -57,8 +71,12 @@ describe('Ciclop settings', () => {
       lasers: 'middle',
       pattern: { columns: 2, rows: 7, square: 'big' },
       calibration: { version: 1, source: 'guess' },
+      depthViews: 7,
+      depthAxis: { ...depthAxis(), point: [0, Number.NaN, 1] },
     })
     const settings = decodeCiclopSettings(raw)
+    expect(settings.depthViews).toBe(120)
+    expect(settings.depthAxis).toBeNull()
     expect(settings.rotation).toBe(90)
     expect(settings.laserStep).toBe(DEFAULT_CICLOP_SETTINGS.laserStep)
     expect(settings.lasers).toBe('both')

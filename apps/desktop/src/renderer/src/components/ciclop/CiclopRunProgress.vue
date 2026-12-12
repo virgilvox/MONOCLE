@@ -23,6 +23,10 @@ const label = computed(() => {
         : `Pattern view ${at}`
     case 'calibrate-platform':
       return run.done.value >= run.total.value ? 'Working out the calibration' : `Laser line ${at}`
+    case 'depth-turntable':
+      return run.done.value >= run.total.value ? 'Building the surface' : `Stop ${at}`
+    case 'calibrate-depth':
+      return run.done.value >= run.total.value ? 'Working out the axis' : `Board view ${at}`
     default:
       return ''
   }

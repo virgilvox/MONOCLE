@@ -237,7 +237,44 @@ The simulated sensor itself skipped 4 frames (0.04%) during stalls of up to
 170 ms; on its own at that load it skipped none in 10 s, with or without a
 reader. Rerun on an idle machine to close the check.
 
-### Phase 3: depth camera on the Ciclop (first user-facing result)
+### Phase 3: depth camera on the Ciclop (built; waiting on the owner's hardware)
+
+Built as "Depth camera on the turntable", a third Ciclop mode. What differs
+from the list below:
+
+- The final model is the worker's GPU surface, finished and exported by the
+  sidecar's walk recipe through the given-mesh engine
+  (`sidecar/monocle_sidecar/pipelines/given_mesh.py`). Frames are not
+  recorded during a scan, so there is nothing to re-fuse; an offline rebuild
+  from a recording belongs to phase 6.
+- The volume is the cylinder over the platform, 1.5 mm voxels, coarsened
+  until it fits 256^3. The truncation is four voxels and at least 1 cm.
+- The default is 120 stops (3 degrees); 60 and 180 are offered. Calibration
+  checks at least five board views, a steps-per-degree scale within 5 % of
+  one and an rms within 3 mm before it saves the axis.
+- Without WebGPU the worker fuses on the CPU reference, slower but the same
+  result; the scan record says which engine ran.
+- The slip warning is not built.
+- Calibration requires the board's plane to stand within 45 degrees of
+  upright, and takes the axis point at the bottom of the board's own run of
+  heights (`boardFoot`), so a table below the platter cannot pass for either.
+
+Measured on the simulated turntable (M1, WebGPU, 120 stops): fused surface
+within 0.36 mm median and 1.06 mm at the 95th percentile of the true shape,
+height within 1 mm. The exit test on the Astra Pro is still to run.
+
+Where the pieces live: `apps/desktop/src/renderer/src/workers/fusionWorker.ts`
+and `workers/fusion/fusionHost.ts` (the worker: median of five frames per
+stop, fuse, preview, calibrate, mesh), `lib/ciclop/depthTurntable.ts` (the
+calibration checks and the scan record), `composables/useCiclopRun.ts`
+(`calibrateDepth`, `runDepthTurntable`), `components/ciclop/CiclopDepth.vue`
+and `DepthFusionPreview.vue`. The relay passes each stop's angle to the sensor
+helper, and the simulated sensor's turntable scene
+(`sidecar/monocle_sidecar/sensors/fake_turntable.py`) turns its object to it.
+`apps/desktop/scripts/depth-turntable-e2e.mjs` runs the whole flow in the
+built app and measures the fused surface against the scene's exact shape.
+
+The plan as written:
 
 - Calibrate: stand any flat board on the platter; the app turns it from -60 to
   +60 degrees in 15 degree steps, keeping a median of five depth frames per

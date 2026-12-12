@@ -1,0 +1,160 @@
+"""A surface fused in the app (the depth camera on the turntable) goes through
+the walk recipe's finish and export without frames: pipelines/given_mesh.py."""
+
+from __future__ import annotations
+
+import json
+import struct
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from monocle_sidecar.backends.base import BackendConfig
+from monocle_sidecar.errors import InvalidParams
+from monocle_sidecar.pipelines.given_mesh import (
+    FUSED_MESH_FILE,
+    GivenMeshFusion,
+    RECORD_FILE,
+    has_given_mesh,
+    read_record,
+)
+from monocle_sidecar.pipelines.scan_engine import engine_kind
+
+
+def _rotation_y(degrees: float) -> np.ndarray:
+    a = np.radians(degrees)
+    pose = np.eye(4)
+    pose[0, 0], pose[0, 2], pose[2, 0], pose[2, 2] = np.cos(a), np.sin(a), -np.sin(a), np.cos(a)
+    return pose
+
+
+def _record(stops: list[dict] | None = None) -> dict:
+    return {
+        "version": 1,
+        "axis": {"axis": [0, -1, 0], "point": [0, 0.1, 0.7], "direction": 1},
+        "crop": {"radius": 0.1, "minHeight": 0.004, "maxHeight": 0.2},
+        "grid": {"origin": [-0.1, -0.1, 0.6], "voxelSize": 0.0015, "dims": [134, 134, 134]},
+        "engine": "gpu",
+        "framesPerStop": 5,
+        "stops": stops
+        if stops is not None
+        else [
+            {"degrees": d, "frames": [d, d + 1], "valid": 0.4, "fused": True, "pose": _rotation_y(d).tolist()}
+            for d in (0, 90, 180, 270)
+        ],
+    }
+
+
+def _ply(vertices: np.ndarray, faces: np.ndarray) -> bytes:
+    """Binary PLY as the app's encodePly writes it."""
+    header = (
+        "ply\nformat binary_little_endian 1.0\n"
+        f"element vertex {len(vertices)}\nproperty float x\nproperty float y\nproperty float z\n"
+        f"element face {len(faces)}\nproperty list uchar int vertex_indices\nend_header\n"
+    ).encode()
+    body = vertices.astype("<f4").tobytes()
+    body += b"".join(struct.pack("<B3i", 3, *face) for face in faces)
+    return header + body
+
+
+def _sphere(center=(0.0, 0.05, 0.7), radius=0.03) -> tuple[np.ndarray, np.ndarray]:
+    o3d = pytest.importorskip("open3d")
+    mesh = o3d.geometry.TriangleMesh.create_sphere(radius=radius, resolution=24)
+    mesh.translate(center)
+    return np.asarray(mesh.vertices), np.asarray(mesh.triangles)
+
+
+def _stage(folder: Path, vertices: np.ndarray, faces: np.ndarray, record: dict | None = None) -> None:
+    (folder / FUSED_MESH_FILE).write_bytes(_ply(vertices, faces))
+    (folder / RECORD_FILE).write_text(json.dumps(record or _record()), encoding="utf-8")
+
+
+def test_a_staged_mesh_is_finished_as_it_is(tmp_path):
+    assert not has_given_mesh(tmp_path)
+    (tmp_path / FUSED_MESH_FILE).write_bytes(b"ply\n")
+    assert has_given_mesh(tmp_path)
+    # It wins over the other engines, whatever the capture holds besides.
+    assert engine_kind("object", tmp_path) == "given-mesh"
+
+
+def test_the_record_must_carry_a_pose_for_every_stop(tmp_path):
+    with pytest.raises(InvalidParams, match="no depth-turntable.json"):
+        read_record(tmp_path)
+    (tmp_path / RECORD_FILE).write_text("{", encoding="utf-8")
+    with pytest.raises(InvalidParams, match="cannot be read"):
+        read_record(tmp_path)
+    (tmp_path / RECORD_FILE).write_text(json.dumps({**_record(), "version": 2}), encoding="utf-8")
+    with pytest.raises(InvalidParams, match="version 1"):
+        read_record(tmp_path)
+    (tmp_path / RECORD_FILE).write_text(json.dumps(_record(stops=[])), encoding="utf-8")
+    with pytest.raises(InvalidParams, match="no stops"):
+        read_record(tmp_path)
+    bad = _record()
+    bad["stops"][1]["pose"] = [[1, 0], [0, 1]]
+    (tmp_path / RECORD_FILE).write_text(json.dumps(bad), encoding="utf-8")
+    with pytest.raises(InvalidParams, match="4x4 pose"):
+        read_record(tmp_path)
+
+
+def test_each_stop_is_placed_at_the_inverse_of_its_recorded_pose(tmp_path):
+    stops = _record()["stops"]
+    stops[2]["valid"] = 0.01
+    (tmp_path / RECORD_FILE).write_text(json.dumps(_record(stops)), encoding="utf-8")
+    engine = GivenMeshFusion(tmp_path)
+    placed = engine.placed_poses
+    assert sorted(placed) == [0, 1, 2, 3]
+    for index, stop in enumerate(stops):
+        assert np.allclose(placed[index] @ np.asarray(stop["pose"]), np.eye(4))
+    assert engine.isolated
+    assert engine.warnings and "1 of 4 stops" in engine.warnings[0]
+
+
+def test_the_walk_recipe_finishes_and_exports_the_staged_surface(tmp_path):
+    pytest.importorskip("open3d")
+    from monocle_sidecar.backends.walkaround import WalkaroundBackend
+
+    frames = tmp_path / "frames"
+    out = tmp_path / "out"
+    frames.mkdir()
+    vertices, faces = _sphere()
+    _stage(frames, vertices, faces)
+    config = BackendConfig(
+        id="depth-anything-v2-walk",
+        label="walk",
+        module="monocle_sidecar.backends.walkaround:WalkaroundBackend",
+        license="Apache-2.0",
+        commercial_use=True,
+        mono=True,
+        multiview=True,
+        device="cpu",
+        dtype="fp16",
+    )
+    result = WalkaroundBackend(config).reconstruct(
+        {
+            "framesDir": str(frames),
+            "outputDir": str(out),
+            "cacheDir": str(tmp_path / "cache"),
+            "motion": "object",
+            "quality": "balanced",
+        },
+        lambda *_: None,
+        lambda: False,
+    )
+    assert result["triangleCount"] > 100
+    import open3d as o3d
+
+    mesh = o3d.io.read_triangle_mesh(result["meshPath"])
+    extent = np.ptp(np.asarray(mesh.vertices), axis=0)
+    # A 6 cm sphere stays a 6 cm sphere (exports are in millimetres):
+    # finishing neither cut nor rescaled it.
+    assert np.allclose(extent, 60.0, atol=6.0)
+
+
+def test_an_empty_staged_surface_says_where_to_look(tmp_path):
+    pytest.importorskip("open3d")
+    from monocle_sidecar.errors import EmptyResult
+
+    _stage(tmp_path, np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64))
+    with pytest.raises(EmptyResult, match="no surface over the platform"):
+        GivenMeshFusion(tmp_path).finish()

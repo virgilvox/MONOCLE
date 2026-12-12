@@ -201,6 +201,10 @@ describe('sensor relay requests', () => {
       sessionId: 's1',
     })
     expect(sensorRelayRequest({ sensor: 'fake', recordDir: '/etc' })).toEqual({ sensor: 'fake' })
+    expect(sensorRelayRequest({ sensor: 'fake', scene: 'turntable' })).toEqual({
+      sensor: 'fake',
+      scene: 'turntable',
+    })
   })
 
   it('rejects anything else', () => {
@@ -208,6 +212,8 @@ describe('sensor relay requests', () => {
     expect(() => sensorRelayRequest({ sensor: 'kinect' })).toThrow(/sensor must be/)
     expect(() => sensorRelayRequest({ sensor: 'fake', sessionId: 5 })).toThrow(/session id/)
     expect(() => sensorRelayRequest({ sensor: 'fake', sessionId: '' })).toThrow(/session id/)
+    expect(() => sensorRelayRequest({ sensor: 'openni2', scene: 'turntable' })).toThrow(/scene/)
+    expect(() => sensorRelayRequest({ sensor: 'fake', scene: 'orbit' })).toThrow(/scene/)
   })
 
   it('checks frame tags', () => {

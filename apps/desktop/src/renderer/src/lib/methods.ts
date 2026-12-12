@@ -17,8 +17,9 @@ import { TURNED_OBJECT_BACKEND } from './scanEngine'
 /** The hardware frames come from. */
 export type ScannerKind = 'webcam' | 'ciclop' | 'depth-camera'
 
-/** The two ways a Ciclop scans. */
-export type CiclopMode = 'turntable' | 'laser'
+/** The ways a Ciclop scans: its camera's outlines, its lasers, or a depth
+ * camera standing in front of it. */
+export type CiclopMode = 'turntable' | 'laser' | 'depth'
 
 /** The two ways a depth camera is used: a sensor plugged in, or a recording. */
 export type DepthCameraMode = 'live' | 'import'
@@ -29,6 +30,7 @@ export type MethodId =
   | 'snapshot'
   | 'ciclop-turntable'
   | 'ciclop-laser'
+  | 'ciclop-depth'
   | 'depth-live'
   | 'depth-import'
 
@@ -115,6 +117,15 @@ export const METHODS: MethodInfo[] = [
     needsDa3: false,
   },
   {
+    id: 'ciclop-depth',
+    scanner: 'ciclop',
+    label: 'Depth camera on the turntable',
+    description:
+      'An Orbbec Astra or another OpenNI2 sensor faces the turntable. The turntable turns the object in exact steps and the measured depth is fused at each, on the GPU. Needs a one-time calibration with a flat board.',
+    icon: 'lens',
+    needsDa3: false,
+  },
+  {
     id: 'depth-live',
     scanner: 'depth-camera',
     label: 'Live depth camera',
@@ -186,7 +197,9 @@ export function settingsFor(id: MethodId): MethodSettings {
     case 'snapshot':
       return { presetId: 'quick-depth', backendOverride: null, motionLock: null, backendLock: null }
     case 'ciclop-turntable':
-      // The walk recipe, which picks the turntable engine from the angle record.
+    case 'ciclop-depth':
+      // The walk recipe, which picks the turntable engine from the angle
+      // record, or for the depth camera finishes the mesh fused in the app.
       return {
         presetId: 'object-scan',
         backendOverride: null,
@@ -222,6 +235,18 @@ export function settingsFor(id: MethodId): MethodSettings {
   }
 }
 
+/** The method each Ciclop mode runs, and the way back. */
+export const CICLOP_METHODS: Record<CiclopMode, MethodId> = {
+  turntable: 'ciclop-turntable',
+  laser: 'ciclop-laser',
+  depth: 'ciclop-depth',
+}
+
+export function ciclopModeOf(id: MethodId): CiclopMode | null {
+  const found = Object.entries(CICLOP_METHODS).find(([, method]) => method === id)
+  return found ? (found[0] as CiclopMode) : null
+}
+
 /** What the scan settings amount to, as a method. */
 export interface MethodFacts {
   scanner: ScannerKind
@@ -232,9 +257,7 @@ export interface MethodFacts {
 }
 
 export function currentMethod(facts: MethodFacts): MethodId {
-  if (facts.scanner === 'ciclop') {
-    return facts.ciclopMode === 'laser' ? 'ciclop-laser' : 'ciclop-turntable'
-  }
+  if (facts.scanner === 'ciclop') return CICLOP_METHODS[facts.ciclopMode]
   if (facts.scanner === 'depth-camera') {
     return facts.depthMode === 'live' ? 'depth-live' : 'depth-import'
   }

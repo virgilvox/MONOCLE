@@ -2,6 +2,8 @@ import type { DepthModel } from '@monoclejs/protocol'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import {
+  CICLOP_METHODS,
+  ciclopModeOf,
   currentMethod,
   methodInfo,
   settingsFor,
@@ -54,8 +56,7 @@ export const useSetupStore = defineStore('setup', () => {
     if (capture.scanning) return
     scanner.value = kind
     if (kind === 'webcam') chooseMethod('object')
-    else if (kind === 'ciclop')
-      chooseMethod(ciclopMode.value === 'laser' ? 'ciclop-laser' : 'ciclop-turntable')
+    else if (kind === 'ciclop') chooseMethod(CICLOP_METHODS[ciclopMode.value])
     else chooseMethod(depthMode.value === 'import' ? 'depth-import' : 'depth-live')
   }
 
@@ -64,8 +65,7 @@ export const useSetupStore = defineStore('setup', () => {
     if (capture.scanning) return
     const info = methodInfo(id)
     scanner.value = info.scanner
-    if (id === 'ciclop-laser') ciclopMode.value = 'laser'
-    if (id === 'ciclop-turntable') ciclopMode.value = 'turntable'
+    ciclopMode.value = ciclopModeOf(id) ?? ciclopMode.value
     if (id === 'depth-live') depthMode.value = 'live'
     if (id === 'depth-import') depthMode.value = 'import'
     const settings = settingsFor(id)

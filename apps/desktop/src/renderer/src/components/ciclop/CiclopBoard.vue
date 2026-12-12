@@ -10,8 +10,12 @@ import { injectCiclopRun } from '../../composables/useCiclopRun'
 import type { Rotation } from '../../lib/frameRotation'
 import type { LaserIndex } from '../../lib/ciclop/protocol'
 import { useCiclopStore } from '../../stores/ciclop'
+import { useSetupStore } from '../../stores/setup'
 
 const ciclop = useCiclopStore()
+const setup = useSetupStore()
+// A depth camera has no use for the lasers or the webcam's mounting.
+const depthMode = computed(() => setup.activeCiclopMode === 'depth')
 const run = injectCiclopRun()
 // A software board, to try the flow without hardware: in development builds,
 // or anywhere with localStorage['monocle.ciclop.simulate'] set to '1'.
@@ -107,7 +111,7 @@ const LASERS: { index: LaserIndex; label: string }[] = [
             </button>
           </div>
         </div>
-        <div class="lasers">
+        <div v-if="!depthMode" class="lasers">
           <button
             v-for="laser in LASERS"
             :key="laser.index"
@@ -122,7 +126,7 @@ const LASERS: { index: LaserIndex; label: string }[] = [
         </div>
       </template>
 
-      <div class="field">
+      <div v-if="!depthMode" class="field">
         <span class="small faint">Camera mounting</span>
         <Segmented
           label="Camera mounting"

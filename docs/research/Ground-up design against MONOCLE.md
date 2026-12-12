@@ -195,3 +195,9 @@ track on fr1/teddy in a 2026 re-run.
 7. The whitened hybrid tracker with plane handling, on the GPU (2.3, phase 5),
    then the re-registration pass (2.5).
 8. Colour (2.9), then depth completion (2.10).
+
+Progress (2026-12-12): the GPU core now runs in the app's fusion worker,
+and its first use is item 5's turntable scan with the motor angle as the
+pose (FUSION-PLAN phase 3, measured on the simulated turntable). Item 1's
+other half, fusing solved poses from imports and recordings in the same
+worker, is next.

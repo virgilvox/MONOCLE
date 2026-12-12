@@ -173,6 +173,9 @@ export const useCaptureStore = defineStore('capture', () => {
     stageLaserStep: session.stageLaserStep,
     stageIntrinsics: session.stageIntrinsics,
     stageTurntable: session.stageTurntable,
+    stageFusedMesh: session.stageFusedMesh,
+    stageDepthTurntable: session.stageDepthTurntable,
+    fusedMeshStaged: session.fusedMeshStaged,
 
     // Reconstruct job and result.
     reconstructing: outcome.reconstructing,

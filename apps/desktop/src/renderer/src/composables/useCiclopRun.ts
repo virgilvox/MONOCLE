@@ -8,17 +8,35 @@
  *   stripe is found here and only it is staged.
  * - calibrate: the Horus chessboard sweep, or the lasers' lines across the
  *   empty platform; staged to a session of its own and sent to the sidecar.
+ * - depth-turntable: a depth camera faces the platform; at each stop the
+ *   fusion worker fuses the median of a few depth frames at the motor angle,
+ *   and the mesh it ends with is staged (docs/FUSION-PLAN.md, phase 3).
+ * - calibrate-depth: a flat board turned through a sweep, seen by the depth
+ *   camera, gives the turntable axis in the depth camera's frame.
  *
  * Every run parks the scanner (lasers off, motor off) however it ends.
  */
 
+import { encodePly } from '@monoclejs/fusion'
 import type { CiclopCalibration } from '@monoclejs/protocol'
 import { computed, inject, provide, ref, type InjectionKey } from 'vue'
+import {
+  axisOf,
+  calibrationFits,
+  calibrationProblem,
+  type DepthAxisCalibration,
+  depthAxisFrom,
+  DEPTH_CROP,
+  depthTurntableRecord,
+  DEPTH_VOXEL,
+  FRAMES_PER_STOP,
+} from '../lib/ciclop/depthTurntable'
 import { ciclopIntrinsics } from '../lib/ciclop/intrinsics'
 import { humanCalibrationError, unwrapIpcError } from '../lib/errors'
 import type { LaserIndex } from '../lib/ciclop/protocol'
 import {
   calibrationStops,
+  depthSweepStops,
   emptyPlatformStops,
   laserStops,
   turntableStops,
@@ -32,11 +50,19 @@ import {
   SCAN_STRIPE,
   type StripeOptions,
 } from '../lib/ciclop/stripe'
+import type { StopResult } from '../workers/fusion/protocol'
 import { useCaptureStore } from '../stores/capture'
 import { useCiclopStore } from '../stores/ciclop'
 import { encodeBitmapToPng } from './useFrameEncoder'
+import type { SensorRelay } from './useSensorRelay'
 
-export type CiclopRunKind = 'turntable' | 'laser' | 'calibrate-pattern' | 'calibrate-platform'
+export type CiclopRunKind =
+  | 'turntable'
+  | 'laser'
+  | 'depth-turntable'
+  | 'calibrate-pattern'
+  | 'calibrate-platform'
+  | 'calibrate-depth'
 
 // After a move, wait for the platform (and anything on it) to stop swaying
 // and for the camera to deliver a frame taken after it stopped.
@@ -49,6 +75,8 @@ const LASER_SETTLE_MS = 180
 export interface CiclopRunOptions {
   /** The current camera frame, turned upright. */
   grab: () => Promise<ImageBitmap | null>
+  /** The depth camera's stream and the fusion worker behind it. */
+  relay?: SensorRelay
 }
 
 interface Pixels {
@@ -221,6 +249,127 @@ export function useCiclopRun(options: CiclopRunOptions) {
     }
   }
 
+  /** The relay, streaming; otherwise says what to do and returns null. */
+  function streamingRelay(): SensorRelay | null {
+    const relay = options.relay
+    if (relay?.status.value === 'streaming') return relay
+    error.value = 'Start the depth camera first.'
+    return null
+  }
+
+  /**
+   * Tell the relay the platform's angle (it tags the frames with it, and the
+   * simulated sensor turns its object to it), then let the platform settle.
+   */
+  async function settleAt(relay: SensorRelay, degrees: number): Promise<void> {
+    await relay.setTags({ degrees })
+    await sleep(VIEW_SETTLE_MS)
+  }
+
+  /**
+   * Find the turntable's axis with the depth camera: a flat board stands on
+   * the platform facing the camera and is turned through a sweep. Saved with
+   * the scanner's settings when it is good. Resolves to the saved axis.
+   */
+  async function calibrateDepth(): Promise<DepthAxisCalibration | null> {
+    lastKind.value = 'calibrate-depth'
+    const relay = streamingRelay()
+    if (!relay) return null
+    const stops = depthSweepStops()
+    await relay.fusion.call('startSweep', {})
+    const ok = await run(
+      'calibrate-depth',
+      stops,
+      async (stop) => {
+        await settleAt(relay, stop.angle)
+        await relay.fusion.call('capture', {
+          degrees: stop.angle,
+          frames: FRAMES_PER_STOP,
+          fuse: false,
+        })
+      },
+      () => ciclop.moveTo(0),
+    )
+    if (!ok) return null
+    running.value = 'calibrate-depth'
+    try {
+      const result = await relay.fusion.call('calibrate', {})
+      const problem = calibrationProblem(result, stops.length)
+      const sensor = relay.meta.value
+      if (problem || !sensor) {
+        error.value = problem ?? 'The depth camera stopped during the calibration.'
+        return null
+      }
+      const saved = depthAxisFrom(result, sensor, new Date())
+      ciclop.setDepthAxis(saved)
+      return saved
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : String(cause)
+      return null
+    } finally {
+      running.value = null
+    }
+  }
+
+  /**
+   * A turntable scan with the depth camera into the open capture session: a
+   * stop every few degrees, each fused at its motor angle on the GPU, then
+   * the fused surface is staged with the record of its stops. Resolves true
+   * when every stop was fused and the mesh staged.
+   */
+  async function runDepthTurntable(): Promise<boolean> {
+    lastKind.value = 'depth-turntable'
+    error.value = null
+    const relay = streamingRelay()
+    if (!relay) return false
+    const saved = ciclop.settings.depthAxis
+    if (!saved || !calibrationFits(saved, relay.meta.value)) {
+      error.value = saved
+        ? 'The turntable was calibrated with another depth camera or image size. Calibrate again.'
+        : 'Calibrate the turntable for the depth camera first.'
+      return false
+    }
+    const axis = axisOf(saved)
+    let begun
+    try {
+      begun = await relay.fusion.call('begin', { axis, crop: DEPTH_CROP, voxel: DEPTH_VOXEL })
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : String(cause)
+      return false
+    }
+    const fused: StopResult[] = []
+    try {
+      return await run(
+        'depth-turntable',
+        turntableStops(ciclop.settings.depthViews),
+        async (stop) => {
+          await settleAt(relay, stop.angle)
+          fused.push(
+            await relay.fusion.call('capture', {
+              degrees: stop.angle,
+              frames: FRAMES_PER_STOP,
+              fuse: true,
+            }),
+          )
+        },
+        async () => {
+          const mesh = await relay.fusion.call('mesh', {})
+          if (mesh.indices.length === 0) {
+            throw new Error(
+              "Nothing was fused inside the turntable's cylinder. Check that the object stands " +
+                "near the middle of the platform, in the depth camera's view, at least 0.6 m away.",
+            )
+          }
+          await capture.stageFusedMesh(encodePly(mesh))
+          const record = depthTurntableRecord(axis, DEPTH_CROP, begun.grid, begun.engine, fused)
+          await capture.stageDepthTurntable(json(record))
+        },
+      )
+    } finally {
+      void relay.fusion.call('end', {}).catch(() => undefined)
+    }
+  }
+
   /**
    * At one stop: the laser-off frame, then each laser's stripe. Returns the
    * step's JSON body, and the laser-off frame as a PNG when asked for.
@@ -279,8 +428,10 @@ export function useCiclopRun(options: CiclopRunOptions) {
     cancel,
     runTurntable,
     runLaserScan,
+    runDepthTurntable,
     calibrateWithPattern,
     calibrateOnEmptyPlatform,
+    calibrateDepth,
   }
 }
 

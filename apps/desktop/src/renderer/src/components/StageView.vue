@@ -9,6 +9,7 @@ import type { CaptureMotion, ReconstructOutput } from '@monoclejs/protocol'
 import { ref } from 'vue'
 import CameraView from './CameraView.vue'
 import CaptureHud from './CaptureHud.vue'
+import DepthFusionPreview from './ciclop/DepthFusionPreview.vue'
 import Icon from './Icon.vue'
 import LiveDepthView from './LiveDepthView.vue'
 import MeshViewer from './MeshViewer.vue'
@@ -28,6 +29,8 @@ defineProps<{
   rotation?: Rotation
   /** The capture is driven by a scanner, so the hand-held guidance is moot. */
   driven?: boolean
+  /** The depth camera on the turntable: its view replaces the camera's. */
+  depthTurntable?: boolean
   scanning: boolean
   strategy: CaptureStrategy
   staged: number
@@ -57,7 +60,9 @@ defineExpose({ grab: async () => (await cameraView.value?.grab()) ?? null })
   <div class="stage">
     <div id="stage-panel" class="stage-body" role="tabpanel" :aria-labelledby="`stage-tab-${view}`">
       <div v-show="view === 'camera'" class="layer">
+        <DepthFusionPreview v-if="depthTurntable" />
         <CameraView
+          v-else
           ref="cameraView"
           :stream="stream"
           :active="cameraActive"

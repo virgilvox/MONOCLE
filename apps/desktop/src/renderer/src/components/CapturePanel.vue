@@ -6,6 +6,7 @@
  */
 import { computed } from 'vue'
 import CiclopBoard from './ciclop/CiclopBoard.vue'
+import CiclopDepth from './ciclop/CiclopDepth.vue'
 import CiclopRunProgress from './ciclop/CiclopRunProgress.vue'
 import CiclopScan from './ciclop/CiclopScan.vue'
 import DepthSensorPanel from './depth/DepthSensorPanel.vue'
@@ -53,6 +54,7 @@ const enough = computed(
 const captured = computed(() => !capture.scanning && capture.frameCount > 0)
 const scanTitle = computed(() => {
   if (ciclopMode.value === 'laser') return 'Laser scan'
+  if (ciclopMode.value === 'depth') return 'Turntable scan with the depth camera'
   if (setup.liveDepthCamera) return 'Scanning with the depth camera'
   return turning.value ? 'Turning the object' : 'Moving the camera'
 })
@@ -64,7 +66,7 @@ const scanTitle = computed(() => {
     <template v-if="!capture.scanning">
       <MethodLine />
       <DeviceSelect
-        v-if="!depthImport"
+        v-if="!depthImport && ciclopMode !== 'depth'"
         :devices="camera.devices.value"
         :active-device-id="camera.activeDeviceId.value"
         :active="cameraActive"
@@ -76,7 +78,8 @@ const scanTitle = computed(() => {
 
       <template v-if="ciclopMode">
         <CiclopBoard />
-        <CiclopScan :mode="ciclopMode" :camera-active="cameraActive" />
+        <CiclopDepth v-if="ciclopMode === 'depth'" />
+        <CiclopScan v-else :mode="ciclopMode" :camera-active="cameraActive" />
       </template>
 
       <DepthSensorPanel v-else-if="setup.liveDepthCamera" :camera-active="cameraActive" />
@@ -141,7 +144,7 @@ const scanTitle = computed(() => {
           {{ camera.error.value }} Finish the scan to keep the frames taken so far.
         </p>
         <ScanPhases
-          v-if="turning && ciclopMode !== 'laser'"
+          v-if="turning && ciclopMode !== 'laser' && ciclopMode !== 'depth'"
           :on-turntable="ciclopMode === 'turntable'"
           :phase="capture.needsEmptyScene ? 'empty' : capture.needsPlacement ? 'place' : 'turn'"
         />

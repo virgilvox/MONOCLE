@@ -4,10 +4,19 @@
  * 5 Hz preview stream for scans that fuse live (docs/FUSION-PLAN.md).
  *
  * Main hands the frames port to the page as a window message; this hands it
- * on to the worker, so frames never touch the page's main thread.
+ * on to the worker, so frames never touch the page's main thread. `fusion`
+ * makes calls into the worker (begin a scan, fuse a stop, mesh it).
  */
 
-import { getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
+import {
+  getCurrentScope,
+  inject,
+  type InjectionKey,
+  onScopeDispose,
+  provide,
+  ref,
+  shallowRef,
+} from 'vue'
 import {
   type FrameTags,
   type RecordingSummary,
@@ -19,14 +28,15 @@ import {
 } from '../../../shared/sensorRelay'
 import type { FrameStreamStats } from '../lib/frameStream'
 import { humanDeviceError } from '../lib/errors'
-import type { FusionWorkerReport, FusionWorkerRequest } from '../workers/fusionWorker'
+import { FusionClient } from '../lib/fusionClient'
+import type { FusionReport, FusionRequest } from '../workers/fusion/protocol'
 
 export type SensorRelayStatus = 'idle' | 'starting' | 'streaming' | 'stopping'
 
 /** The parts of a Worker this uses, so tests can stand one in. */
 export interface WorkerLike {
-  postMessage(message: FusionWorkerRequest, transfer: Transferable[]): void
-  onmessage: ((event: MessageEvent<FusionWorkerReport>) => void) | null
+  postMessage(message: FusionRequest, transfer: Transferable[]): void
+  onmessage: ((event: MessageEvent<FusionReport>) => void) | null
   terminate(): void
 }
 
@@ -47,13 +57,15 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
   const recording = shallowRef<RecordingSummary | null>(null)
   const error = ref<string | null>(null)
   let worker: WorkerLike | null = null
+  const fusion = new FusionClient((message, transfer = []) =>
+    ensureWorker().postMessage(message, transfer),
+  )
 
   const onWindowMessage = (event: MessageEvent): void => {
     if (event.source !== window || event.data?.type !== SENSOR_PORT_MESSAGE) return
     const port = event.ports[0]
     if (!port) return
-    worker ??= startWorker()
-    worker.postMessage({ type: 'port', port }, [port])
+    ensureWorker().postMessage({ type: 'port', port }, [port])
   }
   window.addEventListener('message', onWindowMessage)
 
@@ -73,11 +85,14 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
   })
   if (getCurrentScope()) onScopeDispose(dispose)
 
-  function startWorker(): WorkerLike {
+  function ensureWorker(): WorkerLike {
+    if (worker) return worker
     const created = createWorker()
     created.onmessage = (event) => {
       if (event.data.type === 'stats') workerStats.value = event.data.stats
+      else fusion.take(event.data)
     }
+    worker = created
     return created
   }
 
@@ -124,9 +139,34 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
     void stop()
     worker?.terminate()
     worker = null
+    fusion.failAll('The fusion worker was closed.')
   }
 
-  return { status, meta, relayStats, workerStats, recording, error, start, stop, setTags, dispose }
+  return {
+    status,
+    meta,
+    relayStats,
+    workerStats,
+    recording,
+    error,
+    fusion,
+    start,
+    stop,
+    setTags,
+    dispose,
+  }
 }
 
 export type SensorRelay = ReturnType<typeof useSensorRelay>
+
+const KEY: InjectionKey<SensorRelay> = Symbol('sensor-relay')
+
+export function provideSensorRelay(relay: SensorRelay): void {
+  provide(KEY, relay)
+}
+
+export function injectSensorRelay(): SensorRelay {
+  const relay = inject(KEY)
+  if (!relay) throw new Error('injectSensorRelay needs a relay provided by App.vue')
+  return relay
+}

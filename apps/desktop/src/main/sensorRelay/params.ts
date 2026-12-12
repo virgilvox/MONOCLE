@@ -7,14 +7,18 @@ import { depthStreamParams } from '../depthParams'
  */
 export function sensorRelayRequest(request: unknown): SensorRelayStartRequest {
   const { sensor, uri } = depthStreamParams(request)
-  const { sessionId } = request as Record<string, unknown>
+  const { sessionId, scene } = request as Record<string, unknown>
   if (sessionId !== undefined && (typeof sessionId !== 'string' || sessionId.length === 0)) {
     throw new Error('sensor relay session id must be a string')
+  }
+  if (scene !== undefined && (scene !== 'turntable' || sensor !== 'fake')) {
+    throw new Error('only the simulated sensor takes a scene, and it knows only turntable')
   }
   return {
     sensor,
     ...(uri === undefined ? {} : { uri }),
     ...(sessionId === undefined ? {} : { sessionId: sessionId as string }),
+    ...(scene === undefined ? {} : { scene }),
   }
 }
 

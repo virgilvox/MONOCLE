@@ -28,8 +28,13 @@ const launch = { command: 'unused', args: [], cwd: '.', env: {} }
 class ScriptedHelper extends EventEmitter {
   log = ''
   stopped = false
+  /** What the relay told the helper on its stdin. */
+  told: Record<string, unknown>[] = []
   async stop(): Promise<void> {
     this.stopped = true
+  }
+  tell(command: Record<string, unknown>): void {
+    this.told.push(command)
   }
   send(message: WireMessage): void {
     this.emit('message', message)
@@ -95,6 +100,8 @@ describe('sensor relay', () => {
     await relay.stop()
 
     expect(helper.stopped).toBe(true)
+    // The angle goes to the helper too: the simulated turntable follows it.
+    expect(helper.told).toEqual([{ degrees: 15 }])
     expect(sunk.map((f) => f.index)).toEqual([0, 1, 4])
     const stopped = events.find((e) => e.kind === 'stopped')
     if (stopped?.kind !== 'stopped') throw new Error('no stopped event')
@@ -203,5 +210,39 @@ describe.skipIf(!hasPython)('sensor relay with the simulated sensor', () => {
       expect(sent).toBeDefined()
       expect(Buffer.from(png.data.buffer).equals(Buffer.from(sent!.buffer))).toBe(true)
     }
+  }, 40_000)
+})
+
+describe.skipIf(!hasPython)('the simulated turntable', () => {
+  it('turns its object to the angle the relay passes on', async () => {
+    const frames: DepthFrameMessage[] = []
+    const relay = new SensorRelay({
+      launch: helperLaunch(python, sidecarDir, 'fake', undefined, process.env, 'turntable'),
+      sink: (f) => frames.push(f),
+      onEvent: () => {},
+      statsIntervalMs: 60_000,
+    })
+    relay.start()
+    const waitFor = async (count: number) => {
+      const started = Date.now()
+      while (frames.length < count && Date.now() - started < 20_000)
+        await new Promise((r) => setTimeout(r, 20))
+    }
+    relay.setTags({ degrees: 0 })
+    await waitFor(10)
+    const atZero = frames[frames.length - 1]!.depth
+    relay.setTags({ degrees: 90 })
+    const seen = frames.length
+    await waitFor(seen + 10)
+    const atNinety = frames[frames.length - 1]!.depth
+    await relay.stop()
+
+    // The object's face toward the camera changed: many pixels moved by
+    // centimetres, far beyond the sensor's noise.
+    let moved = 0
+    for (let i = 0; i < atZero.length; i++) {
+      if (atZero[i]! > 0 && atNinety[i]! > 0 && Math.abs(atZero[i]! - atNinety[i]!) > 15) moved++
+    }
+    expect(moved).toBeGreaterThan(2000)
   }, 40_000)
 })

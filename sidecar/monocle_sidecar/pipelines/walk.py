@@ -163,6 +163,15 @@ def _fuse_params(
     from .scan_engine import engine_kind, mask_source, rgbd_pose_source
 
     kind = engine_kind(motion, frames_dir, depth_model)
+    if kind == "given-mesh":
+        from .given_mesh import FUSED_MESH_FILE, RECORD_FILE
+
+        folder = Path(frames_dir)
+        return {
+            "engine": kind,
+            "mesh": hash_file(folder / FUSED_MESH_FILE),
+            "record": hash_file(folder / RECORD_FILE),
+        }
     if kind == "rgbd":
         # Measured depth: no depth model and no masks are involved. Raises
         # NoPoses before any work when there is no way to place the frames.

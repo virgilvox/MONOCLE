@@ -24,6 +24,7 @@ import { useLiveReconstruction } from './composables/useLiveReconstruction'
 import { useMachineProfile } from './composables/useMachineProfile'
 import { usePersistedSettings } from './composables/usePersistedSettings'
 import { createScanSession, provideScanSession } from './composables/useScanSession'
+import { provideSensorRelay, useSensorRelay } from './composables/useSensorRelay'
 import { useStageTabs } from './composables/useStageTabs'
 import { useWorkflowSteps } from './composables/useWorkflowSteps'
 import { objectScanDetail } from './lib/scanEngine'
@@ -51,7 +52,11 @@ const { stageView, stageTabsEl, selectTab, tabDisabled, onTabsKeydown } = useSta
 const setup = useSetupStore()
 const ciclop = useCiclopStore()
 const grab = async () => (await stage.value?.grab()) ?? null
-const ciclopRun = useCiclopRun({ grab })
+// The depth camera through the relay, into the fusion worker: the depth
+// camera on the turntable fuses there (docs/FUSION-PLAN.md, phase 3).
+const sensorRelay = useSensorRelay()
+provideSensorRelay(sensorRelay)
+const ciclopRun = useCiclopRun({ grab, relay: sensorRelay })
 provideCiclopRun(ciclopRun)
 // The depth sensor's stream outlives its panel, which unmounts during a scan.
 const depthSensor = useDepthSensor()
@@ -100,6 +105,14 @@ watch(
   () => setup.liveDepthCamera,
   (live) => {
     if (!live) void depthSensor.stop()
+  },
+)
+
+// Leaving the depth camera on the turntable stops the relay's stream.
+watch(
+  () => setup.activeCiclopMode === 'depth',
+  (depthTurntable) => {
+    if (!depthTurntable) void sensorRelay.stop()
   },
 )
 
@@ -196,6 +209,7 @@ onBeforeUnmount(() => session.dispose())
         :camera-active="camera.active.value"
         :rotation="cameraRotation"
         :driven="setup.activeCiclopMode !== null"
+        :depth-turntable="setup.activeCiclopMode === 'depth'"
         :scanning="capture.scanning"
         :strategy="capture.captureStrategy"
         :staged="capture.frameCount || capture.laserStepCount"

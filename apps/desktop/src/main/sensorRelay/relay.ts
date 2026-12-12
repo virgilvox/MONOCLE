@@ -81,10 +81,12 @@ export class SensorRelay {
 
   /**
    * Tags for the frames that arrive from now on, written into the recording
-   * (the turntable angle, for instance). Pass `{}` to clear them.
+   * (the turntable angle, for instance), and passed on to the helper. Pass
+   * `{}` to clear them.
    */
   setTags(tags: FrameTags): void {
     this.tags = { ...tags }
+    if (tags.degrees !== undefined) this.helper?.tell({ degrees: tags.degrees })
   }
 
   /** Stop the helper, finish the recording, and report once. Safe to call twice. */

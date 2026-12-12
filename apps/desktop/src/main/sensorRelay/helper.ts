@@ -8,6 +8,7 @@
 
 import { type ChildProcess, spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
+import type { SimulatedScene } from '../../shared/sensorRelay'
 import { interpreterLaunch, type PythonResolution } from '../python'
 import { WireDecoder, type WireMessage } from './wire'
 
@@ -27,10 +28,12 @@ export function helperLaunch(
   sensor: SensorSource,
   uri: string | undefined,
   env: NodeJS.ProcessEnv,
+  scene?: SimulatedScene,
 ): HelperLaunch {
   const launch = interpreterLaunch(python.source, env)
   const args = [...launch.args, '-m', 'monocle_sidecar.sensors.serve', '--sensor', sensor]
   if (uri) args.push('--uri', uri)
+  if (scene) args.push('--scene', scene)
   // A plain copy: process.env is an exotic object that structured clone (the
   // utility process's postMessage) refuses.
   return { command: python.path, args, cwd: sidecarDir, env: { ...launch.env } }
@@ -81,6 +84,16 @@ export class SensorHelper extends EventEmitter<SensorHelperEvents> {
   /** The tail of the helper's stderr, for a report when it fails. */
   get log(): string {
     return this.stderr
+  }
+
+  /**
+   * Tell the helper something about the frames to come, as one JSON line on
+   * its stdin: `{ degrees }`, the turntable's angle, which the simulated
+   * sensor turns its object to. A real sensor's helper ignores it.
+   */
+  tell(command: Record<string, unknown>): void {
+    if (this.exited || !this.child.stdin?.writable) return
+    this.child.stdin.write(`${JSON.stringify(command)}\n`)
   }
 
   /** Ask the helper to stop by closing its stdin; kill it after `graceMs`. */

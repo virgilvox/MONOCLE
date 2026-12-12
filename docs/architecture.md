@@ -104,14 +104,39 @@ sensor helper (Python) --stdout, wire.py format--> relay (utilityProcess)
   (`sensors/queued_writer.py`), so a reader that pauses briefly costs no
   frames. Frames lost before the relay show as gaps in the sensor's frame
   numbers, which the relay and the worker both count.
-- The page uses it through `useSensorRelay`; `workers/fusionWorker.ts` keeps
-  the stream's books (`lib/frameStream.ts`) and is where the GPU fusion
-  engine runs next.
+- The page uses it through `useSensorRelay` (created once in `App.vue` and
+  provided to the components). `workers/fusionWorker.ts` keeps the stream's
+  books (`lib/frameStream.ts`) and runs the fusion engine from
+  `@monoclejs/fusion`: WebGPU when the adapter allows, the CPU reference
+  otherwise. The page calls into it through `lib/fusionClient.ts`; the calls
+  and reports are typed in `workers/fusion/protocol.ts`, and
+  `workers/fusion/fusionHost.ts` holds the logic (a median of five frames per
+  turntable stop, fuse at the motor angle, calibrate, mesh) with no worker or
+  GPU in it, so it runs under vitest.
+- Frame tags (`setTags`) go into the recording and down the helper's stdin as
+  JSON lines. The simulated sensor's turntable scene
+  (`sensors/fake_turntable.py`) turns its object to the `degrees` tag, so the
+  depth turntable scan runs without hardware.
 - A sensor opens for one process, so starting the relay stops the sidecar's
   depth stream and the reverse.
 
 `apps/desktop/scripts/relay-soak.mjs` streams the simulated sensor through
 the built app and checks the rate, losses, and the recording.
+`apps/desktop/scripts/depth-turntable-e2e.mjs` runs a whole depth turntable
+scan in the built app on a simulated board and sensor, and measures the fused
+surface against the scene's exact shape.
+
+### Depth camera on the turntable
+
+The Ciclop's third mode puts a depth camera where its webcam was. The
+calibration sweep turns a flat board from -60 to +60 degrees and solves the
+turntable axis in the depth camera's frame; the axis is saved with the
+scanner settings. A scan steps the turntable, waits for it to settle, and
+fuses a median of five frames at each stop at the pose given by the motor
+angle (no pose is estimated from depth). The worker's surface is staged as
+`fused-mesh.ply` with `depth-turntable.json` (the axis, crop, grid, engine
+and each stop's pose); the sidecar finds them (`pipelines/given_mesh.py`)
+and runs the walk recipe's finish and export on that surface.
 
 ## Inference split (hybrid)
 

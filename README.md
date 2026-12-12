@@ -33,8 +33,9 @@ in place:
   placement) is a further optional download, licensed CC BY-NC 4.0 for
   non-commercial use only; the default Base model is Apache 2.0.
 - A bq Ciclop laser scanner (or clone) over USB: classic laser scans with
-  calibration, or turntable scans carved from the object's outline at each
-  known angle.
+  calibration, turntable scans carved from the object's outline at each
+  known angle, or a depth camera facing the turntable, fused on the GPU at
+  each known angle.
 - Depth cameras: live scans from an Orbbec Astra Pro (OpenNI2, built
   separately for now) and imports of recordings (iPhone LiDAR via Stray
   Scanner, TUM, ETH3D), fused from measured depth with no model.
@@ -178,7 +179,7 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
 - **Ciclop 3D scanner.** Plug in the board by USB and press Connect; the
   scanner's camera is picked under Camera like any other. The panel turns
   the table, tests each laser, and says how the camera is mounted (on its
-  side on a stock Ciclop). Two modes:
+  side on a stock Ciclop). Three modes:
   - **Turntable**: the lasers stay off, the table turns the object in 24,
     36, or 48 exact steps with a frame at each, and the shape is carved from
     the object's outline in every view at its known angle. No model and no
@@ -191,11 +192,20 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
     with the printed chessboard (camera, platform, and lasers) or on the
     empty platform (lasers only); until then a stock Ciclop's measurements
     are used and the result says so. Scan in a dim room.
+  - **Depth camera on the turntable**: an Orbbec Astra or another OpenNI2
+    sensor stands 0.6 to 0.8 m from the platform in place of the webcam.
+    Calibrate once with a flat board (a hardback book) standing on the
+    platform; the table turns it through nine stops and the turntable's
+    axis is worked out from them. A scan then turns the object in 60, 120 or
+    180 steps and fuses the measured depth at each known angle, on the GPU
+    (or the CPU without WebGPU), with the surface growing in the viewport.
+    No model and no camera tracking: the motor angle places every view.
 
   MONOCLE talks to the Horus firmware the board ships with (0.2, 115200
   baud); nothing is flashed. The turntable mode has scanned on a real Ciclop;
   the laser mode has been checked against a simulated board and synthetic
-  scans only.
+  scans only, and the depth camera mode against a simulated board and a
+  simulated depth sensor (`apps/desktop/scripts/depth-turntable-e2e.mjs`).
 
 - **Depth camera.** Import a Stray Scanner export (iPhone with LiDAR) or a
   TUM or ETH3D RGB-D folder, or scan live with an Orbbec Astra Pro through

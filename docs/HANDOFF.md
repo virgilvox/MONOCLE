@@ -41,6 +41,47 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
+### Depth camera on the turntable, end to end (2026-12-12)
+
+The GPU fusion core is now on the app's scan path. FUSION-PLAN phase 3 is
+built as a third Ciclop mode, "Depth camera on the turntable": the owner's
+Astra Pro faces the Ciclop's platform, the turntable turns the object, and
+each stop is fused at the motor angle in the page's fusion worker (WebGPU,
+or the CPU reference without it), with the surface growing in the viewport.
+The sidecar then finishes and exports that surface through the walk recipe
+(the given-mesh engine). Details and file map: FUSION-PLAN phase 3, and
+architecture.md, "Depth camera on the turntable".
+
+- Calibration: a flat board on the platform, nine stops from -60 to +60
+  degrees, axis solved by `calibrateFromSweep`; refused unless at least five
+  views were usable, steps per degree are within 5 % and the fit is within
+  3 mm. Saved with the scanner settings and tied to the sensor and its image
+  size.
+- Without hardware: the simulated sensor has a turntable scene (a box with a
+  ball on top) that turns to each stop's angle, which the relay now passes
+  down the helper's stdin. `localStorage['monocle.depth.simulate'] = '1'`
+  shows "Use a simulated depth camera" in a packaged build.
+- `apps/desktop/scripts/depth-turntable-e2e.mjs` drives the whole flow in the
+  built app and measures the fused surface against the scene's exact shape.
+  On the M1 at 120 stops: calibration 7 s, scan 76 s, fused on WebGPU,
+  surface error median 0.36 mm and 95th percentile 1.06 mm, height 185.7 mm
+  against 185, model built and exported in about a second.
+- Two calibration bugs it found, both of which would have hit real hardware:
+  the board search could take a table seen from above for the board (it now
+  requires an upright plane), and the axis point could land where the
+  board's plane meets the table below the platter, which moved the crop
+  cylinder down and cut the top off the object (the foot is now the bottom
+  of the board's own run of heights, `boardFoot`).
+- After a scan the viewport keeps the fused surface until the capture is
+  cleared; the board panel hides the lasers and camera mounting in this mode.
+- The relay soak now claims the frame port before the app does: the app
+  creates its relay at startup and would otherwise take the frames.
+
+Needs the owner's hardware: a scan on the Astra Pro and the Ciclop, and the
+plan's exit test (a sphere of known diameter within 1 mm of its radius).
+Not built: the slip warning, and an offline re-fuse of a recorded scan
+(phase 6).
+
 ### Public recordings, pose sources and DA3 (2026-12-11, later)
 
 Every scan mode was run on public recordings (`scripts/public-data/`), and

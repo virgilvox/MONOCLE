@@ -30,6 +30,19 @@ function events(helper: SensorHelper) {
 }
 
 describe('SensorHelper', () => {
+  it('tells the helper about the frames to come, one JSON line on its stdin', async () => {
+    const helper = new SensorHelper(
+      nodeLaunch(
+        "process.stdin.once('data', (d) => process.exit(JSON.parse(String(d).split('\\n')[0]).degrees))",
+      ),
+    )
+    const { exited } = events(helper)
+    helper.tell({ degrees: 42 })
+    expect(await exited).toBe(42)
+    // Told after it is gone: nothing to write to, and no error.
+    helper.tell({ degrees: 1 })
+  })
+
   it('reports exit when the interpreter cannot be started', async () => {
     const helper = new SensorHelper({
       command: '/no/such/python',

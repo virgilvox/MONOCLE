@@ -9,6 +9,7 @@ import { defineStore } from 'pinia'
 import { computed, markRaw, reactive, ref, shallowRef, watch } from 'vue'
 import type { SerialPortOption } from '../../../shared/ipc'
 import { BoardError, CiclopBoard, DEFAULT_TIMING, type LineTransport } from '../lib/ciclop/board'
+import type { DepthAxisCalibration } from '../lib/ciclop/depthTurntable'
 import { FakeHorus } from '../lib/ciclop/fakeHorus'
 import type { LaserIndex } from '../lib/ciclop/protocol'
 import {
@@ -233,6 +234,11 @@ export const useCiclopStore = defineStore('ciclop', () => {
     settings.calibrationRotation = calibration ? settings.rotation : null
   }
 
+  /** Keep (or forget) the depth camera's turntable axis. */
+  function setDepthAxis(axis: DepthAxisCalibration | null): void {
+    settings.depthAxis = axis
+  }
+
   return {
     status,
     firmware,
@@ -261,6 +267,7 @@ export const useCiclopStore = defineStore('ciclop', () => {
     jog,
     toggleLaser,
     setCalibration,
+    setDepthAxis,
     plainCalibration,
   }
 })

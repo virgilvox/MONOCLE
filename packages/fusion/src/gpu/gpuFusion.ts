@@ -343,8 +343,16 @@ export class GpuFusion implements FusionBackend {
     this.device.queue.submit([encoder.finish()])
 
     const count = new Uint32Array(await this.read(counters, 16))
-    const vertexCount = Math.min(count[0], maxVertices)
-    const triangleCount = Math.min(count[1], maxTriangles)
+    if (count[0] > maxVertices || count[1] > maxTriangles) {
+      // A cut-short mesh has holes and triangles naming vertices it lost.
+      for (const buffer of [meshUniform, vertices, vertexCell, triangles]) buffer.destroy()
+      throw new Error(
+        `the surface needs ${count[0]} vertices and ${count[1]} triangles, ` +
+          `more than the ${maxVertices} and ${maxTriangles} reserved`,
+      )
+    }
+    const vertexCount = count[0]
+    const triangleCount = count[1]
     const [v, t] = await Promise.all([
       this.read(vertices, Math.max(16, vertexCount * 16)),
       this.read(triangles, Math.max(12, triangleCount * 12)),

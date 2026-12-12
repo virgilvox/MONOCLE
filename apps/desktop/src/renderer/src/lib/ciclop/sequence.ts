@@ -18,6 +18,15 @@ export const LASER_STEPS = [
 export type LaserStepDegrees = (typeof LASER_STEPS)[number]['degrees']
 export const DEFAULT_LASER_STEP: LaserStepDegrees = 0.9
 
+/**
+ * Views for the depth camera on the turntable. Each stop fuses measured
+ * depth, so more stops cost only time and fill more of the surface; 120 is a
+ * stop every 3 degrees, about a minute and a half on the board's timings.
+ */
+export const DEPTH_VIEW_CHOICES = [60, 120, 180] as const
+export type DepthViewCount = (typeof DEPTH_VIEW_CHOICES)[number]
+export const DEFAULT_DEPTH_VIEWS: DepthViewCount = 120
+
 export interface Stop {
   angle: number
   /** Fire the lasers here (a laser scan, or the middle of a calibration). */
@@ -70,4 +79,18 @@ function evenly(step: number, count: number): number[] {
 
 function round(value: number): number {
   return Math.round(value * 1000) / 1000
+}
+
+/**
+ * The depth camera's calibration sweep: a flat board standing on the
+ * platform turns from -60 to +60 degrees in 15 degree steps
+ * (docs/FUSION-PLAN.md, phase 3). Past 60 degrees the board is too oblique
+ * for the sensor to read well.
+ */
+export function depthSweepStops(halfRange = 60, step = 15): Stop[] {
+  const stops: Stop[] = []
+  for (let angle = -halfRange; angle <= halfRange + 1e-9; angle += step) {
+    stops.push({ angle: round(angle), lasers: false })
+  }
+  return stops
 }

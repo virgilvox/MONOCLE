@@ -29,7 +29,9 @@ export interface DepthFrameMessage {
   depth: Uint16Array
 }
 
-/** Per-frame facts known outside the sensor, written into the recording. */
+/** Per-frame facts known outside the sensor, written into the recording.
+ * The helper is told them too: the simulated sensor's turntable follows the
+ * angle. */
 export interface FrameTags {
   /** The turntable's angle in degrees while the frame was taken. */
   degrees?: number
@@ -64,10 +66,16 @@ export type RelayEvent =
   | { kind: 'error'; message: string }
   | { kind: 'stopped'; stats: RelayStats; recording: RecordingSummary | null }
 
+/** What the simulated sensor shows: a turntable turns its object to the
+ * angle in the frame tags, so the depth turntable runs without hardware. */
+export type SimulatedScene = 'turntable'
+
 /** What the renderer asks for when it starts the relay. */
 export interface SensorRelayStartRequest {
   sensor: 'openni2' | 'fake'
   uri?: string
+  /** For the simulated sensor only; its default scene otherwise. */
+  scene?: SimulatedScene
   /** Record every frame into this capture session's folder. */
   sessionId?: string
 }

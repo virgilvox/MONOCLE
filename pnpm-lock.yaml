@@ -38,6 +38,9 @@ importers:
       '@lucide/vue':
         specifier: ^1.24.0
         version: 1.24.0(vue@3.5.39(typescript@5.9.3))
+      '@monoclejs/fusion':
+        specifier: workspace:*
+        version: link:../../packages/fusion
       '@monoclejs/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -53,6 +56,9 @@ importers:
       '@vitejs/plugin-vue':
         specifier: ^5.2.0
         version: 5.2.4(vite@6.4.3(@types/node@22.20.1))(vue@3.5.39(typescript@5.9.3))
+      '@webgpu/types':
+        specifier: ^0.1.71
+        version: 0.1.71
       electron:
         specifier: ^33.2.0
         version: 33.4.11

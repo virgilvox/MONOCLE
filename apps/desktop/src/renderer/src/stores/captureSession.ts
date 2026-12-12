@@ -16,6 +16,8 @@ export function useCaptureSession() {
   const laserStepCount = ref(0)
   // Empty-scene images staged for a turn-the-object scan.
   const backgroundCount = ref(0)
+  // A surface fused in the app (the depth camera on the turntable) is staged.
+  const fusedMeshStaged = ref(false)
   // The user skipped the empty scene (the object was already in place). The
   // sidecar then masks the object with a model instead of the difference.
   const emptySceneSkipped = ref(false)
@@ -43,8 +45,11 @@ export function useCaptureSession() {
       !objectPlaced.value,
   )
 
-  /** True when something was captured to reconstruct: frames, or laser steps. */
-  const hasCapture = computed(() => frameCount.value > 0 || laserStepCount.value > 0)
+  /** True when something was captured to reconstruct: frames, laser steps,
+   * or a surface fused in the app. */
+  const hasCapture = computed(
+    () => frameCount.value > 0 || laserStepCount.value > 0 || fusedMeshStaged.value,
+  )
 
   /** Go on without the empty scene. Only while it is being asked for. The
    * object is already in place, so capture can start right away. */
@@ -65,6 +70,7 @@ export function useCaptureSession() {
     frameCount.value = frames
     laserStepCount.value = 0
     backgroundCount.value = 0
+    fusedMeshStaged.value = false
     emptySceneSkipped.value = false
     objectPlaced.value = false
     sessionMotion.value = motion
@@ -137,10 +143,26 @@ export function useCaptureSession() {
     await window.api.session.stageFrame({ sessionId: id, data: json, kind: 'turntable' })
   }
 
+  /** Stage the surface the fusion worker built, as binary PLY in metres. */
+  async function stageFusedMesh(ply: Uint8Array): Promise<void> {
+    const id = sessionId.value
+    if (!id) return
+    await window.api.session.stageFrame({ sessionId: id, data: ply, kind: 'fused-mesh' })
+    fusedMeshStaged.value = true
+  }
+
+  /** Stage a depth turntable scan's record: its axis, volume and stops. */
+  async function stageDepthTurntable(json: Uint8Array): Promise<void> {
+    const id = sessionId.value
+    if (!id) return
+    await window.api.session.stageFrame({ sessionId: id, data: json, kind: 'depth-turntable' })
+  }
+
   return {
     sessionMotion,
     frameCount,
     laserStepCount,
+    fusedMeshStaged,
     backgroundCount,
     scanning,
     sessionId,
@@ -158,5 +180,7 @@ export function useCaptureSession() {
     stageLaserStep,
     stageIntrinsics,
     stageTurntable,
+    stageFusedMesh,
+    stageDepthTurntable,
   }
 }

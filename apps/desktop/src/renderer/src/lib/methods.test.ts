@@ -18,6 +18,9 @@ describe('currentMethod', () => {
 
   it('names the Ciclop mode and the depth camera import', () => {
     expect(currentMethod({ ...webcam, scanner: 'ciclop' })).toBe('ciclop-turntable')
+    expect(currentMethod({ ...webcam, scanner: 'ciclop', ciclopMode: 'depth' })).toBe(
+      'ciclop-depth',
+    )
     expect(currentMethod({ ...webcam, scanner: 'ciclop', ciclopMode: 'laser' })).toBe(
       'ciclop-laser',
     )
@@ -60,7 +63,11 @@ describe('settingsFor', () => {
 
 describe('methodsFor and methodSummary', () => {
   it('offers each scanner only its own methods', () => {
-    expect(methodsFor('ciclop').map((m) => m.id)).toEqual(['ciclop-turntable', 'ciclop-laser'])
+    expect(methodsFor('ciclop').map((m) => m.id)).toEqual([
+      'ciclop-turntable',
+      'ciclop-laser',
+      'ciclop-depth',
+    ])
     expect(methodsFor('depth-camera').map((m) => m.id)).toEqual(['depth-live', 'depth-import'])
   })
 

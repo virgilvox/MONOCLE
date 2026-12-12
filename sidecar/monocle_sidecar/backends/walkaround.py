@@ -95,8 +95,12 @@ class WalkaroundBackend(Backend):
         out_dir.mkdir(parents=True, exist_ok=True)
 
         notify("progress", {"stage": "load", "ratio": 0.0, "message": "reading frames"})
-        frame_paths = require_frames(frames_dir)
-        if len(frame_paths) < 2:
+        from ..pipelines.given_mesh import has_given_mesh
+
+        # A surface fused in the app comes without frames: only finishing is left.
+        given = has_given_mesh(frames_dir) and self._estimator is None
+        frame_paths = [] if given else require_frames(frames_dir)
+        if not given and len(frame_paths) < 2:
             raise TooFewFrames(
                 "walk-around needs at least 2 captured frames; capture a short "
                 "sweep with the camera or the object moving."

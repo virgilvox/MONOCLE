@@ -12,6 +12,7 @@ import {
   utilityProcess,
 } from 'electron'
 import { Channel } from '../shared/ipc'
+import type { SimulatedScene } from '../shared/sensorRelay'
 import { Da3Pack } from './da3/pack'
 import { registerIpc } from './ipc'
 import { installPermissionHandler } from './permissions'
@@ -116,8 +117,8 @@ const relayHost = new SensorRelayHost(
   },
   Channel.EventSensorPort,
 )
-const relayLaunch = (sensor: SensorSource, uri?: string) =>
-  helperLaunch(python, sidecarDir, sensor, uri, process.env)
+const relayLaunch = (sensor: SensorSource, uri?: string, scene?: SimulatedScene) =>
+  helperLaunch(python, sidecarDir, sensor, uri, process.env, scene)
 
 app.whenReady().then(() => {
   registerAppProtocol()
