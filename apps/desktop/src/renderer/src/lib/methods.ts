@@ -119,7 +119,7 @@ export const METHODS: MethodInfo[] = [
     scanner: 'depth-camera',
     label: 'Live depth camera',
     description:
-      'Measured depth from a sensor plugged in, such as the Orbbec Astra Pro. No model guesses the shape.',
+      'Measured depth from a sensor plugged in, such as the Orbbec Astra Pro. No model guesses the shape. Held in the hand, it needs Markerless tracking (experimental) in Settings.',
     icon: 'lens',
     needsDa3: false,
   },
@@ -127,7 +127,8 @@ export const METHODS: MethodInfo[] = [
     id: 'depth-import',
     scanner: 'depth-camera',
     label: 'Import a recording',
-    description: 'A Stray Scanner recording from an iPhone with LiDAR, or a TUM or ETH3D folder.',
+    description:
+      'A Stray Scanner recording from an iPhone with LiDAR, placed where the phone tracked itself, or a TUM or ETH3D folder (needs Markerless tracking in Settings).',
     icon: 'reveal',
     needsDa3: false,
   },

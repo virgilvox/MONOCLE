@@ -57,6 +57,8 @@ const api: MonocleApi = {
     install: () => ipcRenderer.invoke(Channel.Da3Install),
     cancel: () => ipcRenderer.invoke(Channel.Da3Cancel),
     remove: () => ipcRenderer.invoke(Channel.Da3Remove),
+    installLarge: () => ipcRenderer.invoke(Channel.Da3InstallLarge),
+    removeLarge: () => ipcRenderer.invoke(Channel.Da3RemoveLarge),
     onState: (listener) => subscribe<Da3Status>(Channel.EventDa3State, listener),
     onProgress: (listener) => subscribe<Da3Progress>(Channel.EventDa3Progress, listener),
   },

@@ -61,6 +61,9 @@ describe('humanReconstructError', () => {
     expect(humanReconstructError('[out-of-memory] MPS backend out of memory')).toMatch(
       /more memory than the GPU/i,
     )
+    expect(humanReconstructError('[no-poses] no camera poses')).toMatch(
+      /Markerless tracking \(experimental\) in Settings/,
+    )
   })
 
   it('falls back to the message for kinds without specific guidance', () => {

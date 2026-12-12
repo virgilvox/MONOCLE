@@ -206,7 +206,9 @@ def test_a_depth_camera_capture_runs_the_rgbd_engine(tmp_path, monkeypatch):
     # Measured depth wins whatever moved and whatever models are installed.
     monkeypatch.setenv(scan_engine.ENGINE_ENV, "da3")
     assert scan_engine.engine_kind("object", tmp_path) == "rgbd"
-    assert walk._fuse_params("camera", tmp_path, "auto") == {"engine": "rgbd"}
+    # Without device poses the frames can only be placed by markerless
+    # tracking, which is the user's to turn on; the key names the source.
+    assert walk._fuse_params("camera", tmp_path, "auto", markerless=True) == {"engine": "rgbd", "poses": "markerless"}
     # The depth is part of what the fuse stage is keyed on.
     assert len(walk._input_hashes([], tmp_path)) == 2  # one depth file + intrinsics
 
@@ -223,3 +225,82 @@ def test_forcing_the_rgbd_engine_without_depth_is_refused(tmp_path, monkeypatch)
         walk._fuse_params("camera", tmp_path, "auto")
     with pytest.raises(InvalidParams):
         scan_engine.build_final_engine("camera", tmp_path, None)
+
+
+def _depth_session(folder, poses):
+    from monocle_sidecar.rgbd.session import RgbdFrame, SessionWriter
+
+    k = np.array([[30.0, 0, 16], [0, 30.0, 12], [0, 0, 1]])
+    writer = SessionWriter(folder, "test")
+    for pose in poses:
+        writer.add(RgbdFrame(np.zeros((24, 32, 3), np.uint8), np.full((24, 32), 0.5, np.float32), k, pose))
+
+
+def test_a_depth_recording_without_poses_needs_markerless_tracking(tmp_path):
+    from monocle_sidecar.errors import NoPoses
+    from monocle_sidecar.pipelines import walk
+
+    _depth_session(tmp_path, [None, None])
+    # Refused before any work, by the cache key, with the fix in the message.
+    with pytest.raises(NoPoses, match="Markerless tracking"):
+        walk._fuse_params("camera", tmp_path, "auto")
+    with pytest.raises(NoPoses):
+        scan_engine.build_final_engine("camera", tmp_path, None)
+    with pytest.raises(NoPoses):
+        scan_engine.build_engine("camera", tmp_path, None)
+
+
+def test_markerless_tracking_picks_the_fragment_engine_and_a_live_preview(tmp_path):
+    pytest.importorskip("open3d")
+    from monocle_sidecar.rgbd.fragments import FragmentScanFusion
+    from monocle_sidecar.rgbd.scan import RgbdScanFusion
+
+    _depth_session(tmp_path, [None, None])
+    assert isinstance(scan_engine.build_final_engine("camera", tmp_path, None, markerless=True), FragmentScanFusion)
+    # The fragment engine places nothing until it finishes, so the preview
+    # runs the tracker that places frames as they come.
+    assert isinstance(scan_engine.build_engine("camera", tmp_path, None, markerless=True), RgbdScanFusion)
+
+
+def test_device_poses_are_the_default_and_need_no_tracking(tmp_path):
+    pytest.importorskip("open3d")
+    from monocle_sidecar.pipelines import walk
+    from monocle_sidecar.rgbd.device_poses import DevicePoseFusion
+
+    _depth_session(tmp_path, [np.eye(4), np.eye(4)])
+    assert walk._fuse_params("camera", tmp_path, "auto") == {"engine": "rgbd", "poses": "device"}
+    for markerless in (False, True):
+        final = scan_engine.build_final_engine("camera", tmp_path, None, markerless=markerless)
+        live = scan_engine.build_engine("camera", tmp_path, None, markerless=markerless)
+        assert isinstance(final, DevicePoseFusion) and isinstance(live, DevicePoseFusion)
+
+
+def test_markerless_must_be_a_boolean():
+    assert scan_engine.require_markerless({}) is False
+    assert scan_engine.require_markerless({"markerless": True}) is True
+    with pytest.raises(InvalidParams, match="markerless"):
+        scan_engine.require_markerless({"markerless": "yes"})
+
+
+def test_the_da3_size_is_part_of_the_fuse_key(tmp_path, monkeypatch):
+    from monocle_sidecar.models.depth import da3_runtime
+    from monocle_sidecar.pipelines import walk
+
+    monkeypatch.delenv("MONOCLE_DA3_CKPT", raising=False)
+    monkeypatch.delenv(da3_runtime.LARGE_CKPT_ENV, raising=False)
+    monkeypatch.setenv(scan_engine.ENGINE_ENV, "da3")
+    base = walk._fuse_params("camera", tmp_path, "da3")
+    large = walk._fuse_params("camera", tmp_path, "da3", checkpoint="large")
+    assert base["da3_checkpoint"] == "depth-anything/DA3-BASE"
+    assert large["da3_checkpoint"] == "depth-anything/DA3-LARGE-1.1"
+
+
+def test_the_frame_step_limit_follows_the_session_source():
+    from monocle_sidecar.rgbd.pair_registration import MAX_STEP_DEG
+
+    # A full-rate recording gets the tight limit; frames a live scan kept,
+    # which can be far apart, get a wide one.
+    assert scan_engine.fragment_config("tum").max_step_deg == MAX_STEP_DEG
+    assert scan_engine.fragment_config("stray").max_step_deg == MAX_STEP_DEG
+    assert scan_engine.fragment_config("openni2").max_step_deg == 30.0
+    assert scan_engine.fragment_config("unknown").max_step_m == 0.3

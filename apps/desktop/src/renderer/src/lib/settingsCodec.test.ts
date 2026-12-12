@@ -20,6 +20,7 @@ const FULL: SavedSettings = {
   output: 'pointCloud',
   motion: 'object',
   depthModel: 'da2',
+  markerless: true,
   liveEnabled: true,
   cameraDeviceId: 'abc123',
 }

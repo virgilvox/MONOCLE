@@ -6,7 +6,8 @@
  * the tests can pin it down.
  */
 
-import type { CaptureMotion } from '@monoclejs/protocol'
+import type { CaptureMotion, DepthModel } from '@monoclejs/protocol'
+import { DA3_BACKEND } from './outputs'
 
 /** The only backend that can scan an object turning in front of a still camera
  * (its sidecar engine masks the object against the empty scene, or with ISNet). */
@@ -39,6 +40,16 @@ export function resolveScanBackend(
   if (motion === 'object') return TURNED_OBJECT_BACKEND
   if (recommendedBackend) return recommendedBackend
   return presetBackend
+}
+
+/**
+ * Whether a scan may run Depth Anything 3, and so takes its size: the
+ * whole-scene DA3 method always, and the Object scan when the camera moves and
+ * its depth model is not pinned to V2 (the sidecar's final_engine_kind).
+ */
+export function mayRunDa3(backend: string, depthModel: DepthModel, motion: CaptureMotion): boolean {
+  if (backend === DA3_BACKEND) return true
+  return backend === TURNED_OBJECT_BACKEND && motion === 'camera' && depthModel !== 'da2'
 }
 
 /** Plain engine names for the "Runs:" line on the preset cards. */

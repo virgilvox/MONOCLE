@@ -60,11 +60,19 @@ describe('capture store overrides', () => {
     expect(store.quality).toBe('balanced')
   })
 
-  it('exposes a DA3 checkpoint only when Depth Anything 3 is selected', () => {
+  it('exposes a DA3 checkpoint only when Depth Anything 3 may run', () => {
     const store = useCaptureStore()
-    // The default object-scan uses the DA2 walk backend, so no checkpoint applies.
-    expect(store.usesCheckpoint).toBe(false)
+    // The default Object scan of a moving camera runs DA3 when it can.
+    expect(store.effectiveMotion).toBe('camera')
+    expect(store.usesCheckpoint).toBe(true)
     expect(store.effectiveCheckpoint).toBe('base')
+    // Pinned to V2, or the object turning, it never does.
+    store.setDepthModel('da2')
+    expect(store.usesCheckpoint).toBe(false)
+    store.setDepthModel('auto')
+    store.setMotion('object')
+    expect(store.usesCheckpoint).toBe(false)
+    store.setMotion('camera')
 
     store.setBackendOverride('depth-anything-3')
     expect(store.usesCheckpoint).toBe(true)
@@ -73,7 +81,6 @@ describe('capture store overrides', () => {
     expect(store.hasOverrides).toBe(true)
 
     store.resetOverrides()
-    expect(store.usesCheckpoint).toBe(false)
     expect(store.effectiveCheckpoint).toBe('base')
   })
 

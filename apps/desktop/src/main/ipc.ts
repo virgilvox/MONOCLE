@@ -105,6 +105,7 @@ export function registerIpc(
       output: request.output,
       motion: request.motion,
       depthModel: request.depthModel,
+      markerless: request.markerless,
       ciclop: request.ciclop,
     })
   })
@@ -182,6 +183,7 @@ export function registerIpc(
       cacheDir,
       color: request.color,
       motion: request.motion,
+      markerless: request.markerless,
     })
   })
 
@@ -253,6 +255,16 @@ export function registerIpc(
     if (!before && da3Pack.isInstalled()) await supervisor.restartWhenIdle()
   })
   handleTrusted(Channel.Da3Cancel, () => da3Pack.cancel())
+  // The sidecar reads MONOCLE_DA3_LARGE_CKPT at start, so it restarts once
+  // the weights arrive or go (when idle, as for the pack).
+  handleTrusted(Channel.Da3InstallLarge, async () => {
+    await da3Pack.installLarge()
+    await supervisor.restartWhenIdle()
+  })
+  handleTrusted(Channel.Da3RemoveLarge, async () => {
+    await da3Pack.removeLarge()
+    await supervisor.restartWhenIdle()
+  })
   handleTrusted(Channel.Da3Remove, async () => {
     const before = da3Pack.isInstalled()
     await da3Pack.remove()

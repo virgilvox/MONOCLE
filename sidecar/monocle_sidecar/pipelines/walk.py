@@ -76,23 +76,30 @@ def run_walk_recipe(
     engine_factory: EngineFactory | None = None,
     motion: str = DEFAULT_MOTION,
     depth_model: str = DEFAULT_DEPTH_MODEL,
+    markerless: bool = False,
+    checkpoint: str | None = None,
 ) -> dict[str, Any]:
     """Reconstruct ``frame_paths`` and write every export format to ``out_dir``.
 
-    ``motion`` is what moved during capture and ``depth_model`` the user's
-    choice of model (see ``scan_engine``); an injected ``engine_factory``
-    replaces both.
+    ``motion`` is what moved during capture, ``depth_model`` the user's
+    choice of model, ``checkpoint`` the Depth Anything 3 size it runs, and
+    ``markerless`` whether the user allows camera poses to be estimated from
+    depth (see ``scan_engine``); an injected ``engine_factory`` replaces them.
     """
     persistent = cache_dir if engine_factory is None else None
     progress = Progress(notify)
     with _cache_root(persistent) as root:
         cache = StageCache(root)
-        factory = engine_factory or _default_engine(Path(root) if persistent else None, motion, depth_model)
+        factory = engine_factory or _default_engine(
+            Path(root) if persistent else None, motion, depth_model, markerless, checkpoint
+        )
         # An injected engine brings its own depth (the evaluation's exact depth,
         # say) and always gets a throwaway cache, so its key need not name the
         # model, and resolving the model must not demand weights it never uses.
         params = (
-            {"engine": "injected"} if engine_factory is not None else _fuse_params(motion, frames_dir, depth_model)
+            {"engine": "injected"}
+            if engine_factory is not None
+            else _fuse_params(motion, frames_dir, depth_model, markerless, checkpoint)
         )
         fuse_key = stage_key("fuse", FUSE_VERSION, params, _input_hashes(frame_paths, frames_dir))
         fused = cache.get_or_build(
@@ -132,7 +139,9 @@ def _cache_root(cache_dir: Path | None):
         yield Path(scratch)
 
 
-def _default_engine(depth_cache: Path | None, motion: str, depth_model: str) -> EngineFactory:
+def _default_engine(
+    depth_cache: Path | None, motion: str, depth_model: str, markerless: bool, checkpoint: str | None
+) -> EngineFactory:
     def build(frames_dir: Path) -> Any:
         from ..depth_runner import DepthRunner
         from .scan_engine import engine_kind
@@ -143,18 +152,21 @@ def _default_engine(depth_cache: Path | None, motion: str, depth_model: str) -> 
         runner = None
         if engine_kind(motion, frames_dir, depth_model) == "object-scan":
             runner = DepthRunner(frames_dir=frames_dir, cache_dir=depth_cache)
-        return build_final_engine(motion, frames_dir, runner, depth_model)
+        return build_final_engine(motion, frames_dir, runner, depth_model, markerless, checkpoint)
 
     return build
 
 
-def _fuse_params(motion: str, frames_dir: Path, depth_model: str) -> dict[str, Any]:
-    from .scan_engine import engine_kind, mask_source
+def _fuse_params(
+    motion: str, frames_dir: Path, depth_model: str, markerless: bool = False, checkpoint: str | None = None
+) -> dict[str, Any]:
+    from .scan_engine import engine_kind, mask_source, rgbd_pose_source
 
     kind = engine_kind(motion, frames_dir, depth_model)
     if kind == "rgbd":
-        # Measured depth: no depth model and no masks are involved.
-        return {"engine": "rgbd"}
+        # Measured depth: no depth model and no masks are involved. Raises
+        # NoPoses before any work when there is no way to place the frames.
+        return {"engine": "rgbd", "poses": rgbd_pose_source(frames_dir, markerless)}
     masks = mask_source(motion, frames_dir)
     params: dict[str, Any] = {"engine": kind, "motion": motion, "masks": masks}
     if kind == "turntable":
@@ -168,9 +180,9 @@ def _fuse_params(motion: str, frames_dir: Path, depth_model: str) -> dict[str, A
         params["depth_model"] = model.name
         params["depth_model_bytes"] = model.stat().st_size if model.exists() else 0
     else:
-        import os
+        from ..models.depth.da3_runtime import resolve_checkpoint
 
-        params["da3_checkpoint"] = os.environ.get("MONOCLE_DA3_CKPT", "base")
+        params["da3_checkpoint"] = resolve_checkpoint(checkpoint)
     if masks == "empty-scene":
         params["background"] = [hash_file(path) for path in list_background(frames_dir)]
     return params
@@ -227,7 +239,10 @@ def _fuse(
     # An engine that fused only the object (the turntable hull) says so, and
     # the finish stage then has no support surface to look for.
     isolated = bool(getattr(engine, "isolated", False))
-    return {"frames": len(frame_paths), "placed": len(placed), "isolated": isolated}
+    # What the engine knows about its own camera path: a mesh's shape cannot
+    # show that the poses were guessed or drifted.
+    warnings = list(getattr(engine, "warnings", []))
+    return {"frames": len(frame_paths), "placed": len(placed), "isolated": isolated, "warnings": warnings}
 
 
 def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
@@ -240,7 +255,8 @@ def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
 
     o3d = require_open3d()
     mesh = _read_mesh(fused / FUSED_MESH)
-    (folder / VERDICT).write_text(json.dumps({"warnings": assess(mesh)}), encoding="utf-8")
+    warnings = _fused_meta(fused).get("warnings", []) + assess(mesh)
+    (folder / VERDICT).write_text(json.dumps({"warnings": warnings}), encoding="utf-8")
     poses = [np.asarray(pose, dtype=np.float64) for pose in read_placed_poses(fused).values()]
     isolation = Isolation() if _fused_isolated(fused) else isolate_object(mesh, poses)
     if len(mesh.triangles) == 0:
@@ -255,11 +271,14 @@ def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
 
 
 def _fused_isolated(fused: Path) -> bool:
-    status = fused / "status.json"
-    if not status.exists():
-        return False
-    meta = json.loads(status.read_text(encoding="utf-8")).get("meta", {})
-    return bool(meta.get("isolated", False))
+    return bool(_fused_meta(fused).get("isolated", False))
+
+
+def _fused_meta(fused: Path) -> dict[str, Any]:
+    """What the fuse stage recorded about itself (see :func:`_fuse`)."""
+    from .cache import STATUS_FILE
+
+    return StageCache.meta(fused) if (fused / STATUS_FILE).exists() else {}
 
 
 def _read_mesh(path: Path) -> Any:

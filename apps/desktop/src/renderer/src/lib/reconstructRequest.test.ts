@@ -17,6 +17,7 @@ const SETTINGS: ScanRequestSettings = {
   device: 'auto',
   output: 'mesh',
   depthModel: 'auto',
+  markerless: false,
 }
 
 const CAPTURE = { sessionId: '/tmp/s', motion: 'camera' as const }
@@ -33,13 +34,24 @@ describe('scanRequest', () => {
       sessionId: '/tmp/s',
       motion: 'object',
       depthModel: 'auto',
+      markerless: false,
     })
   })
 
-  it('sends a checkpoint only to Depth Anything 3', () => {
-    expect(scanRequest(SETTINGS, CAPTURE, vi.fn()).checkpoint).toBeUndefined()
+  it('passes markerless tracking on when the user turned it on', () => {
+    expect(scanRequest({ ...SETTINGS, markerless: true }, CAPTURE, vi.fn()).markerless).toBe(true)
+  })
+
+  it('sends a checkpoint only to a scan that may run Depth Anything 3', () => {
     const da3 = scanRequest({ ...SETTINGS, backend: 'depth-anything-3' }, CAPTURE, vi.fn())
     expect(da3.checkpoint).toBe('large')
+    // The Object scan of a moving camera may run DA3 ...
+    expect(scanRequest(SETTINGS, CAPTURE, vi.fn()).checkpoint).toBe('large')
+    // ... but not pinned to V2, nor for a turned object.
+    const v2 = scanRequest({ ...SETTINGS, depthModel: 'da2' }, CAPTURE, vi.fn())
+    expect(v2.checkpoint).toBeUndefined()
+    const turned = scanRequest(SETTINGS, { ...CAPTURE, motion: 'object' }, vi.fn())
+    expect(turned.checkpoint).toBeUndefined()
   })
 
   it('leaves the session out when there is none', () => {

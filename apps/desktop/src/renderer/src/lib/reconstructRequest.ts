@@ -12,7 +12,7 @@ import type {
   ReconstructOutput,
 } from '@monoclejs/protocol'
 import type { ReconstructRequest } from '../../../shared/ipc'
-import { DA3_BACKEND } from './outputs'
+import { mayRunDa3 } from './scanEngine'
 import type { Quality } from './presets'
 
 /** The dependency-free backend the pipeline smoke test runs. */
@@ -33,6 +33,8 @@ export interface ScanRequestSettings {
   device: ReconstructDevice
   output: ReconstructOutput
   depthModel: DepthModel
+  /** Estimate camera poses from depth when a recording has none. */
+  markerless: boolean
 }
 
 /** The capture being reconstructed. */
@@ -57,13 +59,16 @@ export function scanRequest(
     backend: settings.backend,
     quality: settings.quality,
     color: settings.color,
-    // Only Depth Anything 3 has selectable checkpoint sizes.
-    checkpoint: settings.backend === DA3_BACKEND ? settings.checkpoint : undefined,
+    // Only a scan that may run Depth Anything 3 has a size to choose.
+    checkpoint: mayRunDa3(settings.backend, settings.depthModel, capture.motion)
+      ? settings.checkpoint
+      : undefined,
     device: settings.device,
     output: settings.output,
     sessionId: capture.sessionId ?? undefined,
     motion: capture.motion,
     depthModel: settings.depthModel,
+    markerless: settings.markerless,
     ciclop: settings.backend === CICLOP_LASER_BACKEND ? { ...ciclopOptions() } : undefined,
   }
 }

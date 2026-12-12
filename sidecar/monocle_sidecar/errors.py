@@ -70,6 +70,13 @@ class DeviceUnavailable(ScanError):
     kind = "device"
 
 
+class NoPoses(ScanError):
+    """A depth recording carries no camera poses and markerless tracking,
+    the only way to estimate them, is switched off."""
+
+    kind = "no-poses"
+
+
 KINDS = (
     "internal",
     "invalid-params",
@@ -81,6 +88,7 @@ KINDS = (
     "bad-media",
     "out-of-memory",
     "device",
+    "no-poses",
     "cancelled",
 )
 

@@ -93,7 +93,8 @@ def test_a_staged_live_scan_runs_the_rgbd_engine_and_fuses(tmp_path):
         Image.fromarray(texture).save(path)
         stage_depth(_params(tmp_path, index=index), feed)
     assert engine_kind("camera", tmp_path) == "rgbd"
-    engine = build_final_engine("camera", tmp_path, None)
+    # A live sensor records no camera poses: only markerless tracking places it.
+    engine = build_final_engine("camera", tmp_path, None, markerless=True)
     mesh = None
     for index in range(3):
         mesh = engine.add_frame(tmp_path / f"frame_{index:05d}.png") or mesh

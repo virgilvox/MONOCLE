@@ -33,6 +33,7 @@ export interface SavedSettings {
   output: ReconstructOutput
   motion: CaptureMotion
   depthModel: DepthModel
+  markerless: boolean
   liveEnabled: boolean
   cameraDeviceId: string | null
 }
@@ -112,6 +113,7 @@ export function decodeSettings(raw: string | null): Partial<SavedSettings> {
     ),
     motion: oneOf(data.motion, MOTIONS),
     depthModel: oneOf(data.depthModel, DEPTH_MODELS),
+    markerless: bool(data.markerless),
     liveEnabled: bool(data.liveEnabled),
     cameraDeviceId: nullableString(data.cameraDeviceId),
   }

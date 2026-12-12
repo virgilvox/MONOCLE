@@ -64,6 +64,8 @@ export type ErrorKind =
   | 'out-of-memory'
   /** A scanner device could not be opened or stopped; the message says what to check. */
   | 'device'
+  /** A depth recording has no camera poses and markerless tracking is off. */
+  | 'no-poses'
   | 'cancelled'
   | 'timeout'
 
@@ -195,6 +197,8 @@ export interface LiveReconstructParams extends JobParams {
   color?: boolean
   /** What moved; picks the engine. Defaults to `camera`. */
   motion?: CaptureMotion
+  /** As `ReconstructParams.markerless`. */
+  markerless?: boolean
 }
 
 /** A streamed live-reconstruction update: the current mesh and its counts. */
@@ -295,6 +299,11 @@ export interface ReconstructParams extends JobParams {
    * `auto` (Depth Anything 3 on a GPU, else V2). A turned object always runs
    * V2. Backends other than the walk-around ignore it. */
   depthModel?: DepthModel
+  /** Whether a depth recording without camera poses may have them estimated
+   * from the depth (Open3D odometry with loop closure). Off when omitted:
+   * such a recording then fails with `no-poses`. Recordings with device
+   * poses use them either way. */
+  markerless?: boolean
   /** Options for the `ciclop-laser` backend. Ignored by every other backend. */
   ciclop?: CiclopScanOptions
 }
@@ -370,7 +379,15 @@ export type DepthModel = 'auto' | 'da2' | 'da3'
  * little surface fused, so the views did not agree (dim light, blur, or a
  * subject that moved). Mirrors `monocle_sidecar/finishing/verdict.py`.
  */
-export type ScanWarning = 'sparse' | 'uncalibrated'
+export type ScanWarning =
+  | 'sparse'
+  | 'uncalibrated'
+  /** Markerless tracking lost the camera on part of the scan. */
+  | 'tracking-gaps'
+  /** Markerless tracking found no loop to correct its drift against. */
+  | 'unclosed-loop'
+  /** A phone recording had frames without a pose; they were left out. */
+  | 'missing-poses'
 
 export interface ReconstructResult {
   /** Primary output file: the mesh (STL) for a mesh result, else the point

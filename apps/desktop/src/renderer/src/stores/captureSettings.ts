@@ -7,7 +7,7 @@ import type {
 import { computed, ref, type Ref } from 'vue'
 import { coerceOutput, DA3_BACKEND, GAUSSIAN_CHECKPOINT } from '../lib/outputs'
 import { DEFAULT_PRESET, SCAN_PRESETS, type Quality } from '../lib/presets'
-import { resolveScanBackend } from '../lib/scanEngine'
+import { mayRunDa3, resolveScanBackend } from '../lib/scanEngine'
 
 /**
  * The scan settings slice of the capture store: the chosen preset, the
@@ -47,6 +47,9 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
   // The Object scan's depth model for a moving camera. Automatic picks Depth
   // Anything 3 on a GPU; a turned object always runs V2.
   const depthModel = ref<DepthModel>('auto')
+  /** Whether a depth recording without camera poses may have them estimated
+   * from the depth (docs/FUSION-PLAN.md, section 2). Off by default. */
+  const markerless = ref(false)
 
   const activePreset = computed(
     () => SCAN_PRESETS.find((p) => p.id === presetId.value) ?? DEFAULT_PRESET,
@@ -83,8 +86,10 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
   )
   /** The DA3 checkpoint size, defaulting to the Apache-2.0 base. */
   const effectiveCheckpoint = computed(() => checkpointOverride.value ?? 'base')
-  /** True when the selected backend is Depth Anything 3, which has sizes. */
-  const usesCheckpoint = computed(() => effectiveBackend.value === DA3_BACKEND)
+  /** True when the scan may run Depth Anything 3, which has sizes. */
+  const usesCheckpoint = computed(() =>
+    mayRunDa3(effectiveBackend.value, depthModel.value, effectiveMotion.value),
+  )
   /** True when the backend can emit the rich outputs (point cloud, splat, COLMAP). */
   const supportsRichOutput = computed(() => effectiveBackend.value === DA3_BACKEND)
   /** The output actually sent: coerced to mesh when the backend or checkpoint
@@ -135,6 +140,10 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
 
   function setDepthModel(next: DepthModel): void {
     depthModel.value = next
+  }
+
+  function setMarkerless(next: boolean): void {
+    markerless.value = next
   }
 
   function setBackendOverride(id: string | null): void {
@@ -190,6 +199,7 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
     motionLock,
     backendLock,
     depthModel,
+    markerless,
     activePreset,
     captureStrategy,
     quality,
@@ -211,6 +221,7 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
     setMotionLock,
     setBackendLock,
     setDepthModel,
+    setMarkerless,
     setBackendOverride,
     setQualityOverride,
     setColorOverride,

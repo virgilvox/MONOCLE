@@ -64,7 +64,12 @@ export function useLiveReconstruction() {
     // Only if this call is still the current session, though: a late rejection
     // from a stopped session must not tear down a newer one's listener or badge.
     window.api.sidecar
-      .liveReconstruct({ sessionId, color: capture.color, motion: capture.sessionMotion })
+      .liveReconstruct({
+        sessionId,
+        color: capture.color,
+        motion: capture.sessionMotion,
+        markerless: capture.markerless,
+      })
       .catch((cause) => {
         if (session !== liveSession) return
         const message = cause instanceof Error ? cause.message : String(cause)

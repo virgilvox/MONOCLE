@@ -6,6 +6,7 @@
  * plain reason), available to download, installing (with progress), or installed.
  */
 import { useDa3Store } from '../stores/da3'
+import Da3LargePanel from './Da3LargePanel.vue'
 import Icon from './Icon.vue'
 
 const da3 = useDa3Store()
@@ -62,10 +63,11 @@ const da3 = useDa3Store()
         Stored in app data.
       </p>
       <div class="row end">
-        <button class="ghost" @click="da3.remove()">
+        <button class="ghost" :disabled="da3.large?.installing" @click="da3.remove()">
           <Icon name="cancel" :size="13" /> Remove
         </button>
       </div>
+      <Da3LargePanel />
     </template>
 
     <!-- Available to download. -->

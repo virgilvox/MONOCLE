@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * Everything a scan can be tuned with, kept out of the scan's path: the
- * preset, model and quality overrides, what this machine can run, and the
- * engine's diagnostics. Opened from the header; Done returns to the step.
+ * preset, model and quality overrides, where camera positions may come from,
+ * what this machine can run, and the engine's diagnostics. Opened from the header; Done returns to the step.
  */
 import { computed } from 'vue'
 import AdvancedControls from './AdvancedControls.vue'
@@ -13,6 +13,7 @@ import Icon from './Icon.vue'
 import MachineAdvisor from './MachineAdvisor.vue'
 import MethodLine from './MethodLine.vue'
 import ScanPresetPicker from './ScanPresetPicker.vue'
+import TrackingSettings from './TrackingSettings.vue'
 import type { GpuCapabilities } from '../composables/useGpu'
 import { useScanSession } from '../composables/useScanSession'
 import type { MachineProfile } from '../lib/capability'
@@ -79,6 +80,13 @@ const pickableBackends = computed(() =>
       @reset-overrides="capture.resetOverrides"
       @run-synthetic="session.runSynthetic"
     />
+    <Disclosure title="Camera tracking" icon="measure">
+      <TrackingSettings
+        :markerless="capture.markerless"
+        :locked="capture.scanning"
+        @markerless="capture.setMarkerless"
+      />
+    </Disclosure>
     <Disclosure title="This machine" icon="engine">
       <MachineAdvisor :profile="profile" :effective-backend="capture.effectiveBackend" />
     </Disclosure>

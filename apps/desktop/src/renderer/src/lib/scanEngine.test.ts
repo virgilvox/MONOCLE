@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { RECOMMENDED_BACKEND } from './capability'
-import { backendSettings, engineLabel, objectScanDetail, resolveScanBackend } from './scanEngine'
+import {
+  backendSettings,
+  engineLabel,
+  mayRunDa3,
+  objectScanDetail,
+  resolveScanBackend,
+} from './scanEngine'
 
 // The preset cards and the capture store both call resolveScanBackend, so these
 // tests pin the one rule that decides which engine actually runs.
@@ -80,5 +86,16 @@ describe('backendSettings', () => {
     expect(backendSettings('depth-anything-v2-walk')).toEqual({ quality: false, device: false })
     expect(backendSettings('depth-anything-3')).toEqual({ quality: true, device: true })
     expect(backendSettings('ciclop-laser')).toEqual({ quality: true, device: false })
+  })
+})
+
+describe('mayRunDa3', () => {
+  it('follows the sidecar: whole-scene DA3 always, the Object scan only when the camera moves and V2 is not pinned', () => {
+    expect(mayRunDa3('depth-anything-3', 'da2', 'object')).toBe(true)
+    expect(mayRunDa3('depth-anything-v2-walk', 'auto', 'camera')).toBe(true)
+    expect(mayRunDa3('depth-anything-v2-walk', 'da3', 'camera')).toBe(true)
+    expect(mayRunDa3('depth-anything-v2-walk', 'da2', 'camera')).toBe(false)
+    expect(mayRunDa3('depth-anything-v2-walk', 'auto', 'object')).toBe(false)
+    expect(mayRunDa3('ciclop-laser', 'auto', 'camera')).toBe(false)
   })
 })

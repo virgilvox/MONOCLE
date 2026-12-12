@@ -130,3 +130,36 @@ def test_cancel_reaches_an_engine_that_works_in_finish(tmp_path):
             engine_factory=factory,
         )
     assert not engines[0].finished
+
+
+class _DoubtfulEngine(_DeferringEngine):
+    """An engine that knows its camera path is suspect, as markerless
+    tracking does after losing the camera."""
+
+    warnings = ["tracking-gaps"]
+
+
+def test_an_engines_doubts_about_its_poses_reach_the_result(tmp_path):
+    o3d = pytest.importorskip("open3d")
+    pytest.importorskip("trimesh")
+    from monocle_sidecar.pipelines.walk import run_walk_recipe
+
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    paths = []
+    for i in range(2):
+        path = frames / f"frame_{i:05d}.png"
+        path.write_bytes(bytes([i]))
+        paths.append(path)
+    result = run_walk_recipe(
+        paths,
+        frames,
+        tmp_path / "out",
+        "fast",
+        False,
+        lambda *_: None,
+        lambda: False,
+        engine_factory=lambda _dir: _DoubtfulEngine(o3d),
+    )
+    # The sphere is a good shape: only the engine knows the poses were not.
+    assert result["warnings"] == ["tracking-gaps"]

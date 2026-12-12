@@ -58,15 +58,15 @@ def test_resolve_checkpoint_maps_sizes_and_passes_through(monkeypatch):
     monkeypatch.delenv("MONOCLE_DA3_CKPT", raising=False)
     # Size keys map to Hub repo ids, case-insensitively.
     assert _resolve_checkpoint("base") == "depth-anything/DA3-BASE"
-    assert _resolve_checkpoint("LARGE") == "depth-anything/DA3-LARGE"
-    assert _resolve_checkpoint("giant") == "depth-anything/DA3-GIANT"
+    assert _resolve_checkpoint("LARGE") == "depth-anything/DA3-LARGE-1.1"
+    assert _resolve_checkpoint("giant") == "depth-anything/DA3-GIANT-1.1"
     # An unknown value passes through as a repo id or path.
     assert _resolve_checkpoint("some/custom-repo") == "some/custom-repo"
     # No request falls back to the Apache-2.0 default.
     assert _resolve_checkpoint(None) == "depth-anything/DA3-BASE"
     # The env var is honored when no explicit request is given.
     monkeypatch.setenv("MONOCLE_DA3_CKPT", "large")
-    assert _resolve_checkpoint(None) == "depth-anything/DA3-LARGE"
+    assert _resolve_checkpoint(None) == "depth-anything/DA3-LARGE-1.1"
     # An explicit request wins over the env var.
     assert _resolve_checkpoint("base") == "depth-anything/DA3-BASE"
 
@@ -82,7 +82,7 @@ def test_a_size_resolves_to_the_local_pack_holding_it(monkeypatch, tmp_path):
     assert _resolve_checkpoint("base") == str(tmp_path)
     assert _resolve_checkpoint(None) == str(tmp_path)
     # Another size still comes from the Hub.
-    assert _resolve_checkpoint("large") == "depth-anything/DA3-LARGE"
+    assert _resolve_checkpoint("large") == "depth-anything/DA3-LARGE-1.1"
 
 
 def test_a_local_folder_without_a_readable_config_is_not_used_for_a_size(monkeypatch, tmp_path):

@@ -40,6 +40,8 @@ const RECONSTRUCT_GUIDANCE: Record<string, string> = {
     'The scan needed more memory than the GPU had free. Close other apps and try again, or pick a lighter method in Advanced.',
   timeout:
     'The reconstruction took too long and was stopped. Try fewer frames, or a faster method in Advanced.',
+  'no-poses':
+    'This depth recording has no camera positions. Turn on Markerless tracking (experimental) in Settings to estimate them from the depth, or record with an app that saves them, such as Stray Scanner.',
 }
 
 /** Where a turntable turned the object, the hand-held advice does not apply. */

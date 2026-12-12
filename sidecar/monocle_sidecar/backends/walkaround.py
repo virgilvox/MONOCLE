@@ -46,7 +46,13 @@ from ..core.project import read_intrinsics, require_frames
 from ..errors import EmptyResult, TooFewFrames
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..params import require_params
-from ..pipelines.scan_engine import DEFAULT_DEPTH_MODEL, DEFAULT_MOTION, require_depth_model, require_motion
+from ..pipelines.scan_engine import (
+    DEFAULT_DEPTH_MODEL,
+    DEFAULT_MOTION,
+    require_depth_model,
+    require_markerless,
+    require_motion,
+)
 from .base import Backend, BackendConfig, Cancelled, Notify, ShouldCancel, require_mesh_output
 
 
@@ -115,6 +121,8 @@ class WalkaroundBackend(Backend):
                 cache_dir,
                 require_motion(params),
                 require_depth_model(params),
+                require_markerless(params),
+                params.get("checkpoint") or None,
             )
         return self._reconstruct_two_pass(
             frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel
@@ -132,6 +140,8 @@ class WalkaroundBackend(Backend):
         cache_dir=None,
         motion=DEFAULT_MOTION,
         depth_model=DEFAULT_DEPTH_MODEL,
+        markerless=False,
+        checkpoint=None,
     ) -> dict[str, Any]:
         """Run the cached stages (``pipelines/walk.py``) with the engine
         ``pipelines/scan_engine`` picks for ``motion`` and the capture."""
@@ -149,6 +159,8 @@ class WalkaroundBackend(Backend):
             engine_factory=self._fusion_factory,
             motion=motion,
             depth_model=depth_model,
+            markerless=markerless,
+            checkpoint=checkpoint,
         )
 
     def _reconstruct_two_pass(

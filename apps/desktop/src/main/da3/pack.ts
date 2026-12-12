@@ -11,6 +11,7 @@ import {
   type DownloadedFile,
   type PinnedFile,
 } from './integrity'
+import { Da3LargeModel, LARGE_LICENCE, LARGE_LICENCE_URL, LARGE_SIZE_BYTES } from './largeModel'
 import { runPip } from './pip'
 import { da3Support, torchPins, type Da3Platform } from './support'
 
@@ -100,7 +101,10 @@ interface Da3PackEvents extends Record<string, unknown> {
 
 export class Da3Pack extends Emitter<Da3PackEvents> {
   private installing = false
+  private installingLarge = false
   private abort: AbortController | null = null
+  /** The optional Large weights, inside the pack so removing the pack removes them. */
+  private readonly large: Da3LargeModel
 
   constructor(
     /** `<userData>/da3`, the writable root the pack installs into. */
@@ -114,6 +118,7 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
     private readonly fs: PackFileSystem = realFs,
   ) {
     super()
+    this.large = new Da3LargeModel(join(baseDir, 'models', 'da3-large-1.1'), fs)
   }
 
   private get pkgsDir(): string {
@@ -152,6 +157,13 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
       supported,
       reason,
       sizeEstimateBytes: SIZE_ESTIMATE_BYTES,
+      large: {
+        installed: this.large.isInstalled(),
+        installing: this.installingLarge,
+        sizeBytes: LARGE_SIZE_BYTES,
+        licence: LARGE_LICENCE,
+        licenceUrl: LARGE_LICENCE_URL,
+      },
     }
   }
 
@@ -172,6 +184,9 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
     return {
       MONOCLE_EXTRA_SITE: existing ? `${existing}${delimiter}${this.pkgsDir}` : this.pkgsDir,
       MONOCLE_DA3_CKPT: this.modelDir,
+      // The sidecar loads these for the "large" size instead of fetching
+      // unverified weights from the Hub at scan time.
+      ...(this.large.isInstalled() ? { MONOCLE_DA3_LARGE_CKPT: this.large.dir } : {}),
     }
   }
 
@@ -247,14 +262,46 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
     }
   }
 
+  /**
+   * Download the optional Large weights (see largeModel.ts for the licence).
+   * Needs the pack itself, which runs them.
+   */
+  async installLarge(): Promise<void> {
+    if (this.installing || this.installingLarge || this.large.isInstalled()) return
+    if (!this.isInstalled()) throw new Error('Download Depth Anything 3 first.')
+    this.installingLarge = true
+    this.abort = new AbortController()
+    this.emitState()
+    try {
+      await this.large.install(this.abort.signal, (fraction) =>
+        this.emit('progress', {
+          phase: 'weights',
+          message: 'Downloading the Depth Anything 3 Large weights',
+          fraction,
+        }),
+      )
+    } finally {
+      this.installingLarge = false
+      this.abort = null
+      this.emitState()
+    }
+  }
+
+  /** Delete the Large weights only. No-op while anything installs. */
+  async removeLarge(): Promise<void> {
+    if (this.installing || this.installingLarge) return
+    await this.large.remove()
+    this.emitState()
+  }
+
   /** Cancel an in-flight install. The install()'s cleanup removes the partial tree. */
   cancel(): void {
     this.abort?.abort()
   }
 
-  /** Delete the installed pack. No-op while installing. */
+  /** Delete the installed pack, the Large weights with it. No-op while installing. */
   async remove(): Promise<void> {
-    if (this.installing) return
+    if (this.installing || this.installingLarge) return
     await rm(this.baseDir, { recursive: true, force: true })
     this.emitState()
   }

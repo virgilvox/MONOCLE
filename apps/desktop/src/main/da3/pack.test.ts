@@ -2,6 +2,7 @@ import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { Da3Pack, DA3_WEIGHTS_FILES, MARKER_VERSION, type PackFileSystem } from './pack'
 import { buildMarker, type DownloadedFile } from './integrity'
+import { LARGE_FILES } from './largeModel'
 import type { Da3Platform } from './support'
 
 const BASE = join('/data', 'da3')
@@ -120,5 +121,44 @@ describe('Da3Pack.env', () => {
   it('appends the pack to an inherited extra site', () => {
     const env = pack(fsFor(installedEntries())).env({ MONOCLE_EXTRA_SITE: '/other' })
     expect(env.MONOCLE_EXTRA_SITE).toBe(`/other${delimiter}${pkgs}`)
+  })
+})
+
+describe('the optional Large weights', () => {
+  const largeDir = join(BASE, 'models', 'da3-large-1.1')
+  const largeRecords: DownloadedFile[] = LARGE_FILES.map((pin) => ({
+    name: pin.name,
+    sizeBytes: pin.sizeBytes,
+    sha256: pin.sha256 || 'c'.repeat(64),
+  }))
+
+  function withLarge(): Record<string, { text?: string; size?: number }> {
+    const entries = installedEntries()
+    entries[join(largeDir, 'installed.json')] = { text: buildMarker(1, largeRecords) }
+    for (const record of largeRecords)
+      entries[join(largeDir, record.name)] = { size: record.sizeBytes }
+    return entries
+  }
+
+  it('are reported with their licence before anything is downloaded', () => {
+    const status = pack(fsFor(installedEntries())).status()
+    expect(status.large).toMatchObject({
+      installed: false,
+      installing: false,
+      licence: 'CC BY-NC 4.0',
+    })
+    expect(status.large.sizeBytes).toBeGreaterThan(1_600_000_000)
+  })
+
+  it('reach the sidecar only once downloaded and still whole', () => {
+    expect(pack(fsFor(installedEntries())).env().MONOCLE_DA3_LARGE_CKPT).toBeUndefined()
+    expect(pack(fsFor(withLarge())).env().MONOCLE_DA3_LARGE_CKPT).toBe(largeDir)
+    const truncated = withLarge()
+    truncated[join(largeDir, 'model.safetensors')] = { size: 10 }
+    expect(pack(fsFor(truncated)).status().large.installed).toBe(false)
+  })
+
+  it('need the pack that runs them', async () => {
+    await expect(pack(fsFor({})).installLarge()).rejects.toThrow(/Depth Anything 3 first/)
   })
 })

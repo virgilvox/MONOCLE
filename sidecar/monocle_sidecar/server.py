@@ -144,7 +144,7 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
     """
     from .depth_runner import DepthRunner
     from .outputs.mesh_export import write_preview
-    from .pipelines.scan_engine import PreviewThrottle, build_engine, require_motion
+    from .pipelines.scan_engine import PreviewThrottle, build_engine, require_markerless, require_motion
 
     from . import warmup
 
@@ -157,6 +157,7 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
     # size, so the final scan, which runs the full size, computes its own.
     cache_dir = Path(params["cacheDir"]) if params.get("cacheDir") else None
     motion = require_motion(params)
+    markerless = require_markerless(params)
     # Built at the first frame: a turned object's empty-scene frames are
     # captured after the live job starts and before the first object frame.
     fusion = None
@@ -174,7 +175,7 @@ def _run_live(params: dict[str, Any], server: RpcServer, should_cancel: Any) -> 
             from .models.depth.da2_onnx import LIVE_INPUT_SIZE
 
             runner = DepthRunner(frames_dir=frames_dir, cache_dir=cache_dir, input_size=LIVE_INPUT_SIZE)
-            fusion = build_engine(motion, frames_dir, runner)
+            fusion = build_engine(motion, frames_dir, runner, markerless)
             preview = PreviewThrottle(fusion)
         for path in fresh:
             if should_cancel():

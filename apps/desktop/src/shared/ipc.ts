@@ -56,6 +56,9 @@ export interface ReconstructRequest {
   motion?: CaptureMotion
   /** The Object scan's depth model for a moving camera. Defaults to `auto`. */
   depthModel?: DepthModel
+  /** Estimate camera poses from depth when a depth recording has none
+   * (Settings, Markerless tracking). Off when omitted. */
+  markerless?: boolean
   /** Laser scan options, for the `ciclop-laser` backend only. */
   ciclop?: CiclopScanOptions
 }
@@ -106,6 +109,8 @@ export interface LiveReconstructRequest {
   color?: boolean
   /** What moved; the live preview runs the engine the final scan will. */
   motion?: CaptureMotion
+  /** As `ReconstructRequest.markerless`. */
+  markerless?: boolean
 }
 
 /**
@@ -168,6 +173,19 @@ export interface Da3Status {
   reason: string
   /** Rough download size, so the UI can set expectations before the user commits. */
   sizeEstimateBytes: number
+  /** The optional Large weights, downloaded separately once the pack is in. */
+  large: Da3LargeStatus
+}
+
+/** The optional Depth Anything 3 Large weights: better camera placement, a
+ * non-commercial licence, three times the download. */
+export interface Da3LargeStatus {
+  installed: boolean
+  installing: boolean
+  sizeBytes: number
+  /** The licence to show before the download, e.g. "CC BY-NC 4.0". */
+  licence: string
+  licenceUrl: string
 }
 
 /** Progress for an in-flight DA3 pack install, streamed to the renderer. */
@@ -289,6 +307,10 @@ export interface MonocleApi {
     cancel(): Promise<void>
     /** Delete the installed pack to reclaim disk. */
     remove(): Promise<void>
+    /** Download the optional Large weights (needs the pack). Rejects on failure. */
+    installLarge(): Promise<void>
+    /** Delete the Large weights only. */
+    removeLarge(): Promise<void>
     onState(listener: (status: Da3Status) => void): () => void
     onProgress(listener: (progress: Da3Progress) => void): () => void
   }
@@ -391,6 +413,8 @@ export const Channel = {
   Da3Install: 'da3:install',
   Da3Cancel: 'da3:cancel',
   Da3Remove: 'da3:remove',
+  Da3InstallLarge: 'da3:installLarge',
+  Da3RemoveLarge: 'da3:removeLarge',
   SerialChoose: 'serial:choose',
   CiclopCalibrate: 'ciclop:calibrate',
   DepthSensors: 'depth:sensors',

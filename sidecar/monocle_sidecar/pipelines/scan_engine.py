@@ -71,6 +71,15 @@ def require_depth_model(params: dict[str, Any]) -> str:
     return str(model)
 
 
+def require_markerless(params: dict[str, Any]) -> bool:
+    """The request's ``markerless``: whether the user turned on Markerless
+    tracking (experimental) in Settings. Off when the request leaves it out."""
+    value = params.get("markerless", False)
+    if not isinstance(value, bool):
+        raise InvalidParams(f"markerless must be true or false, got {value!r}")
+    return value
+
+
 def da3_installed() -> bool:
     import importlib.util
 
@@ -163,25 +172,83 @@ def is_turntable_capture(frames_dir: Path) -> bool:
     return has_turntable(frames_dir)
 
 
-def build_rgbd_engine(frames_dir: Path) -> Any:
-    # Tracks the whole frame, which is right for a moving camera. Depth
-    # sessions come from an import or a live sensor, and both run as a moving
-    # camera. A turned object on a depth camera will need an object mask here
-    # first (depth against the empty scene is the cheap one), or the still
-    # room wins and every frame lands at one pose.
-    from ..rgbd.scan import RgbdScanFusion
+def rgbd_pose_source(frames_dir: Path, markerless: bool) -> str:
+    """Where a depth-camera session's camera poses come from
+    (docs/FUSION-PLAN.md, section 2).
+
+    ``"device"`` when the device recorded a pose for nearly every frame (an ARKit
+    phone): the default, and nothing is estimated. ``"markerless"`` when it
+    did not and the user turned markerless tracking on: the poses are then
+    estimated from the depth. Otherwise there is no pose source, and
+    :class:`NoPoses` says how to get one."""
+    from ..errors import NoPoses
+    from ..rgbd.device_poses import has_device_poses
     from ..rgbd.session import Session
 
-    return RgbdScanFusion(Session(frames_dir))
+    if has_device_poses(Session(frames_dir)):
+        return "device"
+    if markerless:
+        return "markerless"
+    raise NoPoses(
+        "This depth recording has no camera poses. Turn on Markerless tracking (experimental) in "
+        "Settings to estimate them from the depth."
+    )
+
+
+def build_rgbd_engine(frames_dir: Path, markerless: bool = False, live: bool = False) -> Any:
+    """The engine for a depth-camera session (see :func:`rgbd_pose_source`).
+
+    Markerless, the final scan runs the fragment engine (odometry, loop
+    closure, re-fusion), which places nothing until it finishes; the live
+    preview runs the keyframe tracker instead, which places frames as they
+    come. Both track the whole frame, which is right for a moving camera: a
+    turned object on a depth camera will take its pose from the motor angle
+    (FUSION-PLAN phase 3)."""
+    from ..rgbd.session import Session
+
+    session = Session(frames_dir)
+    if rgbd_pose_source(frames_dir, markerless) == "device":
+        from ..rgbd.device_poses import DevicePoseFusion
+
+        return DevicePoseFusion(session)
+    if live:
+        from ..rgbd.scan import RgbdScanFusion
+
+        return RgbdScanFusion(session)
+    from ..rgbd.fragments import FragmentScanFusion
+
+    return FragmentScanFusion(session, fragment_config(session.source))
+
+
+# Imported recordings keep every frame of the stream; a live scan keeps the
+# frames its motion gate passes, which can be a good deal further apart.
+FULL_RATE_SOURCES = frozenset({"tum", "stray"})
+
+
+def fragment_config(source: str) -> Any:
+    """The fragment engine's settings for a session from ``source``: the
+    frame-step limit is tight for a full-rate recording and wide for frames
+    a live scan kept."""
+    from ..rgbd.fragments import FragmentConfig
+
+    if source in FULL_RATE_SOURCES:
+        return FragmentConfig()
+    return FragmentConfig(max_step_deg=30.0, max_step_m=0.3)
 
 
 def build_final_engine(
-    motion: str, frames_dir: Path, depth_runner: Any, depth_model: str = DEFAULT_DEPTH_MODEL
+    motion: str,
+    frames_dir: Path,
+    depth_runner: Any,
+    depth_model: str = DEFAULT_DEPTH_MODEL,
+    markerless: bool = False,
+    checkpoint: str | None = None,
 ) -> Any:
-    """The engine the final scan runs (see :func:`engine_kind`)."""
+    """The engine the final scan runs (see :func:`engine_kind`). ``checkpoint``
+    is the Depth Anything 3 size, for the DA3 engine only."""
     kind = engine_kind(motion, frames_dir, depth_model)
     if kind == "rgbd":
-        return build_rgbd_engine(frames_dir)
+        return build_rgbd_engine(frames_dir, markerless)
     if kind == "turntable":
         from ..ciclop.turntable_engine import TurntableHullFusion
 
@@ -196,7 +263,7 @@ def build_final_engine(
     from ..tracking.multiview_object import MultiViewObjectFusion
 
     da3 = MultiViewObjectFusion(
-        Da3Predictor(),
+        Da3Predictor(checkpoint),
         mask_provider=_mask_provider(motion, frames_dir),
         fuse_on="around-object" if motion == "camera" else "object",
     )
@@ -205,12 +272,13 @@ def build_final_engine(
     return FallbackOnMemory(da3, lambda: build_engine(motion, frames_dir, depth_runner))
 
 
-def build_engine(motion: str, frames_dir: Path, depth_runner: Any) -> Any:
-    """The fusion engine for ``motion`` over the capture in ``frames_dir``."""
+def build_engine(motion: str, frames_dir: Path, depth_runner: Any, markerless: bool = False) -> Any:
+    """The live-preview fusion engine for ``motion`` over the capture in
+    ``frames_dir`` (and the object engine the final scan falls back to)."""
     if motion not in MOTIONS:
         raise InvalidParams(f"motion must be one of {', '.join(MOTIONS)}, got {motion!r}")
     if is_depth_capture(frames_dir):
-        return build_rgbd_engine(frames_dir)
+        return build_rgbd_engine(frames_dir, markerless, live=True)
     from ..tracking.object_fusion import ObjectScanFusion
 
     return ObjectScanFusion(

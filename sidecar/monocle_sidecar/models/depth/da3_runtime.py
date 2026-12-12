@@ -29,12 +29,16 @@ RECONSTRUCT_HINT = (
 )
 
 # Depth Anything 3 checkpoint sizes to their Hub repo ids. BASE is Apache-2.0
-# (the shipped default); LARGE and GIANT are CC-BY-NC-4.0 and opt-in.
+# (the shipped default); LARGE and GIANT are CC-BY-NC-4.0 and opt-in. Large and
+# Giant are the 1.1 checkpoints: the DA3 README says the -1.1 models were
+# retrained after a training bug and should be preferred (Base has no 1.1).
 DA3_CHECKPOINTS = {
     "base": "depth-anything/DA3-BASE",
-    "large": "depth-anything/DA3-LARGE",
-    "giant": "depth-anything/DA3-GIANT",
+    "large": "depth-anything/DA3-LARGE-1.1",
+    "giant": "depth-anything/DA3-GIANT-1.1",
 }
+# The app's verified download of the Large weights (main/da3/largeModel.ts).
+LARGE_CKPT_ENV = "MONOCLE_DA3_LARGE_CKPT"
 DEFAULT_DA3_CHECKPOINT = "depth-anything/DA3-BASE"
 
 def require_torch() -> Any:
@@ -58,10 +62,13 @@ def resolve_checkpoint(checkpoint: str | None) -> str:
     Order: an explicit request (a size key like `base`/`large`/`giant`, or a
     repo id / path passed through as-is), then MONOCLE_DA3_CKPT, then the
     Apache-2.0 BASE default so the shipped default stays commercial-safe.
+    "large" loads the app's downloaded copy when there is one.
     """
     request = checkpoint or os.environ.get("MONOCLE_DA3_CKPT")
     if not request:
         return _local_copy(DEFAULT_DA3_CHECKPOINT)
+    if request.lower() == "large" and os.environ.get(LARGE_CKPT_ENV):
+        return os.environ[LARGE_CKPT_ENV]
     return _local_copy(DA3_CHECKPOINTS.get(request.lower(), request))
 
 
@@ -227,6 +234,9 @@ def prediction_to_views(
       - intrinsics: {fx, fy, cx, cy, width, height} in pixels.
       - pose: (4, 4) float64 camera-from-world (world->camera) matrix.
 
+    Pixels DA3 is least confident about are set to 0 (see
+    :func:`confidence_threshold`), as DA3's own point-cloud export drops them.
+
     The Prediction carries `depth` (N, H, W), `intrinsics` (N, 3, 3 K), and
     `extrinsics` (N, 3, 4 world->camera). Iterating each stacked array over axis 0
     yields the per-view entries. The extrinsics are world->camera, exactly the
@@ -239,15 +249,55 @@ def prediction_to_views(
     depths = _as_list(prediction, "depth", len(images))
     intrinsics = _as_list(prediction, "intrinsics", len(images))
     poses = _as_list(prediction, "extrinsics", len(images))
+    confidences = _confidences(prediction, len(images))
+    keep_from = confidence_threshold(confidences) if confidences is not None else None
 
     views: list[tuple[Any, dict, Any]] = []
-    for image, depth, k, pose in zip(images, depths, intrinsics, poses):
+    for index, (image, depth, k, pose) in enumerate(zip(images, depths, intrinsics, poses)):
         depth_arr = to_numpy(depth).astype(np.float32)
+        if confidences is not None:
+            # Fused as 0, which is "no reading", like DA3's own export drops it.
+            depth_arr = np.where(confidences[index] >= keep_from, depth_arr, 0.0).astype(np.float32)
         height, width = depth_arr.shape[:2]
         intr = _intrinsics_dict(to_numpy(k), width, height)
         pose_arr = pad_extrinsic(pose)
         views.append((depth_arr, intr, pose_arr))
     return views
+
+
+# DA3's export (depth_anything_3/utils/export/glb.py, export_to_glb): keep a
+# pixel whose confidence is at least 1.05, raised to the 40th percentile of
+# every view's confidence, but never above the 90th. Confidence is exp(x) + 1,
+# so 1.05 is "almost none" and the percentile does the work: about the lowest
+# 40 percent of pixels go, mostly depth edges, sky and blank background.
+CONFIDENCE_FLOOR = 1.05
+CONFIDENCE_DROP_PERCENTILE = 40.0
+CONFIDENCE_KEEP_PERCENTILE = 90.0
+
+
+def confidence_threshold(confidences: Any) -> float:
+    """The confidence a pixel needs to be kept, over all views at once."""
+    import numpy as np
+
+    values = np.asarray(confidences, dtype=np.float64)
+    lower = float(np.percentile(values, CONFIDENCE_DROP_PERCENTILE))
+    upper = float(np.percentile(values, CONFIDENCE_KEEP_PERCENTILE))
+    return min(max(CONFIDENCE_FLOOR, lower), upper)
+
+
+def _confidences(prediction: Any, count: int) -> Any:
+    """The (N, H, W) confidence, or None when the model output has none."""
+    import numpy as np
+
+    value = getattr(prediction, "conf", None)
+    if value is None and isinstance(prediction, dict):
+        value = prediction.get("conf")
+    if value is None:
+        return None
+    stacked = np.stack([to_numpy(c) for c in value]).astype(np.float32)
+    if len(stacked) != count:
+        raise RuntimeError(f"DA3 returned {len(stacked)} 'conf' entries for {count} views")
+    return stacked
 
 
 def pad_extrinsic(pose: Any) -> Any:

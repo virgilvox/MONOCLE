@@ -17,6 +17,8 @@ export const useDa3Store = defineStore('da3', () => {
 
   const installed = computed(() => status.value?.installed ?? false)
   const installing = computed(() => status.value?.installing ?? false)
+  /** The optional Large weights; null until the first status arrives. */
+  const large = computed(() => status.value?.large ?? null)
   const supported = computed(() => status.value?.supported ?? false)
   const reason = computed(() => status.value?.reason ?? '')
   const sizeGb = computed(() =>
@@ -60,10 +62,26 @@ export const useDa3Store = defineStore('da3', () => {
     await window.api.da3.remove()
   }
 
+  async function installLarge(): Promise<void> {
+    error.value = null
+    progress.value = null
+    try {
+      await window.api.da3.installLarge()
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause)
+      error.value = isDa3CancelMessage(message) ? null : humanDa3InstallError(message)
+    }
+  }
+
+  async function removeLarge(): Promise<void> {
+    error.value = null
+    await window.api.da3.removeLarge()
+  }
+
   // Reflect main's pushes. Registered once for the store's lifetime.
   window.api.da3.onState((next) => {
     status.value = next
-    if (!next.installing) progress.value = null
+    if (!next.installing && !next.large.installing) progress.value = null
   })
   window.api.da3.onProgress((next) => {
     progress.value = next
@@ -75,6 +93,7 @@ export const useDa3Store = defineStore('da3', () => {
     error,
     installed,
     installing,
+    large,
     supported,
     reason,
     sizeGb,
@@ -83,5 +102,7 @@ export const useDa3Store = defineStore('da3', () => {
     install,
     cancel,
     remove,
+    installLarge,
+    removeLarge,
   }
 })

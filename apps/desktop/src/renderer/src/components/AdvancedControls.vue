@@ -94,8 +94,14 @@ function onCheckpointChange(event: Event): void {
     <label v-if="usesCheckpoint" class="field">
       <span class="faint">Model size</span>
       <select :value="checkpoint" :disabled="locked" @change="onCheckpointChange">
-        <option v-for="size in DA3_SIZES" :key="size.id" :value="size.id">
-          {{ size.label }}{{ size.note ? ` (${size.note})` : '' }}
+        <option
+          v-for="size in DA3_SIZES"
+          :key="size.id"
+          :value="size.id"
+          :disabled="size.id === 'large' && !da3.large?.installed && checkpoint !== 'large'"
+        >
+          {{ size.label }}{{ size.note ? ` (${size.note})` : ''
+          }}{{ size.id === 'large' && !da3.large?.installed ? ', download it below first' : '' }}
         </option>
       </select>
     </label>
