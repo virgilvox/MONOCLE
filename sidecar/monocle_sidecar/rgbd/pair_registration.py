@@ -28,6 +28,9 @@ ORB_FEATURES = 400
 # A 3D match within this of its partner after the rigid fit is an inlier.
 RANSAC_INLIER_M = 0.03
 RANSAC_ITERATIONS = 500
+# Choosing between two dense alignments of the same pair, a match counts for
+# one when it lands within this; the 2 cm measured on TUM teddy.
+VOTE_INLIER_M = 0.02
 # Fewer inliers than this and the feature start is not trusted.
 MIN_INLIERS = 12
 
@@ -141,15 +144,15 @@ def rigid_ransac(source: np.ndarray, target: np.ndarray, rng: np.random.Generato
     return best, best_count
 
 
-def feature_start(
+def matched_points(
     source: Features,
     target: Features,
     source_depth: np.ndarray,
     target_depth: np.ndarray,
     k: np.ndarray,
-    rng: np.random.Generator,
-) -> np.ndarray | None:
-    """A target-from-source guess from ORB matches, or None when too few agree."""
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """The 3D points of cross-checked ORB matches where both frames have
+    depth, each in its own camera's frame, or None when too few match."""
     import cv2
 
     if source.descriptors is None or target.descriptors is None:
@@ -165,9 +168,30 @@ def feature_start(
     # lift() kept only the points with depth; re-index both sides to the pairs where each has it.
     src_index = np.cumsum(src_ok) - 1
     tgt_index = np.cumsum(tgt_ok) - 1
-    src_xyz = src_xyz[src_index[both]]
-    tgt_xyz = tgt_xyz[tgt_index[both]]
-    transform, inliers = rigid_ransac(src_xyz, tgt_xyz, rng)
+    return src_xyz[src_index[both]], tgt_xyz[tgt_index[both]]
+
+
+def agreement(transform: np.ndarray, pairs: tuple[np.ndarray, np.ndarray], inlier_m: float = VOTE_INLIER_M) -> int:
+    """How many matched 3D pairs ``transform`` (target-from-source) brings
+    within ``inlier_m`` of each other."""
+    source, target = pairs
+    moved = source @ transform[:3, :3].T + transform[:3, 3]
+    return int((np.linalg.norm(moved - target, axis=1) < inlier_m).sum())
+
+
+def feature_start(
+    source: Features,
+    target: Features,
+    source_depth: np.ndarray,
+    target_depth: np.ndarray,
+    k: np.ndarray,
+    rng: np.random.Generator,
+) -> np.ndarray | None:
+    """A target-from-source guess from ORB matches, or None when too few agree."""
+    pairs = matched_points(source, target, source_depth, target_depth, k)
+    if pairs is None:
+        return None
+    transform, inliers = rigid_ransac(pairs[0], pairs[1], rng)
     return transform if inliers >= MIN_INLIERS else None
 
 

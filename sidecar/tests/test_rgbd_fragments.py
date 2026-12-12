@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from monocle_sidecar.rgbd import session
-from monocle_sidecar.rgbd.pair_registration import lift, plausible_step, rigid_fit, rigid_ransac, within
+from monocle_sidecar.rgbd.pair_registration import agreement, lift, plausible_step, rigid_fit, rigid_ransac, within
 
 
 def _transform(angle_deg: float, axis: int, shift) -> np.ndarray:
@@ -59,6 +59,16 @@ def test_within_measures_the_difference_from_a_reference():
     assert within(ref @ _transform(5, 0, (0.05, 0.0, 0.0)), ref, 10, 0.1)
     assert not within(ref @ _transform(15, 0, (0.0, 0.0, 0.0)), ref, 10, 0.1)
     assert not within(ref @ _transform(0, 0, (0.0, 0.2, 0.0)), ref, 10, 0.1)
+
+
+def test_agreement_counts_the_matches_a_transform_lands():
+    rng = np.random.default_rng(3)
+    source = rng.uniform(-0.5, 0.5, (30, 3))
+    truth = _transform(20, 1, (0.05, 0.0, 0.1))
+    target = source @ truth[:3, :3].T + truth[:3, 3]
+    target[:10] += 0.1  # ten wrong matches
+    assert agreement(truth, (source, target)) == 20
+    assert agreement(np.eye(4), (source, target)) < 5
 
 
 def test_points_without_depth_are_dropped_not_put_at_the_origin():
@@ -179,28 +189,86 @@ def test_a_wild_odometry_result_is_refused_and_not_repeated(orbit, monkeypatch):
     from monocle_sidecar.rgbd.pair_registration import PairResult
 
     folder, truth = orbit
-    real = fragments.odometry
-    starts = []
+    engine_class = fragments.FragmentScanFusion
+    real_track, real_odometry = engine_class._track, fragments.odometry
+    at = {"frame": 0}
+    track_starts, fallback_starts = {}, []
+
+    def track(self, key, current, start):
+        track_starts[at["frame"]] = start.copy()
+        if at["frame"] == 3:  # Open3D "succeeds" with a 120 degree turn
+            return PairResult(True, _transform(120, 1, (0.0, 0.0, 0.5)), np.eye(6))
+        return real_track(self, key, current, start)
 
     def odometry(*args):
-        starts.append(args[4].copy())
-        if len(starts) == 3:  # Open3D "succeeds" with a 120 degree turn
-            return PairResult(True, _transform(120, 1, (0.0, 0.0, 0.5)), np.eye(6))
-        return real(*args)
+        if at["frame"] == 3:
+            fallback_starts.append(args[4].copy())
+        return real_odometry(*args)
 
+    monkeypatch.setattr(engine_class, "_track", track)
     monkeypatch.setattr(fragments, "odometry", odometry)
-    engine = fragments.FragmentScanFusion(
-        _WithoutPoses(session.Session(folder)), _orbit_config()
-    )
+    engine = engine_class(_WithoutPoses(session.Session(folder)), _orbit_config())
     for i in range(6):
+        at["frame"] = i
         engine.add_frame(folder / session.frame_name(i))
     # The previous frame is tried next, from standing still, and the frame it
     # places becomes the keyframe the following frame starts from.
-    assert np.allclose(starts[3], np.eye(4)) and np.allclose(starts[4], np.eye(4))
+    assert len(fallback_starts) == 1 and np.allclose(fallback_starts[0], np.eye(4))
+    assert np.allclose(track_starts[4], np.eye(4))
     engine.finish()
     placed = {i: engine.placed_poses[i] for i in range(6)}
     pose, _ = pose_metrics(placed, {i: truth[i] for i in range(6)}, 6)
     assert pose["ate_rmse_mm"] < 5.0
+
+
+def test_tracking_keeps_the_alignment_the_image_matches_agree_with(orbit, monkeypatch):
+    # Over a floor, odometry from the motion guess can settle on a wrong
+    # pose the depth cannot tell apart; the ORB matches can.
+    from monocle_sidecar.rgbd import fragments
+    from monocle_sidecar.rgbd.pair_registration import PairResult
+
+    folder, _ = orbit
+    engine = fragments.FragmentScanFusion(_WithoutPoses(session.Session(folder)), _orbit_config())
+    rng = np.random.default_rng(4)
+    source = rng.uniform(-0.5, 0.5, (40, 3)) + (0.0, 0.0, 1.0)
+    true = _transform(12, 1, (0.08, 0.0, 0.02))
+    pairs = (source, source @ true[:3, :3].T + true[:3, 3])
+    starts = []
+
+    def odometry(o3d, source_image, target_image, intrinsic, start, option):
+        starts.append(start.copy())
+        return PairResult(True, start, np.eye(6))  # settles where it starts
+
+    monkeypatch.setattr(fragments, "matched_points", lambda *args: pairs)
+    monkeypatch.setattr(fragments, "odometry", odometry)
+    tracked = engine._track(_frame(), _frame(), np.eye(4))
+    assert len(starts) == 2 and np.allclose(tracked.transform, true, atol=1e-6)
+
+    # A feature start next to the motion guess is the same start: one run.
+    starts.clear()
+    engine._track(_frame(), _frame(), true @ _transform(1, 0, (0.005, 0.0, 0.0)))
+    assert len(starts) == 1
+
+
+def test_tracking_without_matches_runs_odometry_from_the_guess(orbit, monkeypatch):
+    from monocle_sidecar.rgbd import fragments
+    from monocle_sidecar.rgbd.pair_registration import PairResult
+
+    folder, _ = orbit
+    engine = fragments.FragmentScanFusion(_WithoutPoses(session.Session(folder)), _orbit_config())
+    guess = _transform(3, 1, (0.01, 0.0, 0.0))
+    monkeypatch.setattr(fragments, "matched_points", lambda *args: None)
+    monkeypatch.setattr(fragments, "odometry", lambda *args: PairResult(True, args[4], np.eye(6)))
+    assert np.allclose(engine._track(_frame(), _frame(), guess).transform, guess)
+    monkeypatch.setattr(fragments, "odometry", lambda *args: PairResult(False, args[4], np.eye(6)))
+    assert engine._track(_frame(), _frame(), guess) is None
+
+
+def _frame():
+    from monocle_sidecar.rgbd.fragments import _Tracked
+    from monocle_sidecar.rgbd.pair_registration import Features
+
+    return _Tracked(None, np.zeros((4, 4), np.float32), Features(np.zeros((0, 2)), None), None, np.eye(4))
 
 
 @pytest.mark.walk

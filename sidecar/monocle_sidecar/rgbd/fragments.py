@@ -4,8 +4,10 @@ The pipeline working offline reconstructions use (Choi, Zhou and Koltun,
 "Robust Reconstruction of Indoor Scenes", CVPR 2015; Open3D's
 reconstruction system):
 
-1. Frames are placed by RGB-D odometry against the frame before, every frame,
-   at the recording's full rate (projective odometry assumes small steps).
+1. Frames are placed by RGB-D odometry against a tracking keyframe, every
+   frame, at the recording's full rate (projective odometry assumes small
+   steps). ORB matches give a second start and choose between the two
+   results, which keeps tracking where a floor fills the view.
 2. Every ``frames_per_fragment`` frames close a fragment: loop pairs between
    its keyframes, a pose graph, and the fragment's surface
    (:mod:`.fragment`).
@@ -41,15 +43,19 @@ from .fragment_graph import place_fragments
 from .pair_registration import (
     MAX_STEP_DEG,
     MAX_STEP_M,
+    Features,
     PairResult,
+    MIN_INLIERS,
+    agreement,
+    matched_points,
     odometry,
     odometry_option,
     orb_features,
     plausible_step,
+    rigid_ransac,
     within,
 )
 from .scan import DEPTH_MAX_M, DEPTH_MIN_M, MIN_POINTS, clean_depth
-from .session import RgbdFrame
 
 # Odometry and the fragments' surfaces use depth out to here (Open3D's
 # default); noise past it hurts more than the extra surface helps.
@@ -66,10 +72,27 @@ TRACKING_GAPS_SHARE = 0.01
 # drifted least on both.
 KEYFRAME_MOVE_M = 0.2
 KEYFRAME_MOVE_DEG = 15.0
+# A feature start this close to the motion guess is the same start: odometry
+# runs once.
+SAME_START_DEG = 2.0
+SAME_START_M = 0.02
 
 # Three or more fragments with no loop edge between any two: nothing checked
 # the drift. A scan that never came back over itself has none to find.
 UNCLOSED_LOOP = "unclosed-loop"
+
+
+@dataclass(frozen=True)
+class _Tracked:
+    """What tracking keeps of a frame: the odometry image, its depth and ORB
+    features at tracking resolution, the device's camera-from-world if it
+    has one, and the tracking pose (tracking-from-camera)."""
+
+    image: Any
+    depth: np.ndarray
+    features: Features
+    device: np.ndarray | None
+    track: np.ndarray
 
 
 @dataclass(frozen=True)
@@ -131,10 +154,9 @@ class FragmentScanFusion:
         self._fragments: list[Fragment] = []
         self._builder = self._new_builder(None)
         self._session_index: dict[int, int] = {}
-        # (image, device camera-from-world, tracking-from-camera) of the
-        # previous frame and of the tracking keyframe
-        self._previous: tuple[Any, np.ndarray | None, np.ndarray] | None = None
-        self._key: tuple[Any, np.ndarray | None, np.ndarray] | None = None
+        # the previous frame and the tracking keyframe
+        self._previous: _Tracked | None = None
+        self._key: _Tracked | None = None
         self._from_key = np.eye(4)  # the latest frame's current-from-key: the next start
         self._placed: dict[int, np.ndarray] = {}
         self._mesh: Any = None
@@ -181,18 +203,20 @@ class FragmentScanFusion:
         stride = self._config.track_stride
         depth = np.ascontiguousarray(depth[::stride, ::stride])
         image = self._rgbd(frame.rgb[::stride, ::stride], depth)
+        gray = _gray(image)
+        features = orb_features(gray)
         if self._previous is None:
             step, track = None, np.eye(4)
-            self._key = (image, frame.pose, track)
+            self._key = _Tracked(image, depth, features, frame.pose, track)
         else:
-            step, track = self._step(image, frame)
+            step, track = self._step(_Tracked(image, depth, features, frame.pose, np.eye(4)))
         if step is not None and not step.success:
             self.failed_steps += 1
         if len(self._builder) >= self._config.frames_per_fragment:
             self._close_fragment()
             self._builder = self._new_builder(None if step is None else step.transform)
-        self._builder.add(position, image, depth, _gray(image), step, orb_features)
-        self._previous = (image, frame.pose, track)
+        self._builder.add(position, image, depth, gray, step, lambda _: features)
+        self._previous = _Tracked(image, depth, features, frame.pose, track)
         self.tracking = "tracking" if step is None or step.success else "lost"
 
     def finish(
@@ -236,9 +260,10 @@ class FragmentScanFusion:
             entry=entry,
         )
 
-    def _step(self, image: Any, frame: RgbdFrame) -> tuple[PairResult, np.ndarray]:
+    def _step(self, current: _Tracked) -> tuple[PairResult, np.ndarray]:
         """This frame's step from the previous one (this-from-previous) and
-        its tracking pose (tracking-from-camera).
+        its tracking pose (tracking-from-camera). ``current.track`` is
+        ignored.
 
         The frame is tracked against the current tracking keyframe, not the
         previous frame, so odometry error adds up once per keyframe instead
@@ -248,35 +273,63 @@ class FragmentScanFusion:
         frame is tried from standing still, and this frame becomes the
         keyframe."""
         assert self._previous is not None and self._key is not None
-        previous_image, previous_device, previous_track = self._previous
-        key_image, key_device, key_track = self._key
-        if frame.pose is not None and key_device is not None:
+        previous, key = self._previous, self._key
+        if current.device is not None and key.device is not None:
             # A device that tracks itself gives the start.
-            start = np.asarray(frame.pose) @ np.linalg.inv(key_device)
+            start = np.asarray(current.device) @ np.linalg.inv(key.device)
         else:
             start = self._from_key
-        tracked = odometry(self._o3d, key_image, image, self._track_intrinsic, start, self._option)
-        if tracked.success:
-            track = key_track @ np.linalg.inv(tracked.transform)
-            step = np.linalg.inv(track) @ previous_track
+        tracked = self._track(key, current, start)
+        if tracked is not None:
+            track = key.track @ np.linalg.inv(tracked.transform)
+            step = np.linalg.inv(track) @ previous.track
             if self._plausible(step):
                 self._from_key = tracked.transform
                 if not within(tracked.transform, np.eye(4), KEYFRAME_MOVE_DEG, KEYFRAME_MOVE_M):
-                    self._key, self._from_key = (image, frame.pose, track), np.eye(4)
+                    self._key, self._from_key = self._as_key(current, track), np.eye(4)
                 return PairResult(True, step, tracked.information), track
-        if frame.pose is not None and previous_device is not None:
-            start = np.asarray(frame.pose) @ np.linalg.inv(previous_device)
+        if current.device is not None and previous.device is not None:
+            start = np.asarray(current.device) @ np.linalg.inv(previous.device)
         else:
             start = np.eye(4)
-        fallback = odometry(self._o3d, previous_image, image, self._track_intrinsic, start, self._option)
+        fallback = odometry(self._o3d, previous.image, current.image, self._track_intrinsic, start, self._option)
         if fallback.success and self._plausible(fallback.transform):
             result = fallback
         else:
             # The start stands in, weakly; nothing wild is carried forward.
             result = PairResult(False, start, np.eye(6) * WEAK_INFORMATION)
-        track = previous_track @ np.linalg.inv(result.transform)
-        self._key, self._from_key = (image, frame.pose, track), np.eye(4)
+        track = previous.track @ np.linalg.inv(result.transform)
+        self._key, self._from_key = self._as_key(current, track), np.eye(4)
         return result, track
+
+    def _track(self, key: _Tracked, current: _Tracked, start: np.ndarray) -> PairResult | None:
+        """Current-from-key by odometry, or None when it fails.
+
+        Odometry runs from the motion guess and, when ORB matches suggest a
+        different start, from that too; the image matches then pick the
+        result they agree with most. Depth alone cannot see a camera sliding
+        along a floor that fills the view: on TUM teddy frames 900 to 999
+        odometry from the guess alone tracked 23 of 101 degrees (188 mm off
+        over 100 frames), and the vote brought it to 16 mm. Over four
+        stretches of 100 frames the error went from 280 to 87 mm in all.
+        Choosing by depth fit instead (ICP fitness) kept the wrong one."""
+        pairs = matched_points(key.features, current.features, key.depth, current.depth, self._track_k)
+        starts = [start]
+        if pairs is not None:
+            guess, inliers = rigid_ransac(pairs[0], pairs[1], self._rng)
+            if inliers >= MIN_INLIERS and not within(guess, start, SAME_START_DEG, SAME_START_M):
+                starts.insert(0, guess)
+        results = [odometry(self._o3d, key.image, current.image, self._track_intrinsic, s, self._option) for s in starts]
+        results = [r for r in results if r.success]
+        if not results:
+            return None
+        if pairs is None or len(results) == 1:
+            return results[0]
+        return max(results, key=lambda r: agreement(r.transform, pairs))
+
+    @staticmethod
+    def _as_key(frame: _Tracked, track: np.ndarray) -> _Tracked:
+        return _Tracked(frame.image, frame.depth, frame.features, frame.device, track)
 
     def _plausible(self, step: np.ndarray) -> bool:
         return plausible_step(step, self._config.max_step_deg, self._config.max_step_m)
