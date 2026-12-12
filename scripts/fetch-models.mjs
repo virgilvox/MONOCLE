@@ -5,7 +5,9 @@
  *
  * Downloads:
  *   - onnx-community/depth-anything-v2-small-ONNX  onnx/model_fp16.onnx (+ _data)
- *     and onnx/model.onnx (renamed to model_fp32.onnx for the wasm fallback)
+ *   - onnx-community/depth-anything-v2-small       onnx/model.onnx, the single-file
+ *     fp32 export the sidecar also uses (renamed to model_fp32.onnx for the
+ *     wasm fallback)
  *   - onnx-community/depth-anything-v3-small        onnx/model.onnx + its
  *     sibling external-data file model.onnx_data (fp32 only, opt-in second model)
  * Copies from node_modules:
@@ -36,6 +38,12 @@ const ORT_DIR = join(PUBLIC_DIR, 'ort')
 const V2_REVISION = 'c3b67641fd837b2368757101311e5d21e511441e'
 const V3_REVISION = '0b6a7f3bf5595f9950b91389e0da3a0de130324c'
 const V2_BASE = `https://huggingface.co/onnx-community/depth-anything-v2-small-ONNX/resolve/${V2_REVISION}/onnx`
+// The fp32 graph in the repo above keeps its weights in a separate
+// model.onnx_data, so alone it fails to load and the wasm fallback never
+// started. This repo's export is one file, the one the sidecar pins
+// (bundle-python.mjs).
+const V2_FP32_REVISION = '4472b7362082ad9968fee890ca0f1e5aca36b93d'
+const V2_FP32_BASE = `https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/${V2_FP32_REVISION}/onnx`
 const V3_BASE = `https://huggingface.co/onnx-community/depth-anything-v3-small/resolve/${V3_REVISION}/onnx`
 
 // Each model's files and the directory they land in. Names on disk match what
@@ -62,10 +70,10 @@ const MODELS = [
       // fp32 for the wasm fallback: the wasm EP's fp16 support is weak, so the
       // no-WebGPU path (Linux, Raspberry Pi) needs a full-precision model to run.
       {
-        url: `${V2_BASE}/model.onnx`,
+        url: `${V2_FP32_BASE}/model.onnx`,
         name: 'model_fp32.onnx',
-        sizeBytes: 127382,
-        sha256: '345f249eda90f33e0548890f2fe1e89662c1dbb5a8b7c10a50492558f65e85a3',
+        sizeBytes: 99060839,
+        sha256: 'afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c',
       },
     ],
   },
