@@ -10,7 +10,7 @@ Severity labels:
 - **DESIGN**: the method works, but it is weaker than established practice, and this measurably limits quality.
 - **NIT**: minor.
 
-The 50-frame capture at `/private/tmp/monocle-scan-E1mOO0/frames` is gone, and no other `frame_*.png` exists on disk, so I could not replay a real scan. I ran cheap numeric experiments instead. Scripts are in ``.
+The 50-frame capture in a temporary scan folder is gone, and no other `frame_*.png` exists on disk, so I could not replay a real scan. I ran cheap numeric experiments instead. Scripts are in ``.
 
 Side finding while trying to run things: `sidecar/.venv` and `apps/desktop/resources/python` both carry a locally built `opencv_contrib_python 5.0.0.93`. Its `cv2.abi3.so` links `@rpath/libopenblas.0.dylib` with rpaths pointing at `~/miniconda3/lib`, `/opt/homebrew/lib`, and a pip temp dir, and none of those exist now (`otool -l` output). So `import cv2` fails in both interpreters on this machine. If that bundle is what ships, every path that needs cv2 dies at import. That includes the walk-around default (`live.py:120`); the snapshot's `_denoise_depth` catches `ImportError` and silently falls back to a Gaussian blur (`backends/depth_anything_v2.py:272-275`). I could not check an installed app, because none is in `/Applications`.
 
