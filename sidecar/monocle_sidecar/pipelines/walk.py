@@ -4,7 +4,8 @@
             frame: depth, tracking, scale, TSDF
     finish  crop to the camera axis and cut away the support the object stood
             on (finishing/isolate), then repair, keep the main body, smooth,
-            decimate to the quality tier
+            decimate to the quality tier, and stand it upright where up is
+            known (finishing/level)
     export  every format, in the y-up export frame, into the output folder
 
 ``fuse`` is keyed by the frames' content and intrinsics, the motion, where
@@ -44,11 +45,12 @@ from .scan_engine import DEFAULT_DEPTH_MODEL, DEFAULT_MOTION, build_final_engine
 # 3: empty-scene masks measure each pixel's noise; grainy cameras gave none.
 # 4: empty-scene masks take the color shift from the background, not the frame.
 # 5: a portrait capture without intrinsics gets 60 degrees across its height.
-# 6: Depth Anything 3 fuses at two pixels of footprint, not a fixed 4 mm.
+# 6: Depth Anything 3 fuses at two pixels of footprint, not a fixed 4 mm, and
+#    a turntable engine records which way is up.
 FUSE_VERSION = 6
 # Finish 4: the "mostly empty" verdict judges a small mesh by its shape.
-# 5: smoothing and decimation keep measured vertex colours, and pieces are
-#    judged before non-manifold repair.
+# 5: smoothing and decimation keep measured vertex colours, pieces are judged
+#    before non-manifold repair, and the mesh is stood upright (finishing/level).
 FINISH_VERSION = 5
 
 FUSED_MESH = "fused.ply"
@@ -257,6 +259,7 @@ def _fuse(
     # An engine that fused only the object (the turntable hull) says so, and
     # the finish stage then has no support surface to look for.
     isolated = bool(getattr(engine, "isolated", False))
+    up = getattr(engine, "up", None)
     # What the engine knows about its own camera path: a mesh's shape cannot
     # show that the poses were guessed or drifted.
     warnings = list(getattr(engine, "warnings", []))
@@ -267,6 +270,7 @@ def _fuse(
         "isolated": isolated,
         "warnings": warnings,
         "provisional": provisional,
+        "up": None if up is None else [float(value) for value in up],
     }
 
 
@@ -274,9 +278,9 @@ def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
     import numpy as np
 
     from ..finishing.isolate import Isolation, isolate_object
-    from ..fusion.tsdf_volume import require_open3d
-
+    from ..finishing.level import choose_up, horizon_up, level_mesh
     from ..finishing.verdict import assess
+    from ..fusion.tsdf_volume import require_open3d
 
     o3d = require_open3d()
     mesh = _read_mesh(fused / FUSED_MESH)
@@ -291,8 +295,21 @@ def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
             "of the frame with the object and keep it in view for the whole turn."
         )
     mesh = finish_fused_mesh(mesh, quality)
+    up = choose_up(
+        _fused_meta(fused).get("up"),
+        None if isolation.support is None else isolation.support.normal,
+        None if isolation.axis is None else isolation.axis.up,
+        # A room (isolated) keeps its fused frame: see finishing/level.
+        None if _fused_isolated(fused) else horizon_up(poses),
+    )
+    level_mesh(mesh, up)
     o3d.io.write_triangle_mesh(str(folder / FINISHED_MESH), mesh, write_vertex_colors=True)
-    return {"quality": quality, "triangles": len(mesh.triangles), "isolation": isolation.summary()}
+    return {
+        "quality": quality,
+        "triangles": len(mesh.triangles),
+        "isolation": isolation.summary(),
+        "up": None if up is None else up.tolist(),
+    }
 
 
 def _fused_isolated(fused: Path) -> bool:

@@ -35,6 +35,7 @@ class TurntableHullFusion:
     isolated = True
 
     def __init__(self, frames_dir: Path, mask_provider: Any) -> None:
+        self._up: np.ndarray | None = None
         self._record = read_turntable(frames_dir)
         self._mask_provider = mask_provider
         self._rgbs: list[np.ndarray] = []
@@ -48,6 +49,11 @@ class TurntableHullFusion:
     @property
     def placed_poses(self) -> dict[int, np.ndarray]:
         return self._placed
+
+    @property
+    def up(self) -> np.ndarray | None:
+        """The platform's up in the mesh's frame, once finished (finishing/level)."""
+        return self._up
 
     def add_frame(self, image_path: Path) -> None:
         from PIL import Image
@@ -95,6 +101,8 @@ class TurntableHullFusion:
         color_from_views(mesh, self._rgbs, self._masks, self._angles, geometry)
         report(0.95, "placing the views")
         first = geometry.camera_from_object(self._angles[0])
+        # The platform's normal (object z) in the frame the mesh ends up in.
+        self._up = first[:3, :3] @ np.array([0.0, 0.0, 1.0])
         mesh.transform(first)
         mesh.scale(0.001, center=(0.0, 0.0, 0.0))
         to_object = np.linalg.inv(first)

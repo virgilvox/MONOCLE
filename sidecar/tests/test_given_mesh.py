@@ -144,6 +144,50 @@ def test_each_stop_is_placed_at_the_inverse_of_its_recorded_pose(tmp_path):
     assert engine.warnings == ["dim-stops"]
 
 
+def test_a_turntable_record_knows_which_way_is_up(tmp_path):
+    record = _record()
+    record["axis"]["axis"] = [0, -0.8, -0.6]
+    (tmp_path / TURNTABLE_RECORD_FILE).write_text(json.dumps(record), encoding="utf-8")
+    assert np.allclose(GivenMeshFusion(tmp_path).up, [0, -0.8, -0.6])
+    record["axis"]["axis"] = [0, 0, 0]
+    (tmp_path / TURNTABLE_RECORD_FILE).write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(InvalidParams, match="axis"):
+        GivenMeshFusion(tmp_path)
+
+
+def test_a_handheld_record_leaves_up_to_finishing(tmp_path):
+    (tmp_path / HANDHELD_RECORD_FILE).write_text(json.dumps(_handheld()), encoding="utf-8")
+    assert GivenMeshFusion(tmp_path).up is None
+
+
+def test_a_tilted_turntable_scan_is_exported_standing_up(tmp_path):
+    o3d = pytest.importorskip("open3d")
+    from monocle_sidecar.finishing.level import level_rotation
+    from monocle_sidecar.pipelines.walk import run_walk_recipe
+
+    # A 2 cm by 8 cm post on the platter, seen by a camera looking down 37
+    # degrees: in the camera's frame the post leans along the axis.
+    up = np.array([0.0, -0.8, -0.6])
+    # Subdivided so smoothing has vertices to work on rather than corners to round off.
+    post = o3d.geometry.TriangleMesh.create_box(0.02, 0.08, 0.02).subdivide_midpoint(4)
+    post.translate((-0.01, -0.08, -0.01))  # standing along -y, base at the origin
+    post.rotate(level_rotation(up).T, center=(0, 0, 0))
+    post.translate((0.0, 0.05, 0.7))
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    record = _record()
+    record["axis"]["axis"] = up.tolist()
+    _stage(frames, np.asarray(post.vertices), np.asarray(post.triangles), record)
+    result = run_walk_recipe(
+        [], frames, tmp_path / "out", "balanced", False, lambda *_: None, lambda: False, motion="object"
+    )
+    mesh = o3d.io.read_triangle_mesh(result["meshPath"])
+    extent = np.ptp(np.asarray(mesh.vertices), axis=0)
+    # Exported in millimetres with y up: the post's 80 mm is its height.
+    assert extent[1] == pytest.approx(80.0, abs=1.0)
+    assert extent[0] == pytest.approx(20.0, abs=1.0)
+
+
 def test_the_walk_recipe_finishes_and_exports_the_staged_surface(tmp_path):
     pytest.importorskip("open3d")
     from monocle_sidecar.backends.walkaround import WalkaroundBackend

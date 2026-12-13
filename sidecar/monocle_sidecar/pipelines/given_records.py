@@ -53,6 +53,8 @@ class GivenRecord:
     warnings: list[str] = field(default_factory=list)
     #: What to say when the fused surface turns out empty.
     empty_message: str = "the app fused no surface."
+    #: Up in the scan frame when the record knows it (a turntable's axis).
+    up: np.ndarray | None = None
 
 
 def record_path(frames_dir: Path | str) -> Path:
@@ -92,11 +94,27 @@ def _turntable(path: Path) -> GivenRecord:
         poses=poses,
         isolated=True,
         warnings=warnings,
+        up=_axis_up(record.get("axis"), path.name),
         empty_message=(
             "the depth camera fused no surface over the platform. Check that the object stands "
             "near the middle of the platform, in the depth camera's view, at least 0.6 m away."
         ),
     )
+
+
+def _axis_up(axis: Any, name: str) -> np.ndarray | None:
+    """The turntable axis's direction: up out of the platter, in the camera
+    frame at angle 0, which is the scan frame. None for a record without one."""
+    if axis is None:
+        return None
+    direction = axis.get("axis") if isinstance(axis, dict) else None
+    try:
+        up = np.asarray(direction, dtype=np.float64)
+    except (TypeError, ValueError):
+        up = np.zeros(0)
+    if up.shape != (3,) or not np.all(np.isfinite(up)) or np.linalg.norm(up) < 1e-9:
+        raise InvalidParams(f"{name} has an axis without a direction")
+    return up / np.linalg.norm(up)
 
 
 def _handheld(path: Path) -> GivenRecord:

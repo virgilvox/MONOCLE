@@ -145,7 +145,10 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
   - **Move the camera**: keep the object still and carry the camera around it.
     On a machine with a usable GPU this runs Depth Anything 3, which estimates
     poses and depth for all views at once (up to 16 views on Apple Silicon,
-    fewer if memory runs short, and the object engine if even that fails).
+    fewer if memory runs short, and the object engine if even that fails; the
+    result then says so, and building again retries Depth Anything 3). Its
+    views are fused at two pixels of their footprint on the object, so the
+    detail Depth Anything 3 resolves is kept.
     Otherwise frames are tracked against a map of the whole scene and refined
     by bundle adjustment. ISNet picks out the object in each frame; the object and a
     margin around it are fused (the margin carves away depth errors), and
@@ -164,7 +167,12 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
   Anything 3. A turned object always uses V2.
 
   Both then crop to the axis the cameras circled, cut away the surface the
-  object stood on, and clean the result into a colored mesh. Absolute scale is
+  object stood on, and clean the result into a colored mesh, smoothing and
+  decimating shape only so the colours stay the ones the camera measured. The
+  mesh is stood upright: on the table it stood on when finishing found one,
+  else on the circle the cameras made, else on the cameras' horizon (a
+  hand-held camera barely rolls). Turntable scans stand on their calibrated
+  axis; room scans keep the first camera's frame. Absolute scale is
   monocular (an arbitrary unit), so treat measurements as an estimate. The
   output mesh is not guaranteed watertight. Imported video always runs as a
   moving camera, since it has no empty scene. The first scan of a session

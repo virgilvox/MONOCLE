@@ -153,7 +153,12 @@ def test_the_engine_places_every_view_and_meshes_the_object(tmp_path: Path) -> N
     engine = TurntableHullFusion(tmp_path, lambda path, _rgb: lookup[Path(path).name])
     for index in range(len(ANGLES)):
         engine.add_frame(tmp_path / f"frame_{index:05d}.png")
+    assert engine.up is None  # known once the geometry is
     mesh = engine.finish()
+    # The platform's normal, up in the camera's frame (OpenCV: -y), so
+    # finishing can stand the object on its base.
+    assert np.linalg.norm(engine.up) == pytest.approx(1.0)
+    assert engine.up[1] < -0.8
     assert len(engine.placed_poses) == len(ANGLES)
     assert np.allclose(engine.placed_poses[0], np.eye(4), atol=1e-9)
     # Meters, in the first view's camera frame: about 32 cm in front of it.

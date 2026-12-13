@@ -56,6 +56,11 @@ class GivenMeshFusion:
     def warnings(self) -> list[str]:
         return list(self._record.warnings)
 
+    @property
+    def up(self) -> np.ndarray | None:
+        """Up in the scan frame, when the record knows it (finishing/level)."""
+        return self._record.up
+
     def add_frame(self, _image_path: Path) -> None:
         raise InvalidParams("a mesh fused in the app takes no frames")
 
