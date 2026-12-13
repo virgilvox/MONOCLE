@@ -54,6 +54,7 @@ def test_barycentric_finds_corners_and_clamps_outside_points():
 
 
 def test_rasterize_covers_a_triangle_and_nothing_else():
+    pytest.importorskip("cv2")
     faces = np.array([[0, 1, 2]], np.uint32)
     uvs = np.array([[0, 0], [1, 0], [0, 1]], np.float32)
     face_of, _ = tb.rasterize_uv(faces, uvs, 32)
@@ -66,6 +67,7 @@ def test_rasterize_covers_a_triangle_and_nothing_else():
 def test_a_wall_takes_the_colours_of_the_photo_that_sees_it(tmp_path):
     pytest.importorskip("xatlas")
     pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
     vertices, faces = _wall()
     texture = tb.bake_texture(vertices, faces, None, np.eye(4), [_photo(tmp_path)], size=256)
     assert texture.coverage > 0.95
@@ -82,6 +84,7 @@ def test_a_wall_takes_the_colours_of_the_photo_that_sees_it(tmp_path):
 def test_a_view_behind_the_surface_paints_nothing(tmp_path):
     pytest.importorskip("xatlas")
     pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
     vertices, faces = _wall()
     view = _photo(tmp_path)
     # The camera turned round: the wall is behind it.
@@ -96,6 +99,7 @@ def test_a_view_behind_the_surface_paints_nothing(tmp_path):
 def test_the_textured_model_is_written_as_glb_and_obj(tmp_path):
     pytest.importorskip("xatlas")
     pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
     vertices, faces = _wall(4)
     texture = tb.bake_texture(vertices, faces, None, np.eye(4), [_photo(tmp_path)], size=64)
     written = tb.write_textured(texture, tmp_path)
