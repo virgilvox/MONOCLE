@@ -54,7 +54,8 @@ FUSE_VERSION = 8
 # Finish 4: the "mostly empty" verdict judges a small mesh by its shape.
 # 5: smoothing and decimation keep measured vertex colours, pieces are judged
 #    before non-manifold repair, and the mesh is stood upright (finishing/level).
-FINISH_VERSION = 5
+# 6: vertices decimation leaves non-finite are dropped (fusion/cleanup.py).
+FINISH_VERSION = 6
 
 FUSED_MESH = "fused.ply"
 PLACED_POSES = "placed.json"

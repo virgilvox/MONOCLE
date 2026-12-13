@@ -99,8 +99,22 @@ def clean_mesh(
         if full.has_vertex_colors() and len(mesh.vertices) > 0:
             _resample_colours(mesh, full)
 
+    drop_nonfinite(mesh)
     mesh.compute_vertex_normals()
     return mesh
+
+
+def drop_nonfinite(mesh: Any) -> int:
+    """Remove vertices with a NaN or infinite coordinate, and the faces on
+    them; the count removed. Open3D's quadric decimation now and then leaves
+    one on degenerate geometry, and a single NaN turned a whole hand-held
+    depth scan's export to NaN (the ground placement takes the minimum)."""
+    import numpy as np
+
+    bad = ~np.isfinite(np.asarray(mesh.vertices)).all(axis=1)
+    if bad.any():
+        mesh.remove_vertices_by_mask(bad)
+    return int(bad.sum())
 
 
 def _resample_colours(decimated: Any, full: Any) -> None:

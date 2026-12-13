@@ -70,4 +70,13 @@ describe('settings codec', () => {
     expect(back.photogrammetry).toBeUndefined()
     expect(back.splat).toBeUndefined()
   })
+
+  it('reads a version 1 save without its markerless choice, now on by default', () => {
+    const old = JSON.stringify({ ...FULL, version: 1, markerless: false })
+    const back = decodeSettings(old)
+    expect(back.markerless).toBeUndefined()
+    expect(back.scanner).toBe('ciclop')
+    // A choice made under version 2 is kept.
+    expect(decodeSettings(encodeSettings({ ...FULL, markerless: false })).markerless).toBe(false)
+  })
 })

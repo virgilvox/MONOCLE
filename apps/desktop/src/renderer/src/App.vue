@@ -46,8 +46,10 @@ const stage = ref<InstanceType<typeof StageView> | null>(null)
 const settingsOpen = ref(false)
 
 const live = useLiveReconstruction()
+// depthFusion is declared below; the getter reads it only once tabs render.
 const { stageView, stageTabsEl, selectTab, tabDisabled, onTabsKeydown } = useStageTabs(
   live.liveActive,
+  () => depthFusion.value,
 )
 
 const setup = useSetupStore()

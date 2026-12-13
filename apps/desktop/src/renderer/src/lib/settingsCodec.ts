@@ -18,8 +18,13 @@ import type { CiclopMode, DepthCameraMode, ScannerKind } from './methods'
 import { DA3_SIZES, OUTPUT_KINDS, SPLAT_SOURCES } from './outputs'
 import { QUALITY_TIERS, SCAN_PRESETS, type Quality } from './presets'
 
-/** Bump when a field changes meaning; older saves are then ignored. */
-export const SETTINGS_VERSION = 1
+/** Bump when a field changes meaning; older saves are then ignored, or
+ * read without that field (see MARKERLESS_SINCE). */
+export const SETTINGS_VERSION = 2
+/** Markerless tracking became on by default in version 2 (1.3.1). A version 1
+ * save holds the old default, off, which is not a choice the user made, so it
+ * is not restored; everything else in that save is. */
+const MARKERLESS_SINCE = 2
 export const SETTINGS_KEY = 'monocle.settings'
 
 export interface SavedSettings {
@@ -106,7 +111,7 @@ export function decodeSettings(raw: string | null): Partial<SavedSettings> {
   }
   if (typeof parsed !== 'object' || parsed === null) return {}
   const data = parsed as Record<string, unknown>
-  if (data.version !== SETTINGS_VERSION) return {}
+  if (data.version !== SETTINGS_VERSION && data.version !== 1) return {}
 
   const fields: Partial<SavedSettings> = {
     setupDone: bool(data.setupDone),
@@ -134,7 +139,7 @@ export function decodeSettings(raw: string | null): Partial<SavedSettings> {
     ),
     motion: oneOf(data.motion, MOTIONS),
     depthModel: oneOf(data.depthModel, DEPTH_MODELS),
-    markerless: bool(data.markerless),
+    markerless: (data.version as number) >= MARKERLESS_SINCE ? bool(data.markerless) : undefined,
     handheldPreset: oneOf(data.handheldPreset, HANDHELD_PRESETS),
     liveEnabled: bool(data.liveEnabled),
     cameraDeviceId: nullableString(data.cameraDeviceId),

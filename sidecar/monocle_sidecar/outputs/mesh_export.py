@@ -49,6 +49,8 @@ def finish_fused_mesh(mesh: Any, quality: str) -> Any:
 def ground_offset(vertices: np.ndarray) -> np.ndarray:
     """The translation :func:`place_on_ground` applies (zero for no vertices)."""
     points = np.asarray(vertices, dtype=np.float64)
+    # A stray non-finite vertex must not move every other vertex to NaN.
+    points = points[np.isfinite(points).all(axis=1)] if len(points) else points
     if len(points) == 0:
         return np.zeros(3)
     low, high = points.min(axis=0), points.max(axis=0)
