@@ -77,6 +77,12 @@ if (existsSync(isnetModel)) sidecarEnv.MONOCLE_ISNET_ONNX = isnetModel
 // that from_pretrained loads locally; only wire it when actually bundled (the
 // lean default installer does not bundle it; the DA3 pack supplies it instead).
 if (existsSync(join(da3Ckpt, 'model.safetensors'))) sidecarEnv.MONOCLE_DA3_CKPT = da3Ckpt
+// The Object Capture helper (macOS builds only) for the Photogrammetry method;
+// without it the sidecar's COLMAP engine runs instead.
+const objcap = app.isPackaged
+  ? join(process.resourcesPath, 'bin', 'objcap')
+  : join(app.getAppPath(), 'resources', 'bin', 'objcap')
+if (existsSync(objcap)) sidecarEnv.MONOCLE_OBJCAP_PATH = objcap
 
 // The optional Depth Anything 3 pack lives in writable app-data, installed on
 // demand. When present the sidecar appends it to its import path and MONOCLE_DA3_CKPT points at

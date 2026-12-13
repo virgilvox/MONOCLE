@@ -35,6 +35,7 @@ from ..backends.base import Cancelled, Notify, ShouldCancel
 from ..core.project import INTRINSICS_FILE
 from ..errors import EmptyResult
 from ..core.project import list_background
+from ..models.depth.da3_options import Da3Options
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..progress import Progress, StageProgress, call_finish
 from .cache import StageCache, hash_file, stage_key
@@ -83,21 +84,22 @@ def run_walk_recipe(
     motion: str = DEFAULT_MOTION,
     depth_model: str = DEFAULT_DEPTH_MODEL,
     markerless: bool = False,
-    checkpoint: str | None = None,
+    da3: Da3Options | None = None,
 ) -> dict[str, Any]:
     """Reconstruct ``frame_paths`` and write every export format to ``out_dir``.
 
     ``motion`` is what moved during capture, ``depth_model`` the user's
-    choice of model, ``checkpoint`` the Depth Anything 3 size it runs, and
+    choice of model, ``da3`` the Depth Anything 3 size and pose refinement, and
     ``markerless`` whether the user allows camera poses to be estimated from
     depth (see ``scan_engine``); an injected ``engine_factory`` replaces them.
     """
+    da3 = da3 or Da3Options()
     persistent = cache_dir if engine_factory is None else None
     progress = Progress(notify)
     with _cache_root(persistent) as root:
         cache = StageCache(root)
         factory = engine_factory or _default_engine(
-            Path(root) if persistent else None, motion, depth_model, markerless, checkpoint
+            Path(root) if persistent else None, motion, depth_model, markerless, da3
         )
         # An injected engine brings its own depth (the evaluation's exact depth,
         # say) and always gets a throwaway cache, so its key need not name the
@@ -105,7 +107,7 @@ def run_walk_recipe(
         params = (
             {"engine": "injected"}
             if engine_factory is not None
-            else _fuse_params(motion, frames_dir, depth_model, markerless, checkpoint)
+            else _fuse_params(motion, frames_dir, depth_model, markerless, da3)
         )
         fuse_key = stage_key("fuse", FUSE_VERSION, params, _input_hashes(frame_paths, frames_dir))
         fused = cache.get_or_build(
@@ -153,7 +155,7 @@ def _cache_root(cache_dir: Path | None):
 
 
 def _default_engine(
-    depth_cache: Path | None, motion: str, depth_model: str, markerless: bool, checkpoint: str | None
+    depth_cache: Path | None, motion: str, depth_model: str, markerless: bool, da3: Da3Options
 ) -> EngineFactory:
     def build(frames_dir: Path) -> Any:
         from ..depth_runner import DepthRunner
@@ -165,13 +167,13 @@ def _default_engine(
         runner = None
         if engine_kind(motion, frames_dir, depth_model) == "object-scan":
             runner = DepthRunner(frames_dir=frames_dir, cache_dir=depth_cache)
-        return build_final_engine(motion, frames_dir, runner, depth_model, markerless, checkpoint)
+        return build_final_engine(motion, frames_dir, runner, depth_model, markerless, da3)
 
     return build
 
 
 def _fuse_params(
-    motion: str, frames_dir: Path, depth_model: str, markerless: bool = False, checkpoint: str | None = None
+    motion: str, frames_dir: Path, depth_model: str, markerless: bool = False, da3: Da3Options | None = None
 ) -> dict[str, Any]:
     from .scan_engine import engine_kind, mask_source, rgbd_pose_source
 
@@ -205,7 +207,10 @@ def _fuse_params(
     else:
         from ..models.depth.da3_runtime import resolve_checkpoint
 
-        params["da3_checkpoint"] = resolve_checkpoint(checkpoint)
+        da3 = da3 or Da3Options()
+        params["da3_checkpoint"] = resolve_checkpoint(da3.checkpoint)
+        # Only a moving camera is refined (tracking/da3_refinement.py).
+        params["da3_refine"] = da3.refine_poses and motion == "camera"
     if masks == "empty-scene":
         params["background"] = [hash_file(path) for path in list_background(frames_dir)]
     return params

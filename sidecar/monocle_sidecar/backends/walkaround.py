@@ -44,6 +44,7 @@ from typing import Any
 
 from ..core.project import read_intrinsics, require_frames
 from ..errors import EmptyResult, TooFewFrames
+from ..models.depth.da3_options import Da3Options
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..params import require_params
 from ..pipelines.scan_engine import (
@@ -126,7 +127,7 @@ class WalkaroundBackend(Backend):
                 require_motion(params),
                 require_depth_model(params),
                 require_markerless(params),
-                params.get("checkpoint") or None,
+                Da3Options.from_params(params),
             )
         return self._reconstruct_two_pass(
             frame_paths, frames_dir, out_dir, quality, want_color, notify, should_cancel
@@ -145,7 +146,7 @@ class WalkaroundBackend(Backend):
         motion=DEFAULT_MOTION,
         depth_model=DEFAULT_DEPTH_MODEL,
         markerless=False,
-        checkpoint=None,
+        da3=None,
     ) -> dict[str, Any]:
         """Run the cached stages (``pipelines/walk.py``) with the engine
         ``pipelines/scan_engine`` picks for ``motion`` and the capture."""
@@ -164,7 +165,7 @@ class WalkaroundBackend(Backend):
             motion=motion,
             depth_model=depth_model,
             markerless=markerless,
-            checkpoint=checkpoint,
+            da3=da3,
         )
 
     def _reconstruct_two_pass(

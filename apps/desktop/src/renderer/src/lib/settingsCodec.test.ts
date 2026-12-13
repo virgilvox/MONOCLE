@@ -24,6 +24,9 @@ const FULL: SavedSettings = {
   handheldPreset: 'room',
   liveEnabled: true,
   cameraDeviceId: 'abc123',
+  refinePoses: false,
+  splat: 'quick',
+  photogrammetry: { engine: 'colmap', detail: 'full', depth: 'da2' },
 }
 
 describe('settings codec', () => {
@@ -55,5 +58,16 @@ describe('settings codec', () => {
     expect(decodeSettings('{not json')).toEqual({})
     expect(decodeSettings('[1,2]')).toEqual({})
     expect(decodeSettings(JSON.stringify({ ...FULL, version: SETTINGS_VERSION + 1 }))).toEqual({})
+  })
+
+  it('drops photogrammetry options with a field it does not know', () => {
+    const raw = JSON.stringify({
+      version: SETTINGS_VERSION,
+      photogrammetry: { engine: 'meshroom', detail: 'full', depth: 'da2' },
+      splat: 'fancy',
+    })
+    const back = decodeSettings(raw)
+    expect(back.photogrammetry).toBeUndefined()
+    expect(back.splat).toBeUndefined()
   })
 })

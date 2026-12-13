@@ -46,6 +46,21 @@ const WARNINGS: Record<ScanWarning, { title: string; advice: string }> = {
     advice:
       'V2 scans are coarser. Close other apps that use the graphics card, then reconstruct again to retry Depth Anything 3, or pick a smaller Model size in Settings.',
   },
+  'poses-not-refined': {
+    title: 'Depth Anything 3 placed the cameras on its own for this scan.',
+    advice:
+      'Refining the camera positions needs the same surface points matched between photos, and too few matched. Give the object more texture and light, move more slowly so neighbouring frames overlap, and keep some of the surroundings in view.',
+  },
+  'photos-not-placed': {
+    title: 'Photogrammetry could place only some of the photos.',
+    advice:
+      'Parts of the object seen only in the others may be missing. Move more slowly around it, keep it in view and in focus, and give plain surfaces some texture (a patterned cloth underneath helps).',
+  },
+  'photos-skipped': {
+    title: 'Object Capture left some photos out.',
+    advice:
+      'It could not match them to the rest, usually because of blur or too little overlap. Shoot again with steadier, overlapping photos if parts look rough.',
+  },
 }
 
 /** A result's warning in words. A code this page does not know (a newer

@@ -55,6 +55,20 @@ Platform notes worth knowing:
   publish if the bundled numpy links Apple Accelerate instead of OpenBLAS (see
   "Bundling the Python sidecar").
 
+- **The Object Capture helper is built on macOS only.**
+  `pnpm --filter @monoclejs/desktop build:objcap` compiles
+  `apps/desktop/native/objcap/objcap.swift` with `xcrun swiftc` for macOS 12
+  into `apps/desktop/resources/bin/objcap`; `package` and `package:bundled`
+  run it first, and electron-builder ships `resources/bin` beside the app.
+  It needs the Xcode command line tools. On other platforms the script does
+  nothing and the Photogrammetry method uses COLMAP. The main process points
+  the sidecar at the helper through `MONOCLE_OBJCAP_PATH`.
+- **COLMAP comes from the `pycolmap` wheel** (the `walk` extra), on every
+  platform but arm64 Linux, which has no wheel; there pose refinement
+  is skipped and the Photogrammetry method reports that it has no engine. The sidecar runs it in
+  a child process (`monocle_sidecar/sfm/job.py`) so its OpenMP runtime never
+  meets Open3D's.
+
 `.github/workflows/ci.yml` runs typecheck, tests, format check, and a build on
 every push and pull request to `main`.
 

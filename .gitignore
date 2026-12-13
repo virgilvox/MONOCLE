@@ -42,6 +42,8 @@ apps/desktop/resources/python/*
 # Bundled Depth Anything V2 ONNX (produced by bundle-python.mjs; large)
 apps/desktop/resources/models/*
 !apps/desktop/resources/models/.gitkeep
+apps/desktop/resources/bin/*
+!apps/desktop/resources/bin/.gitkeep
 
 # Evaluation harness fixtures and run outputs (sidecar/monocle_eval)
 sidecar/.eval/

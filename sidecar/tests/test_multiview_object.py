@@ -270,3 +270,83 @@ def test_a_given_voxel_size_is_kept(tmp_path):
         engine.add_frame(path)
     engine.finish()
     assert engine.voxel_size == pytest.approx(0.005)
+
+
+class _PosedPredictor:
+    """Records how it was called; a posed call returns depth 2 m."""
+
+    accepts_poses = True
+
+    def __init__(self, predicted):
+        self.predicted = predicted
+        self.calls = []
+
+    def __call__(self, images, extrinsics=None, intrinsics=None):
+        self.calls.append(extrinsics)
+        if extrinsics is None:
+            return self.predicted
+        return [(np.full_like(d, 2.0), k, cfw) for (d, k, _), cfw in zip(self.predicted, extrinsics)]
+
+
+def test_refined_poses_run_depth_anything_again(tmp_path, monkeypatch):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    from monocle_sidecar.sfm import refine
+    from monocle_sidecar.tracking import da3_refinement
+
+    paths, predicted = _plane_views(tmp_path, count=4)
+    seen = {}
+
+    def fake_refine(views, ks, cfws, helpers=None, progress=None, should_cancel=None):
+        seen["views"] = [v.position for v in views]
+        seen["k"] = ks[0]
+        moved = [c.copy() for c in cfws]
+        moved[1][0, 3] -= 0.01
+        return refine.Refinement(moved, ks, 4, 0.0, 0.5)
+
+    monkeypatch.setattr(da3_refinement, "refine_poses", fake_refine)
+    predictor = _PosedPredictor(predicted)
+    engine = mvo.MultiViewObjectFusion(predictor, fuse_on="scene", refine_poses=True)
+    for path in paths:
+        engine.add_frame(path)
+    engine.finish()
+    assert seen["views"] == [0, 1, 2, 3]
+    # DA3's lens is for its depth map; COLMAP gets it at the photo's size.
+    assert seen["k"][0, 0] == pytest.approx(60.0)
+    assert predictor.calls[0] is None and predictor.calls[1] is not None
+    # Translations go to DA3 normalised to a median camera spread of 1.
+    centres = [refine.camera_centre(c) for c in predictor.calls[1]]
+    spread = np.median(np.linalg.norm(np.array(centres) - np.mean(centres, axis=0), axis=1))
+    assert spread == pytest.approx(1.0)
+    assert engine.refinement.refined == 4 and engine.warnings == []
+
+
+def test_a_refinement_that_did_nothing_becomes_a_warning(tmp_path, monkeypatch):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    from monocle_sidecar.sfm import refine
+    from monocle_sidecar.tracking import da3_refinement
+
+    paths, predicted = _plane_views(tmp_path)
+    monkeypatch.setattr(
+        da3_refinement,
+        "refine_poses",
+        lambda views, ks, cfws, **kw: refine.Refinement(cfws, ks, 0, 0.0, 0.0, "COLMAP placed 1 of 3 views"),
+    )
+    predictor = _PosedPredictor(predicted)
+    engine = mvo.MultiViewObjectFusion(predictor, fuse_on="scene", refine_poses=True)
+    for path in paths:
+        engine.add_frame(path)
+    engine.finish()
+    assert predictor.calls == [None]
+    assert engine.warnings == ["poses-not-refined"]
+
+
+def test_a_turned_object_is_not_refined(tmp_path, monkeypatch):
+    from monocle_sidecar.tracking import da3_refinement
+
+    monkeypatch.setattr(da3_refinement, "refine_poses", lambda *a, **k: pytest.fail("refined a turned object"))
+    engine = mvo.MultiViewObjectFusion(_PosedPredictor([]), blank_background=True, refine_poses=True)
+    assert not engine._refines()
+    plain = mvo.MultiViewObjectFusion(lambda images: [], refine_poses=True)
+    assert not plain._refines()  # a predictor that cannot take poses

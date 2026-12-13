@@ -35,6 +35,7 @@ from typing import Any
 
 from ..core.project import list_background
 from ..errors import InvalidParams
+from ..models.depth.da3_options import Da3Options
 
 MOTIONS = ("camera", "object")
 # Requests from before the choice existed meant a moving camera.
@@ -247,10 +248,11 @@ def build_final_engine(
     depth_runner: Any,
     depth_model: str = DEFAULT_DEPTH_MODEL,
     markerless: bool = False,
-    checkpoint: str | None = None,
+    da3: Da3Options | None = None,
 ) -> Any:
-    """The engine the final scan runs (see :func:`engine_kind`). ``checkpoint``
-    is the Depth Anything 3 size, for the DA3 engine only."""
+    """The engine the final scan runs (see :func:`engine_kind`). ``da3`` is
+    the user's Depth Anything 3 choices, for the DA3 engine only."""
+    da3 = da3 or Da3Options()
     kind = engine_kind(motion, frames_dir, depth_model)
     if kind == "given-mesh":
         from .given_mesh import GivenMeshFusion
@@ -271,14 +273,15 @@ def build_final_engine(
     warmup.wait()
     from ..tracking.multiview_object import MultiViewObjectFusion
 
-    da3 = MultiViewObjectFusion(
-        Da3Predictor(checkpoint),
+    engine = MultiViewObjectFusion(
+        Da3Predictor(da3.checkpoint),
         mask_provider=_mask_provider(motion, frames_dir),
         fuse_on="around-object" if motion == "camera" else "object",
+        refine_poses=da3.refine_poses and motion == "camera",
     )
     # A machine whose GPU cannot fit even the smallest DA3 pass still gets a
     # scan, from the object engine.
-    return FallbackOnMemory(da3, lambda: build_engine(motion, frames_dir, depth_runner))
+    return FallbackOnMemory(engine, lambda: build_engine(motion, frames_dir, depth_runner))
 
 
 def build_engine(motion: str, frames_dir: Path, depth_runner: Any, markerless: bool = False) -> Any:

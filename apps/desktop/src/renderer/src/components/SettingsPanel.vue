@@ -12,11 +12,13 @@ import EngineStatus from './EngineStatus.vue'
 import Icon from './Icon.vue'
 import MachineAdvisor from './MachineAdvisor.vue'
 import MethodLine from './MethodLine.vue'
+import PhotogrammetrySettings from './PhotogrammetrySettings.vue'
 import ScanPresetPicker from './ScanPresetPicker.vue'
 import TrackingSettings from './TrackingSettings.vue'
 import type { GpuCapabilities } from '../composables/useGpu'
 import { useScanSession } from '../composables/useScanSession'
 import type { MachineProfile } from '../lib/capability'
+import { PHOTOGRAMMETRY_BACKEND } from '../lib/reconstructRequest'
 import { CICLOP_LASER_BACKEND, useCaptureStore } from '../stores/capture'
 import { useEngineStore } from '../stores/engine'
 
@@ -29,6 +31,8 @@ const session = useScanSession()
 
 // The laser scan needs a Ciclop's laser data, so it is a model to pick only
 // while it is the one in use; the Ciclop method chooses it.
+const usesPhotogrammetry = computed(() => capture.effectiveBackend === PHOTOGRAMMETRY_BACKEND)
+
 const pickableBackends = computed(() =>
   engine.backends.filter((b) => b.id !== CICLOP_LASER_BACKEND || b.id === capture.effectiveBackend),
 )
@@ -53,6 +57,7 @@ const pickableBackends = computed(() =>
       :output="capture.effectiveOutput"
       :supports-rich-output="capture.supportsRichOutput"
       :checkpoint="capture.effectiveCheckpoint"
+      :splat="capture.splat"
       :backend-override="capture.backendOverride"
       :recommended-backend="capture.recommendedBackend"
       :engine-detail="engineDetail"
@@ -60,7 +65,15 @@ const pickableBackends = computed(() =>
       @select="capture.selectPreset"
       @color-override="capture.setColorOverride"
       @output="capture.setOutput"
+      @splat="capture.setSplat"
     />
+    <Disclosure v-if="usesPhotogrammetry" title="Photogrammetry" icon="lens">
+      <PhotogrammetrySettings
+        :options="capture.photogrammetry"
+        :locked="capture.scanning"
+        @change="capture.setPhotogrammetry"
+      />
+    </Disclosure>
     <AdvancedControls
       :backends="pickableBackends"
       :effective-backend="capture.effectiveBackend"
@@ -83,8 +96,10 @@ const pickableBackends = computed(() =>
     <Disclosure title="Camera tracking" icon="measure">
       <TrackingSettings
         :markerless="capture.markerless"
+        :refine-poses="capture.refinePoses"
         :locked="capture.scanning"
         @markerless="capture.setMarkerless"
+        @refine-poses="capture.setRefinePoses"
       />
     </Disclosure>
     <Disclosure title="This machine" icon="engine">

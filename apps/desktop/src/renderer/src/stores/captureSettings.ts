@@ -2,11 +2,13 @@ import type { ScanPreset } from '@monoclejs/fusion'
 import type {
   CaptureMotion,
   DepthModel,
+  PhotogrammetryOptions,
   ReconstructDevice,
   ReconstructOutput,
+  SplatSource,
 } from '@monoclejs/protocol'
 import { computed, ref, type Ref } from 'vue'
-import { coerceOutput, DA3_BACKEND, GAUSSIAN_CHECKPOINT } from '../lib/outputs'
+import { coerceOutput, coerceSplat, DA3_BACKEND } from '../lib/outputs'
 import { DEFAULT_PRESET, SCAN_PRESETS, type Quality } from '../lib/presets'
 import { mayRunDa3, resolveScanBackend } from '../lib/scanEngine'
 
@@ -53,6 +55,17 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
   const markerless = ref(false)
   /** What a hand-held depth scan holds: it sizes the volume. */
   const handheldPreset = ref<ScanPreset>('object')
+  /** Tighten Depth Anything 3's own camera positions with COLMAP and run it
+   * again at them. On by default; a moving camera only. */
+  const refinePoses = ref(true)
+  /** How a Gaussian splat is made. */
+  const splat = ref<SplatSource>('auto')
+  /** The Photogrammetry method's engine, detail and depth. */
+  const photogrammetry = ref<Required<PhotogrammetryOptions>>({
+    engine: 'auto',
+    detail: 'medium',
+    depth: 'auto',
+  })
 
   const activePreset = computed(
     () => SCAN_PRESETS.find((p) => p.id === presetId.value) ?? DEFAULT_PRESET,
@@ -98,14 +111,9 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
   /** The output actually sent: coerced to mesh when the backend or checkpoint
    * cannot produce the chosen rich product, so a stale gaussian pick never
    * reaches the sidecar. */
-  const effectiveOutput = computed(() =>
-    coerceOutput(effectiveBackend.value, output.value, effectiveCheckpoint.value),
-  )
-  /** True when the current selection can actually produce a Gaussian splat: DA3
-   * with the giant checkpoint. Drives the output selector's enabled state. */
-  const canGaussian = computed(
-    () => supportsRichOutput.value && effectiveCheckpoint.value === GAUSSIAN_CHECKPOINT,
-  )
+  const effectiveOutput = computed(() => coerceOutput(effectiveBackend.value, output.value))
+  /** The splat source sent: learned only with the Giant checkpoint. */
+  const effectiveSplat = computed(() => coerceSplat(splat.value, effectiveCheckpoint.value))
   /** True when any advanced setting departs from the preset defaults. */
   const hasOverrides = computed(
     () =>
@@ -151,6 +159,18 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
 
   function setHandheldPreset(next: ScanPreset): void {
     handheldPreset.value = next
+  }
+
+  function setRefinePoses(next: boolean): void {
+    refinePoses.value = next
+  }
+
+  function setSplat(next: SplatSource): void {
+    splat.value = next
+  }
+
+  function setPhotogrammetry(next: PhotogrammetryOptions): void {
+    photogrammetry.value = { ...photogrammetry.value, ...next }
   }
 
   function setBackendOverride(id: string | null): void {
@@ -208,6 +228,9 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
     depthModel,
     markerless,
     handheldPreset,
+    refinePoses,
+    splat,
+    photogrammetry,
     activePreset,
     captureStrategy,
     quality,
@@ -221,7 +244,7 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
     usesCheckpoint,
     supportsRichOutput,
     effectiveOutput,
-    canGaussian,
+    effectiveSplat,
     hasOverrides,
     usesCamera,
     selectPreset,
@@ -231,6 +254,9 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
     setDepthModel,
     setMarkerless,
     setHandheldPreset,
+    setRefinePoses,
+    setSplat,
+    setPhotogrammetry,
     setBackendOverride,
     setQualityOverride,
     setColorOverride,

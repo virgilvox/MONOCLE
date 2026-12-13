@@ -70,3 +70,17 @@ mono = false
 multiview = true
 device = "cpu"
 dtype = "fp32"
+
+[[backend]]
+id = "photogrammetry"
+label = "Photogrammetry"
+module = "monocle_sidecar.backends.photogrammetry:PhotogrammetryBackend"
+# Apple Object Capture on macOS 12+ (the app's helper, MONOCLE_OBJCAP_PATH),
+# COLMAP poses plus Depth Anything depth everywhere else. No CC-BY-NC weights
+# on the default path: DA2 Small and DA3-BASE are Apache-2.0, COLMAP is BSD.
+license = "BSD-3-Clause"
+commercial_use = true
+mono = true
+multiview = true
+device = "auto"
+dtype = "fp32"

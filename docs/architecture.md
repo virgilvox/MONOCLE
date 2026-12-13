@@ -40,7 +40,31 @@ backends, never editing the engine.
   tracks the whole scene and masks with ISNet; a turned object tracks only
   itself and masks against an empty-scene picture (ISNet if skipped).
   `pipelines/scan_engine.py` makes that choice. Depth Anything 3 multi-view is
-  an optional downloaded pack, selectable in Advanced.
+  an optional downloaded pack, selectable in Advanced. With a moving camera
+  its poses are refined by COLMAP (`sfm/`, below) unless the user turns that
+  off; `tracking/da3_refinement.py` runs DA3 again at the refined cameras.
+- **Pose refinement and COLMAP.** `sfm/job.py` runs pycolmap (SIFT,
+  exhaustive or sequential matching, incremental mapping, the largest
+  model kept) in a child process, because pycolmap's OpenMP runtime clashes
+  with Open3D's and OpenCV's. `sfm/client.py` starts it, streams its
+  progress and cancels it; `sfm/refine.py` turns its answer into poses in
+  the caller's frame (a similarity on the camera centres) and decides
+  whether the result is good enough to use: enough views placed, enough
+  points each, reprojection under 4 px. COLMAP matches colour features
+  only, never depth.
+- **Photogrammetry.** `backends/photogrammetry.py` picks an engine. Apple
+  Object Capture (`photogrammetry/object_capture.py`) runs the Swift helper
+  in `apps/desktop/native/objcap`, which speaks JSON lines on stdout, and
+  `photogrammetry/textured_export.py` keeps its texture in a GLB and OBJ
+  next to the vertex-coloured exports. The COLMAP engine
+  (`photogrammetry/colmap_engine.py`) places the photos with `sfm/`, then
+  feeds `MultiViewObjectFusion` depth from DA3 posed at COLMAP's cameras, or
+  DA2 fitted to COLMAP's sparse points.
+- **Depth Anything 3 outputs.** `backends/multiview.py` writes a mesh, a
+  point cloud, a COLMAP project, or a Gaussian splat. Splats come from
+  DA3 Giant's head (learned) or `outputs/splat.py` (quick: one Gaussian per
+  confident pixel, any checkpoint), always with a point GLB preview for the
+  viewer.
 - **Ciclop laser scan.** `backends/ciclop_laser.py` over the
   `monocle_sidecar/ciclop/` package: laser lines found in the renderer are
   triangulated against calibrated laser planes, unturned by the table's

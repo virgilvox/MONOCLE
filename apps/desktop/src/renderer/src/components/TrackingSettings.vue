@@ -6,17 +6,41 @@
  * them from the depth itself, live for a depth camera held in the hand and
  * afterwards for recordings without poses, and is off until the user turns
  * it on (docs/FUSION-PLAN.md, section 2).
+ *
+ * Refining Depth Anything 3's camera positions is on by default: COLMAP
+ * matches features between the photos (never the depth) and DA3 runs again
+ * at the positions it finds (sidecar/monocle_sidecar/sfm/refine.py).
  */
-defineProps<{ markerless: boolean; locked: boolean }>()
-const emit = defineEmits<{ markerless: [value: boolean] }>()
+defineProps<{ markerless: boolean; refinePoses: boolean; locked: boolean }>()
+const emit = defineEmits<{ markerless: [value: boolean]; 'refine-poses': [value: boolean] }>()
 
 function onChange(event: Event): void {
   emit('markerless', (event.target as HTMLInputElement).checked)
+}
+
+function onRefine(event: Event): void {
+  emit('refine-poses', (event.target as HTMLInputElement).checked)
 }
 </script>
 
 <template>
   <section class="tracking stack">
+    <label class="check">
+      <input
+        type="checkbox"
+        :checked="refinePoses"
+        :disabled="locked"
+        aria-describedby="refine-note"
+        @change="onRefine"
+      />
+      <span>Refine camera positions</span>
+    </label>
+    <p id="refine-note" class="faint note">
+      For Depth Anything 3 scans with a moving camera. Matches the same surface points between
+      photos to place each camera more exactly, then runs Depth Anything 3 again at those places. On
+      a test bear it cut the depth error from 17.7 to 14.9 mm. Adds about a minute; a scan with too
+      little texture keeps Depth Anything 3's own positions and says so.
+    </p>
     <label class="check">
       <input
         type="checkbox"

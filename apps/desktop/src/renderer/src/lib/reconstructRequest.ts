@@ -8,8 +8,10 @@ import type {
   CaptureMotion,
   CiclopScanOptions,
   DepthModel,
+  PhotogrammetryOptions,
   ReconstructDevice,
   ReconstructOutput,
+  SplatSource,
 } from '@monoclejs/protocol'
 import type { ReconstructRequest } from '../../../shared/ipc'
 import { mayRunDa3 } from './scanEngine'
@@ -19,6 +21,8 @@ import type { Quality } from './presets'
 export const SYNTHETIC_BACKEND = 'synthetic'
 /** The Ciclop laser scan: no model, the scanner's own triangulation. */
 export const CICLOP_LASER_BACKEND = 'ciclop-laser'
+/** Photogrammetry: Object Capture on a Mac, COLMAP elsewhere. */
+export const PHOTOGRAMMETRY_BACKEND = 'photogrammetry'
 
 /** Keyframes an import keeps when the preset sets no target of its own. */
 export const DEFAULT_IMPORT_FRAMES = 40
@@ -35,6 +39,12 @@ export interface ScanRequestSettings {
   depthModel: DepthModel
   /** Estimate camera poses from depth when a recording has none. */
   markerless: boolean
+  /** Refine Depth Anything 3's camera positions with COLMAP. */
+  refinePoses: boolean
+  /** How a Gaussian splat is made. */
+  splat: SplatSource
+  /** The Photogrammetry method's options. */
+  photogrammetry: PhotogrammetryOptions
 }
 
 /** The capture being reconstructed. */
@@ -59,17 +69,24 @@ export function scanRequest(
     backend: settings.backend,
     quality: settings.quality,
     color: settings.color,
-    // Only a scan that may run Depth Anything 3 has a size to choose.
-    checkpoint: mayRunDa3(settings.backend, settings.depthModel, capture.motion)
-      ? settings.checkpoint
-      : undefined,
+    // Only a scan that may run Depth Anything 3 has a size to choose (the
+    // COLMAP photogrammetry engine may run it for depth too).
+    checkpoint:
+      mayRunDa3(settings.backend, settings.depthModel, capture.motion) ||
+      settings.backend === PHOTOGRAMMETRY_BACKEND
+        ? settings.checkpoint
+        : undefined,
     device: settings.device,
     output: settings.output,
     sessionId: capture.sessionId ?? undefined,
     motion: capture.motion,
     depthModel: settings.depthModel,
     markerless: settings.markerless,
+    refinePoses: settings.refinePoses,
+    splat: settings.output === 'gaussian' ? settings.splat : undefined,
     ciclop: settings.backend === CICLOP_LASER_BACKEND ? { ...ciclopOptions() } : undefined,
+    photogrammetry:
+      settings.backend === PHOTOGRAMMETRY_BACKEND ? { ...settings.photogrammetry } : undefined,
   }
 }
 

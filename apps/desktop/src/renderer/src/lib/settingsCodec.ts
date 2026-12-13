@@ -9,11 +9,13 @@ import type { ScanPreset } from '@monoclejs/fusion'
 import type {
   CaptureMotion,
   DepthModel,
+  PhotogrammetryOptions,
   ReconstructDevice,
   ReconstructOutput,
+  SplatSource,
 } from '@monoclejs/protocol'
 import type { CiclopMode, DepthCameraMode, ScannerKind } from './methods'
-import { DA3_SIZES, OUTPUT_KINDS } from './outputs'
+import { DA3_SIZES, OUTPUT_KINDS, SPLAT_SOURCES } from './outputs'
 import { QUALITY_TIERS, SCAN_PRESETS, type Quality } from './presets'
 
 /** Bump when a field changes meaning; older saves are then ignored. */
@@ -38,6 +40,9 @@ export interface SavedSettings {
   handheldPreset: ScanPreset
   liveEnabled: boolean
   cameraDeviceId: string | null
+  refinePoses: boolean
+  splat: SplatSource
+  photogrammetry: Required<PhotogrammetryOptions>
 }
 
 const SCANNERS: ScannerKind[] = ['webcam', 'ciclop', 'depth-camera']
@@ -47,6 +52,19 @@ const DEVICES: ReconstructDevice[] = ['auto', 'cpu', 'mps', 'cuda']
 const MOTIONS: CaptureMotion[] = ['camera', 'object']
 const HANDHELD_PRESETS: ScanPreset[] = ['object', 'person', 'room']
 const DEPTH_MODELS: DepthModel[] = ['auto', 'da2', 'da3']
+const PG_ENGINES = ['auto', 'apple', 'colmap'] as const
+const PG_DETAILS = ['preview', 'reduced', 'medium', 'full', 'raw'] as const
+const PG_DEPTHS = ['auto', 'da3', 'da2'] as const
+
+/** Saved photogrammetry options, each field checked; any bad field drops the lot. */
+function photogrammetryOptions(value: unknown): Required<PhotogrammetryOptions> | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const data = value as Record<string, unknown>
+  const engine = oneOf(data.engine, PG_ENGINES)
+  const detail = oneOf(data.detail, PG_DETAILS)
+  const depth = oneOf(data.depth, PG_DEPTHS)
+  return engine && detail && depth ? { engine, detail, depth } : undefined
+}
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value)
@@ -120,6 +138,12 @@ export function decodeSettings(raw: string | null): Partial<SavedSettings> {
     handheldPreset: oneOf(data.handheldPreset, HANDHELD_PRESETS),
     liveEnabled: bool(data.liveEnabled),
     cameraDeviceId: nullableString(data.cameraDeviceId),
+    refinePoses: bool(data.refinePoses),
+    splat: oneOf(
+      data.splat,
+      SPLAT_SOURCES.map((source) => source.id),
+    ),
+    photogrammetry: photogrammetryOptions(data.photogrammetry),
   }
   // Drop what did not pass, so callers can spread the result over defaults.
   for (const key of Object.keys(fields) as (keyof SavedSettings)[]) {

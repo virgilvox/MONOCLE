@@ -24,7 +24,16 @@ def k_matrix(intr: dict[str, float]) -> np.ndarray:
 
 
 class Da3Predictor:
-    """Callable ``images -> [(depth, K, camera-from-world)]`` per view."""
+    """Callable ``images -> [(depth, K, camera-from-world)]`` per view.
+
+    Given ``extrinsics`` (camera-from-world, N x 4 x 4) and ``intrinsics``
+    (N x 3 x 3, at each image's own resolution), DA3 predicts depth at those
+    cameras instead of finding its own, and returns depth in their units.
+    It is all or nothing: every view needs a pose.
+    """
+
+    #: The engine checks this before asking for a posed pass.
+    accepts_poses = True
 
     def __init__(self, checkpoint: str | None = None, device: str = "auto") -> None:
         self._checkpoint = checkpoint
@@ -32,7 +41,12 @@ class Da3Predictor:
         self._model: Any = None
         self._torch: Any = None
 
-    def __call__(self, images: list[np.ndarray]) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    def __call__(
+        self,
+        images: list[np.ndarray],
+        extrinsics: np.ndarray | None = None,
+        intrinsics: np.ndarray | None = None,
+    ) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
         from . import da3_runtime
 
         if self._model is None:
@@ -41,7 +55,14 @@ class Da3Predictor:
         torch = self._torch
         try:
             with torch.no_grad():
-                prediction = self._model.inference(images)
+                if extrinsics is None:
+                    prediction = self._model.inference(images)
+                else:
+                    prediction = self._model.inference(
+                        images,
+                        extrinsics=np.asarray(extrinsics, dtype=np.float32),
+                        intrinsics=np.asarray(intrinsics, dtype=np.float32),
+                    )
         finally:
             if da3_runtime.mps_available(torch):
                 torch.mps.empty_cache()

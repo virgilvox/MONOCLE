@@ -8,11 +8,13 @@ import type {
   DepthModel,
   LogNote,
   MeshUpdateNote,
+  PhotogrammetryOptions,
   ProgressNote,
   ReconstructDevice,
   ReconstructOutput,
   ReconstructQuality,
   ReconstructResult,
+  SplatSource,
 } from '@monoclejs/protocol'
 import type {
   FrameTags,
@@ -65,6 +67,12 @@ export interface ReconstructRequest {
   markerless?: boolean
   /** Laser scan options, for the `ciclop-laser` backend only. */
   ciclop?: CiclopScanOptions
+  /** Refine Depth Anything 3's camera positions with COLMAP. On when omitted. */
+  refinePoses?: boolean
+  /** How a Gaussian splat is made. */
+  splat?: SplatSource
+  /** Options for the `photogrammetry` backend only. */
+  photogrammetry?: PhotogrammetryOptions
 }
 
 /** Calibrate a Ciclop from what a session staged. */

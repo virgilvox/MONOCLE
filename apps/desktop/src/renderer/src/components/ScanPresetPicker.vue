@@ -5,7 +5,7 @@
  * and pose levers live in the separate Advanced controls, so this stays a small,
  * friendly set of choices.
  */
-import type { ReconstructOutput } from '@monoclejs/protocol'
+import type { ReconstructOutput, SplatSource } from '@monoclejs/protocol'
 import { computed } from 'vue'
 import Icon from './Icon.vue'
 import OutputSelect from './OutputSelect.vue'
@@ -20,8 +20,10 @@ const props = defineProps<{
   output: ReconstructOutput
   /** True when the selected backend can emit the rich outputs. */
   supportsRichOutput: boolean
-  /** The DA3 checkpoint, so the output note can flag a missing giant. */
+  /** The DA3 checkpoint, so the splat choice can flag a missing Giant. */
   checkpoint: string
+  /** How a Gaussian splat is made. */
+  splat: SplatSource
   /** The Advanced model pin, so the selected card names the pinned engine. */
   backendOverride: string | null
   /** The machine's adaptive default, so each card names its real engine. */
@@ -35,6 +37,7 @@ const emit = defineEmits<{
   select: [id: string]
   'color-override': [color: boolean | null]
   output: [output: ReconstructOutput]
+  splat: [source: SplatSource]
 }>()
 
 // Each preset carries an optical glyph so the choice reads at a glance.
@@ -103,8 +106,10 @@ function onColorChange(event: Event): void {
         :output="output"
         :rich-available="supportsRichOutput"
         :checkpoint="checkpoint"
+        :splat="splat"
         :locked="locked"
         @change="emit('output', $event)"
+        @splat="emit('splat', $event)"
       />
     </div>
   </section>

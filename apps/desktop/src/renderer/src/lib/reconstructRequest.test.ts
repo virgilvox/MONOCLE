@@ -4,6 +4,7 @@ import {
   CICLOP_LASER_BACKEND,
   DEFAULT_IMPORT_FRAMES,
   importFrameBudget,
+  PHOTOGRAMMETRY_BACKEND,
   scanRequest,
   syntheticRequest,
   type ScanRequestSettings,
@@ -18,6 +19,9 @@ const SETTINGS: ScanRequestSettings = {
   output: 'mesh',
   depthModel: 'auto',
   markerless: false,
+  refinePoses: true,
+  splat: 'auto',
+  photogrammetry: { engine: 'auto', detail: 'medium', depth: 'auto' },
 }
 
 const CAPTURE = { sessionId: '/tmp/s', motion: 'camera' as const }
@@ -93,5 +97,32 @@ describe('importFrameBudget', () => {
   it('follows the preset target, or the default when the preset has none', () => {
     expect(importFrameBudget(undefined, 1)).toBe(1)
     expect(importFrameBudget(undefined, 0)).toBe(DEFAULT_IMPORT_FRAMES)
+  })
+
+  it('sends pose refinement, and splat and photogrammetry options only where they apply', () => {
+    const mesh = scanRequest(SETTINGS, CAPTURE, vi.fn())
+    expect(mesh.refinePoses).toBe(true)
+    expect(mesh.splat).toBeUndefined()
+    expect(mesh.photogrammetry).toBeUndefined()
+
+    const splat = scanRequest(
+      { ...SETTINGS, backend: 'depth-anything-3', output: 'gaussian', splat: 'quick' },
+      CAPTURE,
+      vi.fn(),
+    )
+    expect(splat.splat).toBe('quick')
+
+    const photos = scanRequest(
+      {
+        ...SETTINGS,
+        backend: PHOTOGRAMMETRY_BACKEND,
+        photogrammetry: { engine: 'colmap', detail: 'full', depth: 'da2' },
+      },
+      CAPTURE,
+      vi.fn(),
+    )
+    expect(photos.photogrammetry).toEqual({ engine: 'colmap', detail: 'full', depth: 'da2' })
+    // The COLMAP engine may run Depth Anything 3 for depth, so the size goes too.
+    expect(photos.checkpoint).toBe('large')
   })
 })

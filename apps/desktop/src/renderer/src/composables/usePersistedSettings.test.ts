@@ -102,6 +102,9 @@ describe('usePersistedSettings', () => {
         handheldPreset: 'person',
         liveEnabled: false,
         cameraDeviceId: null,
+        refinePoses: true,
+        splat: 'auto',
+        photogrammetry: { engine: 'auto', detail: 'medium', depth: 'auto' },
       }),
     })
     mount(storage)

@@ -164,17 +164,24 @@ describe('device and output settings', () => {
     expect(store.effectiveOutput).toBe('pointCloud')
   })
 
-  it('only sends a Gaussian output on Depth Anything 3 with the giant checkpoint', () => {
+  it('sends a splat with any Depth Anything 3 size, learned only with Giant', () => {
     const store = useCaptureStore()
     store.setBackendOverride('depth-anything-3')
     store.setOutput('gaussian')
-    // DA3 but the default base checkpoint cannot do splats, so it coerces to mesh.
-    expect(store.canGaussian).toBe(false)
-    expect(store.effectiveOutput).toBe('mesh')
+    store.setSplat('learned')
+    // Base makes a quick splat: the learned choice falls back to automatic.
+    expect(store.effectiveOutput).toBe('gaussian')
+    expect(store.effectiveSplat).toBe('auto')
 
     store.setCheckpointOverride('giant')
-    expect(store.canGaussian).toBe(true)
-    expect(store.effectiveOutput).toBe('gaussian')
+    expect(store.effectiveSplat).toBe('learned')
+  })
+
+  it('refines camera positions unless the user turns it off', () => {
+    const store = useCaptureStore()
+    expect(store.refinePoses).toBe(true)
+    store.setRefinePoses(false)
+    expect(store.refinePoses).toBe(false)
   })
 
   it('keeps device and output across a preset change', () => {

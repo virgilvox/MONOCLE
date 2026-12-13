@@ -12,6 +12,7 @@
 import type { CaptureMotion, DepthModel } from '@monoclejs/protocol'
 import type { IconName } from '../components/icons/registry'
 import { DA3_BACKEND } from './outputs'
+import { PHOTOGRAMMETRY_BACKEND } from './reconstructRequest'
 import { TURNED_OBJECT_BACKEND } from './scanEngine'
 
 /** The hardware frames come from. */
@@ -27,6 +28,7 @@ export type DepthCameraMode = 'live' | 'import'
 export type MethodId =
   | 'object'
   | 'scene'
+  | 'photogrammetry'
   | 'snapshot'
   | 'ciclop-turntable'
   | 'ciclop-laser'
@@ -89,6 +91,15 @@ export const METHODS: MethodInfo[] = [
     description: 'Walk the camera through a room or around furniture. Uses Depth Anything 3.',
     icon: 'wireframe',
     needsDa3: true,
+  },
+  {
+    id: 'photogrammetry',
+    scanner: 'webcam',
+    label: 'Photogrammetry',
+    description:
+      'Many overlapping photos of a still object become a model. Apple Object Capture with a texture on a Mac, COLMAP on any computer. Move the camera, not the object.',
+    icon: 'camera',
+    needsDa3: false,
   },
   {
     id: 'snapshot',
@@ -194,6 +205,15 @@ export function settingsFor(id: MethodId): MethodSettings {
         motionLock: 'camera',
         backendLock: null,
       }
+    case 'photogrammetry':
+      // Matching the same surface points between photos needs a still scene
+      // and a moving camera.
+      return {
+        presetId: 'object-scan',
+        backendOverride: null,
+        motionLock: 'camera',
+        backendLock: PHOTOGRAMMETRY_BACKEND,
+      }
     case 'snapshot':
       return { presetId: 'quick-depth', backendOverride: null, motionLock: null, backendLock: null }
     case 'ciclop-turntable':
@@ -262,6 +282,7 @@ export function currentMethod(facts: MethodFacts): MethodId {
     return facts.depthMode === 'live' ? 'depth-live' : 'depth-import'
   }
   if (facts.presetId === 'quick-depth') return 'snapshot'
+  if (facts.effectiveBackend === PHOTOGRAMMETRY_BACKEND) return 'photogrammetry'
   if (facts.effectiveBackend === DA3_BACKEND) return 'scene'
   return 'object'
 }

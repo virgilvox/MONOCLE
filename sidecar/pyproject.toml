@@ -58,6 +58,11 @@ walk = [
   # from 10.9, Linux x64, Windows x64). arm64 Linux has none; it ships no
   # bundled interpreter anyway, and the writer skips 3MF when lib3mf is absent.
   "lib3mf>=2.5; platform_machine != 'aarch64'",
+  # COLMAP, for refining Depth Anything 3's camera poses and for the
+  # Photogrammetry method's poses (monocle_sidecar/sfm). 3.11 is the last
+  # release with a macosx_11 wheel (3.12 needs macOS 14). No arm64-Linux
+  # wheel: there the scan keeps DA3's poses and Photogrammetry needs Apple.
+  "pycolmap>=3.11,<3.12; platform_machine != 'aarch64'",
 ]
 # Colored 3MF export on its own, for an install without the walk extra. lib3mf
 # ships no arm64-Linux wheel, so it is not in `depth`. The 3MF writer in

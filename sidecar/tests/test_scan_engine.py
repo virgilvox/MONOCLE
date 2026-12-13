@@ -8,6 +8,7 @@ from PIL import Image
 
 from monocle_sidecar.core.project import background_name, list_background, list_frames
 from monocle_sidecar.errors import InvalidParams
+from monocle_sidecar.models.depth.da3_options import Da3Options
 from monocle_sidecar.pipelines import scan_engine
 from monocle_sidecar.pipelines.scan_engine import PreviewThrottle, background_masks, mask_source, require_motion
 
@@ -290,9 +291,20 @@ def test_the_da3_size_is_part_of_the_fuse_key(tmp_path, monkeypatch):
     monkeypatch.delenv(da3_runtime.LARGE_CKPT_ENV, raising=False)
     monkeypatch.setenv(scan_engine.ENGINE_ENV, "da3")
     base = walk._fuse_params("camera", tmp_path, "da3")
-    large = walk._fuse_params("camera", tmp_path, "da3", checkpoint="large")
+    large = walk._fuse_params("camera", tmp_path, "da3", da3=Da3Options("large"))
     assert base["da3_checkpoint"] == "depth-anything/DA3-BASE"
     assert large["da3_checkpoint"] == "depth-anything/DA3-LARGE-1.1"
+
+
+def test_pose_refinement_is_part_of_the_fuse_key_for_a_moving_camera(tmp_path, monkeypatch):
+    from monocle_sidecar.pipelines import walk
+
+    monkeypatch.setenv(scan_engine.ENGINE_ENV, "da3")
+    assert walk._fuse_params("camera", tmp_path, "da3")["da3_refine"] is True
+    off = walk._fuse_params("camera", tmp_path, "da3", da3=Da3Options(refine_poses=False))
+    assert off["da3_refine"] is False
+    # A turned object is never refined, so the choice cannot change its scan.
+    assert walk._fuse_params("object", tmp_path, "da3")["da3_refine"] is False
 
 
 def test_the_frame_step_limit_follows_the_session_source():

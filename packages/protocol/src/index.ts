@@ -23,6 +23,8 @@ export type {
   CiclopCalibrationReport,
   CiclopPattern,
   CiclopScanOptions,
+  PhotogrammetryOptions,
+  SplatSource,
   DepthModel,
   DepthSensorInfo,
   DepthSensorSource,

@@ -21,8 +21,15 @@ selection, fusion, export, progress, cancellation) is correct independent of tho
 details.
 
 Output kinds: `mesh` (the default) fuses depth into a watertight TSDF surface and
-writes the STL/PLY/GLB/3MF/OBJ/USDZ matrix. `pointCloud`, `colmap`, and
-`gaussian` skip fusion and use Depth Anything 3's own exporters (see da3_outputs).
+writes the STL/PLY/GLB/3MF/OBJ/USDZ matrix. `pointCloud` and `colmap` skip
+fusion and use Depth Anything 3's own exporters (see da3_outputs). `gaussian`
+is a splat: DA3's learned Gaussians on a Giant checkpoint, or a quick splat
+made from the depth on any other (``outputs/splat.py``); the request's
+`splat` (auto, learned, quick) chooses, auto taking learned where it can.
+
+Camera poses: unless the request says `refinePoses: false`, DA3's own poses
+are tightened with COLMAP and DA3 runs again at them before any output is
+written (``tracking/da3_refinement.py``).
 Only this multi-view backend supports the non-mesh outputs; the mono/walk/
 synthetic backends produce a mesh only and reject the others via
 base.require_mesh_output.
@@ -39,6 +46,7 @@ from ..errors import EmptyResult, InvalidParams, MissingComponent
 from ..outputs.mesh_export import export_fused_mesh, finish_fused_mesh
 from ..params import require_params
 from ..models.depth import da3_budget
+from ..models.depth.da3_options import Da3Options
 from ..models.depth.da3_runtime import (
     RECONSTRUCT_HINT as _RECONSTRUCT_HINT,
     load_da3_model as _load_da3_model,
@@ -55,8 +63,10 @@ from .base import Backend, Cancelled, Notify, ShouldCancel
 _log = logging.getLogger(__name__)
 
 # Output kinds this backend produces. `mesh` fuses; the rest are native DA3
-# exports handled by da3_outputs.
+# exports handled by da3_outputs, or a quick splat (outputs/splat.py).
 _SUPPORTED_OUTPUTS = frozenset({"mesh", "pointCloud", "colmap", "gaussian"})
+# How a gaussian output is made: auto picks learned on a Giant checkpoint.
+_SPLAT_SOURCES = ("auto", "learned", "quick")
 
 # Cap on how many views we feed the model. Feed-forward multi-view transformers
 # hold every view in memory at once, so an unbounded capture would blow up VRAM.
@@ -66,6 +76,7 @@ _MAX_FRAMES = 40
 # Where each step ends on the job's progress bar. The model pass is most of the
 # time and reports nothing while it runs.
 LOAD_END = 0.05
+FIRST_PASS_END = 0.4
 INFER_END = 0.7
 FUSE_END = 0.85
 MESH_END = 0.95
@@ -85,7 +96,8 @@ class MultiViewBackend(Backend):
 
         quality = str(params.get("quality", "balanced"))
         want_color = bool(params.get("color", False))
-        checkpoint = params.get("checkpoint")
+        da3 = Da3Options.from_params(params)
+        checkpoint = da3.checkpoint
         output = str(params.get("output", "mesh"))
         # params.device (auto|cpu|mps|cuda) overrides the registry's configured
         # device; the concrete torch device is chosen later by _resolve_device.
@@ -101,10 +113,9 @@ class MultiViewBackend(Backend):
         out_dir = Path(params["outputDir"])
         out_dir.mkdir(parents=True, exist_ok=True)
 
-        # Reject a gaussian request the checkpoint cannot satisfy before the
+        # Reject a learned splat the checkpoint cannot make before the
         # expensive forward pass runs, not after.
-        if output == "gaussian":
-            da3_outputs.require_gaussian_capable(_resolve_checkpoint(checkpoint))
+        learned = output == "gaussian" and _wants_learned_splat(params, _resolve_checkpoint(checkpoint))
 
         progress = Progress(notify)
         progress.at("load", 0.0, "loading frames")
@@ -124,7 +135,7 @@ class MultiViewBackend(Backend):
                 device,
                 self.config.dtype,
                 checkpoint,
-                infer_gs=(output == "gaussian"),
+                infer_gs=learned,
             ),
             lambda: release_gpu_memory(torch),
         )
@@ -132,8 +143,27 @@ class MultiViewBackend(Backend):
         images = [images[i] for i in kept]
         _check_cancel(should_cancel)
 
+        warnings: list[str] = []
+        if da3.refine_poses:
+            prediction, note = _refined_prediction(
+                prediction,
+                images,
+                frame_paths,
+                frames_dir,
+                lambda extrinsics, intrinsics: _infer_da3(
+                    images, torch, device, self.config.dtype, checkpoint,
+                    infer_gs=learned, extrinsics=extrinsics, intrinsics=intrinsics,
+                ),
+                progress.band("refine", FIRST_PASS_END, INFER_END),
+                should_cancel,
+            )
+            if note:
+                warnings.append(note)
+            _check_cancel(should_cancel)
+
         if output != "mesh":
-            return _export_native(output, prediction, out_dir, frame_paths, progress)
+            result = _export_native(output, prediction, out_dir, frame_paths, progress, images, learned)
+            return {**result, "warnings": warnings} if warnings else result
 
         progress.at("fuse", INFER_END, "fusing depth frames")
         views = _prediction_to_views(prediction, images)
@@ -153,8 +183,67 @@ class MultiViewBackend(Backend):
 
         progress.at("write", MESH_END, "writing outputs")
         result = export_fused_mesh(mesh, out_dir, want_color)
+        if warnings:
+            result["warnings"] = warnings
         progress.at("write", 1.0, "done")
         return result
+
+
+def _wants_learned_splat(params: dict[str, Any], checkpoint: str) -> bool:
+    """Whether a gaussian output uses DA3's splat head (else a quick splat).
+    Asking for ``learned`` on a checkpoint without the head is an error."""
+    source = str(params.get("splat", "auto"))
+    if source not in _SPLAT_SOURCES:
+        raise InvalidParams(f"splat must be one of {', '.join(_SPLAT_SOURCES)}, got {source!r}")
+    if source == "learned":
+        da3_outputs.require_gaussian_capable(checkpoint)
+        return True
+    return source == "auto" and da3_outputs.is_gaussian_capable(checkpoint)
+
+
+def _refined_prediction(
+    prediction: Any,
+    images: list[Any],
+    frame_paths: list[Path],
+    frames_dir: Path,
+    rerun: Any,
+    report: StageProgress,
+    should_cancel: ShouldCancel,
+) -> tuple[Any, str | None]:
+    """DA3's prediction again at COLMAP-refined poses, or the first one and
+    the scan warning to show (None when COLMAP is not installed). ``frame_paths`` are the views DA3 saw, out of
+    every frame in ``frames_dir``; ``rerun(extrinsics, intrinsics)``
+    predicts every view at the given cameras."""
+    import numpy as np
+
+    from ..models.depth.da3_multiview import k_matrix
+    from ..sfm.refine import NOT_REFINED
+    from ..tracking.da3_refinement import normalised, refine_views
+
+    views = [(depth, k_matrix(intr), pose) for depth, intr, pose in _prediction_to_views(prediction, images)]
+    all_paths = require_frames(frames_dir)
+    position = {path: i for i, path in enumerate(all_paths)}
+    refinement = refine_views(
+        all_paths,
+        [position[path] for path in frame_paths],
+        images,
+        views,
+        lambda fraction, stage: report(0.6 * fraction, stage),
+        should_cancel,
+    )
+    if not refinement.changed:
+        _log.info("camera poses not refined: %s", refinement.note)
+        return prediction, NOT_REFINED if refinement.available else None
+    report(0.6, f"Depth Anything 3 at {refinement.refined} refined camera positions")
+    try:
+        second = rerun(normalised(refinement.cfws), np.asarray(refinement.ks))
+    except Exception as error:  # noqa: BLE001 - the first pass is still a result
+        if not da3_budget.is_out_of_memory(error):
+            raise
+        _log.info("camera poses not refined: out of memory on the second pass")
+        return prediction, NOT_REFINED
+    report(1.0, "second pass done")
+    return second, None
 
 
 def _check_cancel(should_cancel: ShouldCancel) -> None:
@@ -168,24 +257,75 @@ def _export_native(
     out_dir: Path,
     frame_paths: list[Path],
     progress: Progress,
+    images: list[Any] | None = None,
+    learned: bool = True,
 ) -> dict[str, Any]:
     """Write a non-mesh DA3 output (point cloud, COLMAP, or Gaussian splat).
 
-    Each export is delegated to da3_outputs, which owns the DA3 export API; this
-    only routes the requested kind and brackets it with progress notes. The output
-    kind was validated in reconstruct, so a miss here is a programming error.
+    DA3's own exports are delegated to da3_outputs, which owns the DA3 export
+    API; a quick splat is built here from the depth. The output kind was
+    validated in reconstruct, so a miss here is a programming error.
     """
     progress.at("write", INFER_END, f"writing {output}")
     if output == "pointCloud":
         result = da3_outputs.export_point_cloud(prediction, out_dir)
     elif output == "colmap":
         result = da3_outputs.export_colmap(prediction, out_dir, [str(p) for p in frame_paths])
-    elif output == "gaussian":
+    elif output == "gaussian" and learned:
         result = da3_outputs.export_gaussian(prediction, out_dir)
+        result = _with_splat_preview(result, out_dir, "learned")
+    elif output == "gaussian":
+        result = _quick_splat(prediction, images or [], out_dir)
     else:  # pragma: no cover - reconstruct validates output before this is reached
         raise RuntimeError(f"unsupported native output '{output}'")
     progress.at("write", 1.0, "done")
     return result
+
+
+def _quick_splat(prediction: Any, images: list[Any], out_dir: Path) -> dict[str, Any]:
+    """A splat from DA3's confident depth: one Gaussian per pixel footprint."""
+    import numpy as np
+    from PIL import Image
+
+    from ..models.depth.da3_multiview import k_matrix
+    from ..outputs.splat import quick_splat, write_splat
+
+    views = [(depth, k_matrix(intr), pose) for depth, intr, pose in _prediction_to_views(prediction, images)]
+    colours = [
+        np.asarray(Image.fromarray(np.asarray(image, dtype=np.uint8)).resize(depth.shape[::-1], Image.BILINEAR))
+        for (depth, _, _), image in zip(views, images)
+    ]
+    try:
+        splat = quick_splat(views, colours)
+    except ValueError as error:
+        raise EmptyResult("Depth Anything 3 was not confident about any pixel: nothing to splat") from error
+    ply = Path(out_dir) / "splat.ply"
+    count = write_splat(ply, splat)
+    result = {
+        "meshPath": str(ply),
+        "pointCloudPath": str(ply),
+        "vertexCount": count,
+        "triangleCount": 0,
+        "hasColor": True,
+        "output": "gaussian",
+        "artifacts": {"gsPly": str(ply)},
+    }
+    return _with_splat_preview(result, out_dir, "quick")
+
+
+def _with_splat_preview(result: dict[str, Any], out_dir: Path, source: str) -> dict[str, Any]:
+    """Point the app's viewer at a coloured point GLB of the splat."""
+    from ..outputs.splat import write_preview
+
+    preview = Path(out_dir) / "splat_preview.glb"
+    points = write_preview(Path(result["meshPath"]), preview)
+    return {
+        **result,
+        "previewPath": str(preview),
+        "vertexCount": result.get("vertexCount") or points,
+        "splatSource": source,
+        "artifacts": {**result.get("artifacts", {}), "splatPreview": str(preview)},
+    }
 
 
 def _select_frame_paths(frames_dir: Path) -> list[Path]:
@@ -236,6 +376,8 @@ def _infer_da3(
     dtype: str,
     checkpoint: str | None = None,
     infer_gs: bool = False,
+    extrinsics: Any = None,
+    intrinsics: Any = None,
 ) -> Any:
     """Run Depth Anything 3 over all views jointly and return the raw Prediction.
 
@@ -250,6 +392,9 @@ def _infer_da3(
     output). It is only valid on a Gaussian-capable checkpoint; the caller gates
     that with da3_outputs.require_gaussian_capable before this runs.
 
+    ``extrinsics`` (N x 4 x 4 camera-from-world) and ``intrinsics`` (N x 3 x 3
+    at the images' own size) make DA3 predict at those cameras.
+
     DA3 API (verified against depth-anything-3 0.1.1): inference and the export
     entry points are isolated here and in da3_outputs so a package change has one
     place to fix.
@@ -257,7 +402,16 @@ def _infer_da3(
     model = _load_da3_model(torch, device, dtype, checkpoint)
     try:
         with torch.no_grad():
-            return model.inference(images, infer_gs=infer_gs)
+            if extrinsics is None:
+                return model.inference(images, infer_gs=infer_gs)
+            import numpy as np
+
+            return model.inference(
+                images,
+                extrinsics=np.asarray(extrinsics, dtype=np.float32),
+                intrinsics=np.asarray(intrinsics, dtype=np.float32),
+                infer_gs=infer_gs,
+            )
     finally:
         # Hand the GPU memory back: the fusion that follows runs on the CPU.
         release_gpu_memory(torch)

@@ -106,6 +106,9 @@ export function registerIpc(
       depthModel: request.depthModel,
       markerless: request.markerless,
       ciclop: request.ciclop,
+      refinePoses: request.refinePoses,
+      splat: request.splat,
+      photogrammetry: request.photogrammetry,
     })
   })
 

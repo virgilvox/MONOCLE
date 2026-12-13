@@ -157,6 +157,16 @@ jobs:
 
           cv2.ORB_create().detect(numpy.zeros((64, 64), numpy.uint8), None)
           print(f"bundled cv2 {cv2.__version__} imports and runs")
+
+          # COLMAP refines Depth Anything 3's poses and runs Photogrammetry
+          # where Object Capture cannot. The sidecar runs it in a child
+          # process (sfm/job.py), so import it alone, as that process does.
+          import subprocess
+
+          subprocess.run(
+              [sys.executable, "-c", "import pycolmap; pycolmap.Reconstruction(); print('bundled pycolmap', pycolmap.__version__)"],
+              check=True,
+          )
           if platform.system() == "Darwin":
               try:
                   blas = numpy.show_config("dicts")["Build Dependencies"]["blas"]["name"].lower()
@@ -199,7 +209,9 @@ jobs:
           # macOS 14), so these are allowed above the floor: they are dead weight
           # on macOS 12 but the default walk-around scan never imports them, so
           # they cannot break it. Everything else must load on macOS 12.
-          ALLOW_ABOVE_FLOOR = {"torch", "torchvision", "pycolmap", "xformers"}
+          # pycolmap is not on this list: the default scan refines camera poses
+          # with it, so it must load on macOS 12 (3.11 is the last macosx_11).
+          ALLOW_ABOVE_FLOOR = {"torch", "torchvision", "xformers"}
           root = pathlib.Path("apps/desktop/resources/python")
           bad, allowed = set(), set()
           for wheel in root.rglob("*.dist-info/WHEEL"):
@@ -239,6 +251,12 @@ jobs:
           PY=apps/desktop/resources/python/bin/python3
           [ -f "$PY" ] || PY=apps/desktop/resources/python/python.exe
           "$PY" -s apps/desktop/scripts/check-bundle.py apps/desktop/resources/models
+
+      - name: Build the Object Capture helper
+        # The Photogrammetry method's Apple engine (native/objcap). macOS 12+
+        # target; other platforms use the sidecar's COLMAP engine instead.
+        if: runner.os == 'macOS'
+        run: pnpm --filter @monoclejs/desktop build:objcap
 
       - name: Package and publish
         shell: bash

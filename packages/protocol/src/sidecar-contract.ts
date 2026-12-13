@@ -195,10 +195,32 @@ export type ReconstructDevice = 'auto' | 'cpu' | 'mps' | 'cuda'
  * What product a reconstruction should yield. `mesh` is the watertight TSDF mesh
  * (the printable default). The others are the native Depth Anything 3 outputs:
  * a colored point cloud, a COLMAP sparse model for other tools, or a Gaussian
- * splat. `gaussian` requires a Gaussian-capable DA3 checkpoint (giant/nested),
- * which is non-commercial, so a shippable build gates it.
+ * splat. A splat is DA3's learned one on a Giant checkpoint (non-commercial
+ * weights, opt-in) or a quick splat made from the depth on any checkpoint;
+ * `ReconstructParams.splat` chooses.
  */
 export type ReconstructOutput = 'mesh' | 'pointCloud' | 'colmap' | 'gaussian'
+
+/**
+ * How a `gaussian` output is made. `learned`: DA3 Giant's splat head (fails on
+ * other checkpoints). `quick`: one round Gaussian per confident depth pixel,
+ * any checkpoint (`monocle_sidecar/outputs/splat.py`). `auto`: learned where
+ * the checkpoint has the head, else quick.
+ */
+export type SplatSource = 'auto' | 'learned' | 'quick'
+
+/** Options for the `photogrammetry` backend (`monocle_sidecar/backends/photogrammetry.py`). */
+export interface PhotogrammetryOptions {
+  /** `apple`: Object Capture (macOS 12+, textured). `colmap`: COLMAP cameras
+   * and Depth Anything depth, every platform. `auto` (default): apple where
+   * it runs. */
+  engine?: 'auto' | 'apple' | 'colmap'
+  /** Object Capture's detail level. Defaults to `medium`. */
+  detail?: 'preview' | 'reduced' | 'medium' | 'full' | 'raw'
+  /** The COLMAP engine's depth: `da3` at COLMAP's cameras (needs the DA3
+   * pack), `da2` fitted to COLMAP's points, `auto` (default) DA3 when installed. */
+  depth?: 'auto' | 'da3' | 'da2'
+}
 
 export interface ReconstructParams extends JobParams {
   /** Directory of captured frames the sidecar reads. */
@@ -235,8 +257,16 @@ export interface ReconstructParams extends JobParams {
    * such a recording then fails with `no-poses`. Recordings with device
    * poses use them either way. */
   markerless?: boolean
+  /** Tighten Depth Anything 3's own camera poses with COLMAP and run DA3
+   * again at them (`monocle_sidecar/sfm/refine.py`). A moving camera only.
+   * On when omitted. */
+  refinePoses?: boolean
+  /** How a `gaussian` output is made. Defaults to `auto`. */
+  splat?: SplatSource
   /** Options for the `ciclop-laser` backend. Ignored by every other backend. */
   ciclop?: CiclopScanOptions
+  /** Options for the `photogrammetry` backend. Ignored by every other backend. */
+  photogrammetry?: PhotogrammetryOptions
 }
 
 /** A laser scan's settings: which calibration, lasers, and scan volume. */
@@ -327,6 +357,13 @@ export type ScanWarning =
   /** Depth Anything 3 ran out of GPU memory and Depth Anything V2 built the
    * scan instead (`tracking/fallback.py`); it is not cached. */
   | 'da3-out-of-memory'
+  /** COLMAP was there but could not place enough of Depth Anything 3's views,
+   * so DA3's own camera poses were used (`monocle_sidecar/sfm/refine.py`). */
+  | 'poses-not-refined'
+  /** Photogrammetry (COLMAP) placed under 60% of the photos. */
+  | 'photos-not-placed'
+  /** Object Capture left some photos out. */
+  | 'photos-skipped'
 
 export interface ReconstructResult {
   /** Primary output file: the mesh (STL) for a mesh result, else the point
@@ -371,7 +408,20 @@ export interface ReconstructResult {
     gsPly?: string
     /** COLMAP sparse model directory (DA3 colmap). */
     colmap?: string
+    /** A coloured point GLB of a splat's centres, for viewers without splats. */
+    splatPreview?: string
+    /** Photogrammetry with a texture: GLB and OBJ (with MTL and maps). */
+    glbTextured?: string
+    objTextured?: string
   }
+  /** How a splat was made (`gaussian` outputs). */
+  splatSource?: 'learned' | 'quick'
+  /** The photogrammetry engine that ran. */
+  engine?: 'apple' | 'colmap'
+  /** The COLMAP photogrammetry engine's depth source. */
+  depthSource?: 'da3' | 'da2'
+  /** True when the model carries a texture (Object Capture). */
+  textured?: boolean
 }
 
 export interface ProgressNote {

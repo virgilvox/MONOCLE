@@ -48,6 +48,13 @@ describe('settingsFor', () => {
     expect(settingsFor('object').backendLock).toBeNull()
   })
 
+  it('runs photogrammetry with a moving camera, whatever Settings pin', () => {
+    const s = settingsFor('photogrammetry')
+    expect(s).toMatchObject({ motionLock: 'camera', backendLock: 'photogrammetry' })
+    expect(currentMethod({ ...webcam, effectiveBackend: 'photogrammetry' })).toBe('photogrammetry')
+    expect(methodsFor('webcam').map((m) => m.id)).toContain('photogrammetry')
+  })
+
   it('turns the object on the Ciclop turntable', () => {
     expect(settingsFor('ciclop-turntable').motionLock).toBe('object')
   })

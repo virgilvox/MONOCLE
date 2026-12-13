@@ -148,7 +148,14 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
     fewer if memory runs short, and the object engine if even that fails; the
     result then says so, and building again retries Depth Anything 3). Its
     views are fused at two pixels of their footprint on the object, so the
-    detail Depth Anything 3 resolves is kept.
+    detail Depth Anything 3 resolves is kept. **Refine camera positions**
+    (Settings, Tracking; on by default) then has COLMAP match features
+    across the 16 views and up to 150 frames between them, and runs Depth
+    Anything 3 again at the positions it finds. On the TUM teddy recording
+    this cut the mesh's median error against the Kinect geometry from 6.2
+    to 3.6 mm and adds about a minute. When the photos have too little
+    texture to match, the scan keeps Depth Anything 3's own positions and
+    the result says so.
     Otherwise frames are tracked against a map of the whole scene and refined
     by bundle adjustment. ISNet picks out the object in each frame; the object and a
     margin around it are fused (the margin carves away depth errors), and
@@ -180,8 +187,31 @@ default needs none of them. Camera, Depth, and 3D switch the viewport.
 
 - **Quick depth snapshot** turns one sharp frame into a colored depth mesh. It is
   a single-view 2.5D surface, not a full 360 model.
+- **Photogrammetry** turns many overlapping photos of a still object into a
+  model. Move the camera, not the object. Two engines, picked under Settings,
+  Photogrammetry (Automatic picks for you):
+  - **Apple Object Capture** on a Mac with macOS 12 or later: a textured
+    model from the photos alone, through a small Swift helper bundled with
+    the app (`apps/desktop/native/objcap`). Up to 200 photos; the result
+    keeps the texture in a GLB and an OBJ with its maps, besides the usual
+    vertex-coloured files.
+  - **COLMAP** on any computer: COLMAP places the cameras from the photos,
+    then Depth Anything gives the depth at those cameras and the views are
+    fused like an Object scan. Depth Anything 3 (when installed) predicts
+    with the cameras COLMAP found; Depth Anything V2 is fitted to COLMAP's
+    points instead and comes out coarser. If COLMAP cannot place most of
+    the photos, the result says so.
 - **Depth Anything 3 (whole scene)** (Settings, Advanced) runs DA3 on every
-  frame without the object mask, for scenes rather than objects.
+  frame without the object mask, for scenes rather than objects. Its output
+  is a choice: a mesh, a point cloud, a COLMAP project (cameras and points,
+  to train a splat elsewhere), or a Gaussian splat. A splat is made two
+  ways: **Quick** works with any DA3 size and places one Gaussian per
+  confident depth pixel, sized to its footprint, in the standard 3DGS PLY
+  any splat viewer opens; **Learned** is DA3 Giant's own splat head. Giant
+  is a 5.4 GB non-commercial download and needs about 12 GB of graphics
+  memory to spare: on a 16 GB M1 it ran out of memory even on two views,
+  in half precision, so Automatic makes a quick splat there. The app's
+  viewer shows a splat as its coloured centres.
 - **Synthetic test** (Settings, Advanced) produces a known mesh with no camera,
   to verify the pipeline end to end.
 - **Ciclop 3D scanner.** Plug in the board by USB and press Connect; the

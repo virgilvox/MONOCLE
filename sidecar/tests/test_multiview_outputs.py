@@ -96,13 +96,15 @@ def _stub_backend(monkeypatch, prediction, capture: dict):
     monkeypatch.setattr(mv, "_select_frame_paths", lambda d: [Path("frame_00000.png")])
     monkeypatch.setattr(mv, "_load_images", lambda paths, notify, sc: [object()])
 
-    def fake_infer(images, torch, device, dtype, checkpoint=None, infer_gs=False):
+    def fake_infer(images, torch, device, dtype, checkpoint=None, infer_gs=False, extrinsics=None, intrinsics=None):
         capture["device"] = device
         capture["infer_gs"] = infer_gs
         capture["checkpoint"] = checkpoint
         return prediction
 
     monkeypatch.setattr(mv, "_infer_da3", fake_infer)
+    # Pose refinement has its own tests below; here it changes nothing.
+    monkeypatch.setattr(mv, "_refined_prediction", lambda prediction, *args: (prediction, None))
     return backend
 
 
@@ -197,6 +199,7 @@ def test_gaussian_output_requests_gs_and_routes(tmp_path, monkeypatch) -> None:
         return {"output": "gaussian", "triangleCount": 0}
 
     monkeypatch.setattr(mv.da3_outputs, "export_gaussian", fake_gaussian)
+    monkeypatch.setattr(mv, "_with_splat_preview", lambda result, out, source: {**result, "splatSource": source})
 
     params = {
         "framesDir": str(tmp_path),
@@ -223,7 +226,7 @@ def test_gaussian_output_rejects_non_capable_checkpoint(tmp_path, monkeypatch) -
 
     monkeypatch.setattr(mv, "_infer_da3", fail_infer)
 
-    params = {"framesDir": str(tmp_path), "outputDir": str(tmp_path / "out"), "output": "gaussian"}
+    params = {"framesDir": str(tmp_path), "outputDir": str(tmp_path / "out"), "output": "gaussian", "splat": "learned"}
     with pytest.raises(RuntimeError, match="Gaussian-capable"):
         backend.reconstruct(params, _noop, lambda: False)
 
@@ -244,6 +247,7 @@ def test_gaussian_gate_rejects_explicit_large_checkpoint(tmp_path, monkeypatch) 
         "framesDir": str(tmp_path),
         "outputDir": str(tmp_path / "out"),
         "output": "gaussian",
+        "splat": "learned",
         "checkpoint": "large",
     }
     with pytest.raises(RuntimeError, match="Gaussian-capable"):
@@ -264,6 +268,7 @@ def test_gaussian_gate_rejects_custom_non_giant_repo(tmp_path, monkeypatch) -> N
         "framesDir": str(tmp_path),
         "outputDir": str(tmp_path / "out"),
         "output": "gaussian",
+        "splat": "learned",
         "checkpoint": "acme/custom-depth",
     }
     with pytest.raises(RuntimeError, match="acme/custom-depth"):
@@ -282,7 +287,7 @@ def test_gaussian_gate_resolves_env_checkpoint(tmp_path, monkeypatch) -> None:
 
     monkeypatch.setattr(mv, "_infer_da3", fail_infer)
 
-    params = {"framesDir": str(tmp_path), "outputDir": str(tmp_path / "out"), "output": "gaussian"}
+    params = {"framesDir": str(tmp_path), "outputDir": str(tmp_path / "out"), "output": "gaussian", "splat": "learned"}
     with pytest.raises(RuntimeError, match="Gaussian-capable"):
         backend.reconstruct(params, _noop, lambda: False)
 
@@ -302,6 +307,7 @@ def test_gaussian_gate_passes_env_giant_checkpoint(tmp_path, monkeypatch) -> Non
         return {"output": "gaussian", "triangleCount": 0}
 
     monkeypatch.setattr(mv.da3_outputs, "export_gaussian", fake_gaussian)
+    monkeypatch.setattr(mv, "_with_splat_preview", lambda result, out, source: {**result, "splatSource": source})
 
     params = {"framesDir": str(tmp_path), "outputDir": str(tmp_path / "out"), "output": "gaussian"}
     result = backend.reconstruct(params, _noop, lambda: False)
@@ -347,3 +353,68 @@ def test_gaussian_end_to_end_with_giant_checkpoint() -> None:
     # Documents the heavy path: DA3 giant inference with infer_gs=True followed by
     # a real gs_ply export. Unrunnable here (no GPU, no giant weights).
     raise AssertionError("unreachable: skipped")
+
+
+def test_gaussian_without_a_splat_head_makes_a_quick_splat(tmp_path, monkeypatch) -> None:
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("trimesh")
+    monkeypatch.delenv("MONOCLE_DA3_CKPT", raising=False)
+    capture: dict = {}
+    backend = _stub_backend(monkeypatch, object(), capture)
+    monkeypatch.setattr(mv, "_load_images", lambda paths, notify, sc: [np.full((8, 10, 3), 200, np.uint8)])
+    k = {"fx": 10.0, "fy": 10.0, "cx": 5.0, "cy": 4.0, "width": 10, "height": 8}
+    monkeypatch.setattr(mv, "_prediction_to_views", lambda pred, images: [(np.full((8, 10), 2.0, np.float32), k, np.eye(4))])
+    monkeypatch.setattr(mv.da3_outputs, "export_gaussian", lambda *a: pytest.fail("no splat head on BASE"))
+
+    params = {"framesDir": str(tmp_path), "outputDir": str(tmp_path / "out"), "output": "gaussian"}
+    result = backend.reconstruct(params, _noop, lambda: False)
+
+    assert capture["infer_gs"] is False
+    assert result["splatSource"] == "quick" and result["vertexCount"] == 80
+    assert Path(result["meshPath"]).name == "splat.ply"
+    assert Path(result["previewPath"]).name == "splat_preview.glb"
+
+
+def test_an_unknown_splat_source_is_rejected(tmp_path, monkeypatch) -> None:
+    backend = _stub_backend(monkeypatch, object(), {})
+    params = {"framesDir": str(tmp_path), "outputDir": str(tmp_path / "out"), "output": "gaussian", "splat": "fancy"}
+    with pytest.raises(RuntimeError, match="splat must be one of"):
+        backend.reconstruct(params, _noop, lambda: False)
+
+
+def test_refinement_runs_depth_anything_again_at_the_refined_cameras(tmp_path, monkeypatch) -> None:
+    np = pytest.importorskip("numpy")
+    from monocle_sidecar.sfm.refine import Refinement
+    from monocle_sidecar.tracking import da3_refinement
+
+    k = {"fx": 10.0, "fy": 10.0, "cx": 5.0, "cy": 4.0, "width": 10, "height": 8}
+    views = [(np.ones((8, 10), np.float32), k, np.eye(4)) for _ in range(2)]
+    monkeypatch.setattr(mv, "_prediction_to_views", lambda pred, images: views)
+    moved = [np.eye(4), np.eye(4)]
+    moved[1][0, 3] = 0.5
+    monkeypatch.setattr(
+        da3_refinement, "refine_poses", lambda v, ks, cfws, **kw: Refinement(moved, ks, 2, 0.0, 0.3)
+    )
+    from PIL import Image
+
+    images = [np.zeros((8, 10, 3), np.uint8)] * 2
+    paths = [tmp_path / "frame_00000.png", tmp_path / "frame_00001.png"]
+    for path in paths:
+        Image.fromarray(images[0]).save(path)
+    calls = []
+
+    def rerun(extrinsics, intrinsics):
+        calls.append(extrinsics)
+        return "SECOND"
+
+    prediction, note = mv._refined_prediction("FIRST", images, paths, tmp_path, rerun, lambda *a: None, lambda: False)
+    assert prediction == "SECOND" and note is None
+    assert calls[0][1][0, 3] != 0.0
+
+    monkeypatch.setattr(
+        da3_refinement, "refine_poses", lambda v, ks, cfws, **kw: Refinement(cfws, ks, 0, 0.0, 0.0, "too few")
+    )
+    assert mv._refined_prediction("FIRST", images, paths, tmp_path, rerun, lambda *a: None, lambda: False) == (
+        "FIRST",
+        "poses-not-refined",
+    )

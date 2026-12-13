@@ -56,6 +56,10 @@ WINDOW = 16
 # about 1 s a view), the DA3 pass (most of the time), then fusing each view.
 MASKS_END = 0.25
 PREDICT_END = 0.9
+# With pose refinement the first DA3 pass ends at REFINE_START, COLMAP and
+# the second pass take up to REFINE_END (= PREDICT_END).
+REFINE_START = 0.45
+REFINE_END = PREDICT_END
 # Voxel size in pixels of the views' footprint at the object's depth. Measured
 # on TUM teddy colour (16 views, 12 December 2026): 4 mm at the 0.4 m scale
 # was about four pixels and lost the face and ears; two pixels (2 mm) kept
@@ -134,9 +138,13 @@ class MultiViewObjectFusion:
         window: int = WINDOW,
         blank_background: bool = False,
         depth_from: str = "blanked",
+        refine_poses: bool = False,
     ) -> None:
         """``voxel_size`` None sizes the voxels to the views (:func:`voxel_for`)
-        once DA3 has run; ``sdf_trunc`` None is :data:`TRUNCATION_VOXELS` of it."""
+        once DA3 has run; ``sdf_trunc`` None is :data:`TRUNCATION_VOXELS` of it.
+        ``refine_poses`` tightens DA3's poses with COLMAP and predicts again
+        at them (``tracking/da3_refinement.py``); a moving camera only, and
+        only with a predictor that takes poses."""
         if fuse_on not in ("object", "around-object", "scene"):
             raise ValueError("fuse_on must be 'object', 'around-object', or 'scene'")
         self._voxel_size = voxel_size
@@ -150,6 +158,10 @@ class MultiViewObjectFusion:
         self._window = window
         self._blank_background = blank_background
         self._depth_from = depth_from
+        self._refine = refine_poses
+        self.warnings: list[str] = []
+        #: What pose refinement did, once :meth:`finish` has run it.
+        self.refinement: Any = None
         self._paths: list[Path] = []
         self._views: list[SilhouetteView] = []
         self._placed: dict[int, np.ndarray] = {}
@@ -226,6 +238,8 @@ class MultiViewObjectFusion:
         chosen = [chosen[i] for i in kept]
         images = [images[i] for i in kept]
         masks = [masks[i] for i in kept]
+        if self._refines():
+            predicted = self._refined(chosen, images, predicted, progress, should_cancel)
 
         grids = [_to_grid(cv2, mask, depth.shape) for mask, (depth, _, _) in zip(masks, predicted)]
         try:
@@ -242,6 +256,41 @@ class MultiViewObjectFusion:
             check()
             self._fuse_view(cv2, index, image, grid, depth * np.float32(scale), k, scaled_pose(cfw, scale))
             progress(PREDICT_END + (1.0 - PREDICT_END) * count / len(chosen), f"fused view {count} of {len(chosen)}")
+
+    def _refines(self) -> bool:
+        return (
+            self._refine
+            and not self._blank_background
+            and getattr(self._predict, "accepts_poses", False)
+        )
+
+    def _refined(
+        self,
+        chosen: list[int],
+        images: list[np.ndarray],
+        predicted: list[Any],
+        progress: Callable[[float, str], None],
+        should_cancel: Callable[[], bool],
+    ) -> list[Any]:
+        from .da3_refinement import refine_and_repredict
+
+        span = REFINE_END - REFINE_START
+        progress(REFINE_START, "refining camera positions")
+        predicted, self.refinement = refine_and_repredict(
+            self._paths,
+            chosen,
+            images,
+            predicted,
+            self._predict,
+            self._window,
+            lambda fraction, message: progress(REFINE_START + span * fraction, message),
+            should_cancel,
+        )
+        if not self.refinement.changed and self.refinement.available:
+            from ..sfm.refine import NOT_REFINED
+
+            self.warnings.append(NOT_REFINED)
+        return predicted
 
     def _new_volume(self, ks: list[np.ndarray]) -> Any:
         from ..fusion.tsdf_volume import TsdfVolume

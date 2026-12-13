@@ -52,6 +52,14 @@ extraResources:
     to: models
     filter:
       - '**/*'
+  # The Object Capture helper for the Photogrammetry method, built on macOS by
+  # scripts/build-objcap.mjs. Elsewhere only .gitkeep is here and the sidecar
+  # uses COLMAP. src/main/index.ts passes it as MONOCLE_OBJCAP_PATH.
+  - from: resources/bin
+    to: bin
+    filter:
+      - '**/*'
+      - '!.gitkeep'
 mac:
   icon: build/icon.png
   category: public.app-category.graphics-design
