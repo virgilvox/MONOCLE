@@ -49,7 +49,8 @@ from .scan_engine import DEFAULT_DEPTH_MODEL, DEFAULT_MOTION, build_final_engine
 # 6: Depth Anything 3 fuses at two pixels of footprint, not a fixed 4 mm, and
 #    a turntable engine records which way is up.
 # 7: Depth Anything 3's truncation is 8 voxels, not 4.
-FUSE_VERSION = 7
+# 8: the fuse stage judges how far round the subject the cameras went (narrow-orbit).
+FUSE_VERSION = 8
 # Finish 4: the "mostly empty" verdict judges a small mesh by its shape.
 # 5: smoothing and decimation keep measured vertex colours, pieces are judged
 #    before non-manifold repair, and the mesh is stood upright (finishing/level).
@@ -271,6 +272,15 @@ def _fuse(
     # What the engine knows about its own camera path: a mesh's shape cannot
     # show that the poses were guessed or drifted.
     warnings = list(getattr(engine, "warnings", []))
+    if not isolated:
+        # A turntable hull's views are the motor's exact circle; any other
+        # engine's views are judged on how far round the subject they went.
+        import numpy as np
+
+        from ..finishing.orbit import orbit_warnings
+
+        poses = [np.asarray(pose, dtype=np.float64) for pose in getattr(engine, "placed_poses", {}).values()]
+        warnings += orbit_warnings(np.asarray(mesh.vertices), poses)
     provisional = bool(getattr(engine, "provisional", False))
     return {
         "frames": len(frame_paths),

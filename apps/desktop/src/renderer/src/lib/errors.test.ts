@@ -174,8 +174,8 @@ describe('turntable and calibration errors', () => {
       "Error invoking remote method 'depth:stream': Error: [device] No depth sensor is connected"
     expect(humanDeviceError(raw)).toBe('No depth sensor is connected.')
     expect(
-      humanDeviceError('[missing-component] Depth camera support is not built. Run build.sh.'),
-    ).toMatch(/not built into this copy/)
+      humanDeviceError('[missing-component] OpenNI2 is not available at /x: the Mac app ships it'),
+    ).toMatch(/import a recording/i)
     expect(humanDeviceError('')).toBe('The depth sensor failed.')
   })
 })

@@ -106,8 +106,8 @@ export function humanCalibrationError(raw: string): string {
  */
 export function humanDeviceError(raw: string): string {
   const { kind, detail } = readErrorTag(unwrapIpcError(raw))
-  if (kind === 'missing-component' && /build\.sh/.test(detail)) {
-    return 'Depth camera support is not built into this copy of MONOCLE. Run sidecar/native/openni2/build.sh, then restart.'
+  if (kind === 'missing-component' && /OpenNI2/.test(detail)) {
+    return 'Live depth cameras work in the Mac app for Apple Silicon for now. Import a recording from the depth camera instead.'
   }
   if (!detail) return 'The depth sensor failed.'
   const sentence = detail.charAt(0).toUpperCase() + detail.slice(1)

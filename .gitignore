@@ -44,6 +44,8 @@ apps/desktop/resources/models/*
 !apps/desktop/resources/models/.gitkeep
 apps/desktop/resources/bin/*
 !apps/desktop/resources/bin/.gitkeep
+apps/desktop/resources/openni2/*
+!apps/desktop/resources/openni2/.gitkeep
 
 # Evaluation harness fixtures and run outputs (sidecar/monocle_eval)
 sidecar/.eval/

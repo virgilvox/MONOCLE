@@ -184,12 +184,18 @@ export interface Da3Status {
   /** Rough download size, so the UI can set expectations before the user commits. */
   sizeEstimateBytes: number
   /** The optional Large weights, downloaded separately once the pack is in. */
-  large: Da3LargeStatus
+  large: Da3WeightsStatus
+  /** The optional Giant weights, for the learned Gaussian splat. */
+  giant: Da3WeightsStatus
 }
 
-/** The optional Depth Anything 3 Large weights: better camera placement, a
- * non-commercial licence, three times the download. */
-export interface Da3LargeStatus {
+/** A larger Depth Anything 3 size the user can add to the pack. */
+export type Da3ExtraSize = 'large' | 'giant'
+
+/** One optional set of Depth Anything 3 weights (main/da3/extraWeights.ts):
+ * Large places cameras better, Giant adds the splat head. Both carry a
+ * non-commercial licence. */
+export interface Da3WeightsStatus {
   installed: boolean
   installing: boolean
   sizeBytes: number
@@ -317,10 +323,10 @@ export interface MonocleApi {
     cancel(): Promise<void>
     /** Delete the installed pack to reclaim disk. */
     remove(): Promise<void>
-    /** Download the optional Large weights (needs the pack). Rejects on failure. */
-    installLarge(): Promise<void>
-    /** Delete the Large weights only. */
-    removeLarge(): Promise<void>
+    /** Download optional Large or Giant weights (needs the pack). Rejects on failure. */
+    installWeights(size: Da3ExtraSize): Promise<void>
+    /** Delete those weights only. */
+    removeWeights(size: Da3ExtraSize): Promise<void>
     onState(listener: (status: Da3Status) => void): () => void
     onProgress(listener: (progress: Da3Progress) => void): () => void
   }
@@ -427,8 +433,8 @@ export const Channel = {
   Da3Install: 'da3:install',
   Da3Cancel: 'da3:cancel',
   Da3Remove: 'da3:remove',
-  Da3InstallLarge: 'da3:installLarge',
-  Da3RemoveLarge: 'da3:removeLarge',
+  Da3InstallWeights: 'da3:installWeights',
+  Da3RemoveWeights: 'da3:removeWeights',
   SerialChoose: 'serial:choose',
   CiclopCalibrate: 'ciclop:calibrate',
   DepthSensors: 'depth:sensors',

@@ -72,6 +72,7 @@ const finishLabel = computed(() =>
 const scanTitle = computed(() => {
   if (ciclopMode.value === 'laser') return 'Laser scan'
   if (ciclopMode.value === 'depth') return 'Turntable scan with the depth camera'
+  if (ciclopMode.value === 'photogrammetry') return 'Photogrammetry on the turntable'
   if (setup.liveDepthCamera) return 'Scanning with the depth camera'
   return turning.value ? 'Turning the object' : 'Moving the camera'
 })
@@ -162,7 +163,7 @@ const scanTitle = computed(() => {
         </p>
         <ScanPhases
           v-if="turning && ciclopMode !== 'laser' && ciclopMode !== 'depth'"
-          :on-turntable="ciclopMode === 'turntable'"
+          :on-turntable="ciclopMode === 'turntable' || ciclopMode === 'photogrammetry'"
           :phase="capture.needsEmptyScene ? 'empty' : capture.needsPlacement ? 'place' : 'turn'"
         />
 

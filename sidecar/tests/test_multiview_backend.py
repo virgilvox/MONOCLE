@@ -143,3 +143,15 @@ def test_large_is_the_retrained_checkpoint_and_prefers_the_apps_download(monkeyp
     assert da3_runtime.resolve_checkpoint("Large") == str(tmp_path)
     # Other sizes are untouched by it.
     assert da3_runtime.resolve_checkpoint("giant") == "depth-anything/DA3-GIANT-1.1"
+
+
+def test_giant_prefers_the_apps_download(monkeypatch, tmp_path) -> None:
+    from monocle_sidecar.models.depth import da3_runtime
+
+    monkeypatch.delenv("MONOCLE_DA3_CKPT", raising=False)
+    monkeypatch.delenv(da3_runtime.LARGE_CKPT_ENV, raising=False)
+    monkeypatch.delenv(da3_runtime.GIANT_CKPT_ENV, raising=False)
+    assert da3_runtime.resolve_checkpoint("giant") == "depth-anything/DA3-GIANT-1.1"
+    monkeypatch.setenv(da3_runtime.GIANT_CKPT_ENV, str(tmp_path))
+    assert da3_runtime.resolve_checkpoint("giant") == str(tmp_path)
+    assert da3_runtime.resolve_checkpoint("large") == "depth-anything/DA3-LARGE-1.1"

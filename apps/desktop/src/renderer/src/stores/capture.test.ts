@@ -177,6 +177,11 @@ describe('device and output settings', () => {
     expect(store.effectiveSplat).toBe('learned')
   })
 
+  it('tracks a depth camera markerless unless the user turns it off', () => {
+    const store = useCaptureStore()
+    expect(store.markerless).toBe(true)
+  })
+
   it('refines camera positions unless the user turns it off', () => {
     const store = useCaptureStore()
     expect(store.refinePoses).toBe(true)

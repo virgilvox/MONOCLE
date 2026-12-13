@@ -41,6 +41,35 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
+### Release 1.3.1: nothing to build by hand, texture, Ciclop photogrammetry (2026-12-13)
+
+- **OpenNI2 ships in the Mac app.** `apps/desktop/scripts/build-openni2.mjs`
+  runs `sidecar/native/openni2/build.sh` into `resources/openni2` (release
+  workflow, macOS only); main passes it as `MONOCLE_OPENNI2_DIR` to the
+  sidecar and the sensor relay. build.sh had a latent bug: `$TMPDIR` ends in
+  a slash, so the libusb path rewrite never matched and the driver pointed
+  into the build machine's temp folder. It now rewrites the recorded path
+  and fails if any library links outside the bundle. Checked: the bundled
+  runtime loads and finds the Astra Pro. Windows and Linux still have no
+  live depth camera; the UI says to import a recording.
+- **Giant is a download button** beside Large (`main/da3/extraWeights.ts`,
+  pinned revision and sha256); the sidecar loads it from
+  `MONOCLE_DA3_GIANT_CKPT`.
+- **Turned-object photogrammetry** and a fourth Ciclop mode using it: the
+  COLMAP engine masks every photo (photos without an object mask are
+  dropped) and fuses the object only; Object Capture gets copies with the
+  background painted black.
+- **COLMAP photogrammetry bakes a texture** (`photogrammetry/texture_bake.py`:
+  xatlas UVs, per-view ray-cast depth for visibility, cos^4 blend). Teddy:
+  face and shirt stripes sharp; about 15 s.
+- **Markerless tracking is on by default** (owner's call; patent note in
+  FUSION-PLAN section 2 still stands).
+- **narrow-orbit warning** (`finishing/orbit.py`, FUSE_VERSION 8): every
+  camera within 90 degrees of the subject. Found from the owner's own
+  1.3.0 scan: a self-scan holding the camera, which turned with the person
+  (45 degrees, face only). Teddy's walk-around measures 180.
+- README rewritten for makers first, developers after.
+
 ### Release 1.3.0: photogrammetry, pose refinement, splats (2026-12-12, night)
 
 Published as v1.3.0 (main at `7ba1d6d`). All four installers built; the Mac

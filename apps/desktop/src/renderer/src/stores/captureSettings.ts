@@ -50,9 +50,11 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
   // The Object scan's depth model for a moving camera. Automatic picks Depth
   // Anything 3 on a GPU; a turned object always runs V2.
   const depthModel = ref<DepthModel>('auto')
-  /** Whether a depth recording without camera poses may have them estimated
-   * from the depth (docs/FUSION-PLAN.md, section 2). Off by default. */
-  const markerless = ref(false)
+  /** Whether a depth camera's poses may be estimated from the depth, live by
+   * hand or for a recording without poses (docs/FUSION-PLAN.md, section 2).
+   * On by default since 1.3.1: without it a hand-held depth scan cannot run,
+   * and the marker mat that would replace it is not built. */
+  const markerless = ref(true)
   /** What a hand-held depth scan holds: it sizes the volume. */
   const handheldPreset = ref<ScanPreset>('object')
   /** Tighten Depth Anything 3's own camera positions with COLMAP and run it

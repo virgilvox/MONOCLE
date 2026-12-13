@@ -16,7 +16,10 @@ import { LASER_CHOICES, type LaserChoice } from '../../lib/ciclop/settings'
 import { useCaptureStore } from '../../stores/capture'
 import { useCiclopStore } from '../../stores/ciclop'
 
-const props = defineProps<{ mode: 'turntable' | 'laser'; cameraActive: boolean }>()
+const props = defineProps<{
+  mode: 'turntable' | 'photogrammetry' | 'laser'
+  cameraActive: boolean
+}>()
 
 const capture = useCaptureStore()
 const ciclop = useCiclopStore()
@@ -29,6 +32,10 @@ const SECONDS_PER_VIEW = 0.8
 const SECONDS_PER_LASER = 0.25
 const SECONDS_PER_LASER_STOP = 0.35
 
+const heading = computed(() => {
+  if (props.mode === 'laser') return 'Laser scan'
+  return props.mode === 'photogrammetry' ? 'Photogrammetry on the turntable' : 'Turntable scan'
+})
 const viewOptions = VIEW_CHOICES.map((views) => ({ value: views, label: `${views} views` }))
 const stepOptions = LASER_STEPS.map((step) => ({
   value: step.degrees,
@@ -39,7 +46,7 @@ const LASER_LABELS: Record<LaserChoice, string> = { both: 'Both', left: 'Left', 
 const laserOptions = LASER_CHOICES.map((choice) => ({ value: choice, label: LASER_LABELS[choice] }))
 
 const estimate = computed(() => {
-  if (props.mode === 'turntable') return ciclop.settings.views * SECONDS_PER_VIEW
+  if (props.mode !== 'laser') return ciclop.settings.views * SECONDS_PER_VIEW
   const steps = Math.round(360 / ciclop.settings.laserStep)
   const lasers = ciclop.settings.lasers === 'both' ? 2 : 1
   return steps * (SECONDS_PER_LASER_STOP + lasers * SECONDS_PER_LASER)
@@ -77,9 +84,9 @@ const scanError = computed(() => {
 
 <template>
   <section class="panel">
-    <h2>{{ mode === 'laser' ? 'Laser scan' : 'Turntable scan' }}</h2>
+    <h2>{{ heading }}</h2>
     <div class="stack">
-      <template v-if="mode === 'turntable'">
+      <template v-if="mode !== 'laser'">
         <div class="field">
           <span class="small faint">Views in one turn</span>
           <Segmented
@@ -91,8 +98,13 @@ const scanError = computed(() => {
         </div>
         <p class="faint small">
           One frame every {{ Math.round(360 / ciclop.settings.views) }}°,
-          {{ roughDuration(estimate) }}. The lasers stay off; the shape is carved from the object's
-          outline in each view. First the scan takes the empty platform, then you place the object.
+          {{ roughDuration(estimate) }}. The lasers stay off;
+          <template v-if="mode === 'photogrammetry'">
+            matching detail between the photos places each view, so 48 views and a textured object
+            work best.
+          </template>
+          <template v-else>the shape is carved from the object's outline in each view.</template>
+          First the scan takes the empty platform, then you place the object.
         </p>
       </template>
 

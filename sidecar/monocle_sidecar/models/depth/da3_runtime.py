@@ -37,8 +37,11 @@ DA3_CHECKPOINTS = {
     "large": "depth-anything/DA3-LARGE-1.1",
     "giant": "depth-anything/DA3-GIANT-1.1",
 }
-# The app's verified download of the Large weights (main/da3/largeModel.ts).
+# The app's verified downloads of the Large and Giant weights
+# (apps/desktop/src/main/da3/extraWeights.ts).
 LARGE_CKPT_ENV = "MONOCLE_DA3_LARGE_CKPT"
+GIANT_CKPT_ENV = "MONOCLE_DA3_GIANT_CKPT"
+DOWNLOADED_SIZES = {"large": LARGE_CKPT_ENV, "giant": GIANT_CKPT_ENV}
 DEFAULT_DA3_CHECKPOINT = "depth-anything/DA3-BASE"
 
 def require_torch() -> Any:
@@ -62,13 +65,14 @@ def resolve_checkpoint(checkpoint: str | None) -> str:
     Order: an explicit request (a size key like `base`/`large`/`giant`, or a
     repo id / path passed through as-is), then MONOCLE_DA3_CKPT, then the
     Apache-2.0 BASE default so the shipped default stays commercial-safe.
-    "large" loads the app's downloaded copy when there is one.
+    "large" and "giant" load the app's downloaded copy when there is one.
     """
     request = checkpoint or os.environ.get("MONOCLE_DA3_CKPT")
     if not request:
         return _local_copy(DEFAULT_DA3_CHECKPOINT)
-    if request.lower() == "large" and os.environ.get(LARGE_CKPT_ENV):
-        return os.environ[LARGE_CKPT_ENV]
+    downloaded = os.environ.get(DOWNLOADED_SIZES.get(request.lower(), ""), "")
+    if downloaded:
+        return downloaded
     return _local_copy(DA3_CHECKPOINTS.get(request.lower(), request))
 
 

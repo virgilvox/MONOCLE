@@ -22,6 +22,12 @@ import { computed } from 'vue'
 // installed so picking it is never a silent dead end.
 const da3 = useDa3Store()
 
+/** Large and Giant are downloads of their own; a size not yet downloaded
+ * cannot be picked (one already picked stays, so the choice is not lost). */
+function needsDownload(size: string): boolean {
+  return (size === 'large' || size === 'giant') && !da3.weights(size)?.installed
+}
+
 function backendLabel(backend: BackendInfo): string {
   if (backend.id === DA3_BACKEND && !da3.installed) return `${backend.label} (needs download)`
   return backend.label
@@ -98,10 +104,10 @@ function onCheckpointChange(event: Event): void {
           v-for="size in DA3_SIZES"
           :key="size.id"
           :value="size.id"
-          :disabled="size.id === 'large' && !da3.large?.installed && checkpoint !== 'large'"
+          :disabled="needsDownload(size.id) && checkpoint !== size.id"
         >
           {{ size.label }}{{ size.note ? ` (${size.note})` : ''
-          }}{{ size.id === 'large' && !da3.large?.installed ? ', download it below first' : '' }}
+          }}{{ needsDownload(size.id) ? ', download it below first' : '' }}
         </option>
       </select>
     </label>

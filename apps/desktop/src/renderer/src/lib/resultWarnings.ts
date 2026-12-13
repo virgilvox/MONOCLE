@@ -61,6 +61,11 @@ const WARNINGS: Record<ScanWarning, { title: string; advice: string }> = {
     advice:
       'It could not match them to the rest, usually because of blur or too little overlap. Shoot again with steadier, overlapping photos if parts look rough.',
   },
+  'narrow-orbit': {
+    title: 'The camera saw the subject from one side only.',
+    advice:
+      'The sides and back were never in view, so they are guesses. Keep the subject still and carry the camera all the way round it. To scan yourself, sit on a swivel chair in front of a camera on a stand and choose Turn the object, or have someone else carry the camera.',
+  },
 }
 
 /** A result's warning in words. A code this page does not know (a newer

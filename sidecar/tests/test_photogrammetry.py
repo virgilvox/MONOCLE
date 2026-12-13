@@ -181,3 +181,58 @@ def test_the_colmap_engine_fuses_the_placed_photos(tmp_path):
     assert len(mesh.triangles) > 0
     assert sorted(engine.placed_poses) == [0, 1, 2, 3]
     assert engine.warnings == []
+
+
+def test_a_turned_object_masks_out_the_still_background(tmp_path):
+    """On a turntable COLMAP must match the object only; a photo whose
+    object was not found is left out rather than matched on the background."""
+    h, w = 48, 64
+    for i in range(4):
+        Image.fromarray(np.full((h, w, 3), 90 + i, np.uint8)).save(tmp_path / f"frame_{i:05d}.png")
+    seen = {}
+
+    def masks(path, rgb):
+        if path.name.endswith("00003.png"):
+            return None
+        mask = np.zeros(rgb.shape[:2], bool)
+        mask[10:30, 20:40] = True
+        return mask
+
+    def fake_sfm(request, progress, cancel):
+        seen["names"] = list(request["names"])
+        seen["masks"] = request.get("masks")
+        return client.SfmResult(ok=False, error="stop here")
+
+    engine = colmap_engine.SfmObjectFusion(masks, depth="da2", sfm=fake_sfm, turned=True)
+    for i in range(4):
+        engine.add_frame(tmp_path / f"frame_{i:05d}.png")
+    with pytest.raises(Exception, match="stop here"):
+        engine.finish()
+    assert len(seen["names"]) == 3
+    assert seen["masks"] is not None
+
+
+def test_a_turned_object_with_no_object_found_says_so(tmp_path):
+    for i in range(3):
+        Image.fromarray(np.zeros((16, 16, 3), np.uint8)).save(tmp_path / f"frame_{i:05d}.png")
+    engine = colmap_engine.SfmObjectFusion(lambda path, rgb: None, depth="da2", turned=True)
+    for i in range(3):
+        engine.add_frame(tmp_path / f"frame_{i:05d}.png")
+    with pytest.raises(Exception, match="empty scene"):
+        engine.finish()
+
+
+def test_object_capture_gets_the_object_on_black_for_a_turned_object(tmp_path):
+    source = tmp_path / "frame_00000.png"
+    Image.fromarray(np.full((8, 8, 3), 200, np.uint8)).save(source)
+
+    def masks(path, rgb):
+        mask = np.zeros((8, 8), bool)
+        mask[2:4, 2:4] = True
+        return mask
+
+    assert pg._masked_copy(source, tmp_path / "out.png", masks)
+    out = np.asarray(Image.open(tmp_path / "out.png"))
+    assert out[3, 3].tolist() == [200, 200, 200]
+    assert out[0, 0].tolist() == [0, 0, 0]
+    assert not pg._masked_copy(source, tmp_path / "none.png", lambda path, rgb: None)

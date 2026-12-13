@@ -122,7 +122,8 @@ class OpenNI2:
         path = library_file(folder)
         if not path.exists():
             raise FileNotFoundError(
-                f"OpenNI2 is not built at {folder}. Run sidecar/native/openni2/build.sh, or set {LIB_ENV}."
+                f"OpenNI2 is not available at {folder}: the Mac app for Apple Silicon ships it; "
+                f"a developer checkout builds it with sidecar/native/openni2/build.sh or sets {LIB_ENV}."
             )
         self._lib = ctypes.CDLL(str(path))
         self._declare()

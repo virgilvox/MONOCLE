@@ -30,6 +30,8 @@ extraResources:
       - '!.eval/**'
       - '!dist/**'
       - '!build/**'
+      # A developer's own OpenNI2 build; the app ships resources/openni2.
+      - '!native/openni2/dist/**'
   # The relocatable interpreter with the sidecar installed, produced per
   # platform by scripts/bundle-python.mjs (npm run bundle:python). When only the
   # committed .gitkeep is present this copies nothing usable and the app falls
@@ -52,6 +54,15 @@ extraResources:
     to: models
     filter:
       - '**/*'
+  # The OpenNI2 runtime for live depth cameras (Orbbec Astra), built on macOS
+  # for Apple Silicon by scripts/build-openni2.mjs. Elsewhere only .gitkeep
+  # is here and the app imports depth recordings only. src/main/index.ts
+  # passes it to the sidecar and the sensor relay as MONOCLE_OPENNI2_DIR.
+  - from: resources/openni2
+    to: openni2
+    filter:
+      - '**/*'
+      - '!.gitkeep'
   # The Object Capture helper for the Photogrammetry method, built on macOS by
   # scripts/build-objcap.mjs. Elsewhere only .gitkeep is here and the sidecar
   # uses COLMAP. src/main/index.ts passes it as MONOCLE_OBJCAP_PATH.

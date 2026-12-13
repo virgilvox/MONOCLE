@@ -33,16 +33,20 @@ model is claimed by someone until 2031 to 2035 whichever way it is done:
 - Tracking against the TSDF itself: Microsoft US 9,251,590, to 2033, or 2028
   if its 2027 fee goes unpaid; Samsung US 9,892,552, to 2035.
 
-The owner chose "both, markerless opt-in". Poses that need no tracking are
-the default, and markerless tracking ships switched off:
+The owner first chose "both, markerless opt-in". In 1.3.1 the owner turned
+markerless tracking on by default instead: without it a hand-held depth
+scan cannot run, and the marker mat that would replace it is not built.
+Poses that need no tracking are still used whenever a capture has them, and
+the switch still turns markerless tracking off. The patent position below
+is unchanged by that choice:
 
 | Pose source                                 | Mode                             | Default       | Patent position                      |
 | ------------------------------------------- | -------------------------------- | ------------- | ------------------------------------ |
 | Motor angle about a calibrated axis         | Depth camera on the Ciclop       | yes           | outside every claim checked          |
 | Device poses (ARKit) in the recording       | Stray Scanner import             | yes           | outside: the phone tracked itself    |
 | Printed marker mat under the object         | Depth camera in the hand         | yes (phase 4) | outside every claim checked          |
-| SDF tracking against the volume             | Depth camera in the hand, no mat | opt-in        | inside US 9,251,590 and US 9,892,552 |
-| Open3D RGB-D odometry (today's import path) | Imports without device poses     | opt-in        | close to the ICP claims              |
+| SDF tracking against the volume             | Depth camera in the hand, no mat | yes (1.3.1)   | inside US 9,251,590 and US 9,892,552 |
+| Open3D RGB-D odometry (today's import path) | Imports without device poses     | yes (1.3.1)   | close to the ICP claims              |
 
 Known poses also need no loop closure: a motor angle or a marker pose does
 not drift. That removes the hardest part of offline refinement for the

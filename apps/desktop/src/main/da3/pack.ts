@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
 import { Emitter } from '../emitter'
-import type { Da3Progress, Da3Status } from '../../shared/ipc'
+import type { Da3ExtraSize, Da3Progress, Da3Status, Da3WeightsStatus } from '../../shared/ipc'
 import { downloadPinnedFile } from './download'
 import {
   buildMarker,
@@ -11,7 +11,7 @@ import {
   type DownloadedFile,
   type PinnedFile,
 } from './integrity'
-import { Da3LargeModel, LARGE_LICENCE, LARGE_LICENCE_URL, LARGE_SIZE_BYTES } from './largeModel'
+import { Da3ExtraWeights, EXTRA_WEIGHTS, NON_COMMERCIAL, NON_COMMERCIAL_URL } from './extraWeights'
 import { runPip } from './pip'
 import { da3Support, torchPins, type Da3Platform } from './support'
 
@@ -94,6 +94,12 @@ const realFs: PackFileSystem = {
   },
 }
 
+/** An extra size named over IPC, checked before it indexes anything. */
+export function extraSize(value: unknown): Da3ExtraSize {
+  if (value === 'large' || value === 'giant') return value
+  throw new Error(`Unknown Depth Anything 3 size: ${String(value)}`)
+}
+
 interface Da3PackEvents extends Record<string, unknown> {
   state: Da3Status
   progress: Da3Progress
@@ -101,10 +107,12 @@ interface Da3PackEvents extends Record<string, unknown> {
 
 export class Da3Pack extends Emitter<Da3PackEvents> {
   private installing = false
-  private installingLarge = false
+  /** The extra size downloading now, if any; one download at a time. */
+  private installingWeights: Da3ExtraSize | null = null
   private abort: AbortController | null = null
-  /** The optional Large weights, inside the pack so removing the pack removes them. */
-  private readonly large: Da3LargeModel
+  /** The optional Large and Giant weights, inside the pack so removing the
+   * pack removes them. */
+  private readonly extra: Record<Da3ExtraSize, Da3ExtraWeights>
 
   constructor(
     /** `<userData>/da3`, the writable root the pack installs into. */
@@ -118,7 +126,13 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
     private readonly fs: PackFileSystem = realFs,
   ) {
     super()
-    this.large = new Da3LargeModel(join(baseDir, 'models', 'da3-large-1.1'), fs)
+    const weights = (size: Da3ExtraSize): Da3ExtraWeights =>
+      new Da3ExtraWeights(
+        EXTRA_WEIGHTS[size],
+        join(baseDir, 'models', EXTRA_WEIGHTS[size].folder),
+        fs,
+      )
+    this.extra = { large: weights('large'), giant: weights('giant') }
   }
 
   private get pkgsDir(): string {
@@ -157,13 +171,19 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
       supported,
       reason,
       sizeEstimateBytes: SIZE_ESTIMATE_BYTES,
-      large: {
-        installed: this.large.isInstalled(),
-        installing: this.installingLarge,
-        sizeBytes: LARGE_SIZE_BYTES,
-        licence: LARGE_LICENCE,
-        licenceUrl: LARGE_LICENCE_URL,
-      },
+      large: this.weightsStatus('large'),
+      giant: this.weightsStatus('giant'),
+    }
+  }
+
+  private weightsStatus(size: Da3ExtraSize): Da3WeightsStatus {
+    const weights = this.extra[size]
+    return {
+      installed: weights.isInstalled(),
+      installing: this.installingWeights === size,
+      sizeBytes: weights.sizeBytes,
+      licence: NON_COMMERCIAL,
+      licenceUrl: NON_COMMERCIAL_URL,
     }
   }
 
@@ -184,9 +204,13 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
     return {
       MONOCLE_EXTRA_SITE: existing ? `${existing}${delimiter}${this.pkgsDir}` : this.pkgsDir,
       MONOCLE_DA3_CKPT: this.modelDir,
-      // The sidecar loads these for the "large" size instead of fetching
-      // unverified weights from the Hub at scan time.
-      ...(this.large.isInstalled() ? { MONOCLE_DA3_LARGE_CKPT: this.large.dir } : {}),
+      // The sidecar loads these for the "large" and "giant" sizes instead of
+      // fetching unverified weights from the Hub at scan time.
+      ...Object.fromEntries(
+        Object.values(this.extra)
+          .filter((weights) => weights.isInstalled())
+          .map((weights) => [weights.spec.env, weights.dir]),
+      ),
     }
   }
 
@@ -263,35 +287,42 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
   }
 
   /**
-   * Download the optional Large weights (see largeModel.ts for the licence).
-   * Needs the pack itself, which runs them.
+   * Download optional Large or Giant weights (see extraWeights.ts for the
+   * licence). Needs the pack itself, which runs them. ``size`` comes over IPC,
+   * so it is checked here.
    */
-  async installLarge(): Promise<void> {
-    if (this.installing || this.installingLarge || this.large.isInstalled()) return
+  async installWeights(size: unknown): Promise<void> {
+    const weights = this.extra[extraSize(size)]
+    if (this.busy || weights.isInstalled()) return
     if (!this.isInstalled()) throw new Error('Download Depth Anything 3 first.')
-    this.installingLarge = true
+    this.installingWeights = weights.spec.size
     this.abort = new AbortController()
     this.emitState()
     try {
-      await this.large.install(this.abort.signal, (fraction) =>
+      await weights.install(this.abort.signal, (fraction) =>
         this.emit('progress', {
           phase: 'weights',
-          message: 'Downloading the Depth Anything 3 Large weights',
+          message: `Downloading the ${weights.spec.label} weights`,
           fraction,
         }),
       )
     } finally {
-      this.installingLarge = false
+      this.installingWeights = null
       this.abort = null
       this.emitState()
     }
   }
 
-  /** Delete the Large weights only. No-op while anything installs. */
-  async removeLarge(): Promise<void> {
-    if (this.installing || this.installingLarge) return
-    await this.large.remove()
+  /** Delete one size's weights only. No-op while anything installs. */
+  async removeWeights(size: unknown): Promise<void> {
+    const weights = this.extra[extraSize(size)]
+    if (this.busy) return
+    await weights.remove()
     this.emitState()
+  }
+
+  private get busy(): boolean {
+    return this.installing || this.installingWeights !== null
   }
 
   /** Cancel an in-flight install. The install()'s cleanup removes the partial tree. */
@@ -299,9 +330,9 @@ export class Da3Pack extends Emitter<Da3PackEvents> {
     this.abort?.abort()
   }
 
-  /** Delete the installed pack, the Large weights with it. No-op while installing. */
+  /** Delete the installed pack, the extra weights with it. No-op while installing. */
   async remove(): Promise<void> {
-    if (this.installing || this.installingLarge) return
+    if (this.busy) return
     await rm(this.baseDir, { recursive: true, force: true })
     this.emitState()
   }

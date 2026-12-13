@@ -59,6 +59,16 @@ describe('settingsFor', () => {
     expect(settingsFor('ciclop-turntable').motionLock).toBe('object')
   })
 
+  it('runs photogrammetry on the Ciclop with the object turning', () => {
+    expect(settingsFor('ciclop-photogrammetry')).toMatchObject({
+      motionLock: 'object',
+      backendLock: 'photogrammetry',
+    })
+    expect(currentMethod({ ...webcam, scanner: 'ciclop', ciclopMode: 'photogrammetry' })).toBe(
+      'ciclop-photogrammetry',
+    )
+  })
+
   it('round-trips: a method chosen reads back as itself', () => {
     for (const id of ['object', 'scene', 'snapshot'] as const) {
       const s = settingsFor(id)
@@ -72,6 +82,7 @@ describe('methodsFor and methodSummary', () => {
   it('offers each scanner only its own methods', () => {
     expect(methodsFor('ciclop').map((m) => m.id)).toEqual([
       'ciclop-turntable',
+      'ciclop-photogrammetry',
       'ciclop-laser',
       'ciclop-depth',
     ])

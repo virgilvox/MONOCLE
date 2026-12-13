@@ -83,6 +83,13 @@ const objcap = app.isPackaged
   ? join(process.resourcesPath, 'bin', 'objcap')
   : join(app.getAppPath(), 'resources', 'bin', 'objcap')
 if (existsSync(objcap)) sidecarEnv.MONOCLE_OBJCAP_PATH = objcap
+// The OpenNI2 runtime for live depth cameras (macOS on Apple Silicon builds
+// only). Without it the sidecar looks in its dev build folder and, failing
+// that, reports live depth as unavailable.
+const openni2 = app.isPackaged
+  ? join(process.resourcesPath, 'openni2')
+  : join(app.getAppPath(), 'resources', 'openni2')
+if (existsSync(join(openni2, 'libOpenNI2.dylib'))) sidecarEnv.MONOCLE_OPENNI2_DIR = openni2
 
 // The optional Depth Anything 3 pack lives in writable app-data, installed on
 // demand. When present the sidecar appends it to its import path and MONOCLE_DA3_CKPT points at
@@ -127,7 +134,12 @@ const relayHost = new SensorRelayHost(
 // recording (scripts/depth-handheld-e2e.mjs).
 const replayDir = (!app.isPackaged && process.env.MONOCLE_REPLAY_DIR) || undefined
 const relayLaunch = (sensor: SensorSource, uri?: string, scene?: SimulatedScene) =>
-  helperLaunch(python, sidecarDir, { sensor, uri, scene, replayDir }, process.env)
+  helperLaunch(
+    python,
+    sidecarDir,
+    { sensor, uri, scene, replayDir },
+    { ...process.env, ...sidecarEnv },
+  )
 
 app.whenReady().then(() => {
   registerAppProtocol()

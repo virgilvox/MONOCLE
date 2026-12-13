@@ -26,6 +26,7 @@ for others.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -123,6 +124,17 @@ def scaled_pose(cfw: np.ndarray, scale: float) -> np.ndarray:
     return out
 
 
+
+@dataclass(frozen=True)
+class FusedView:
+    """One view as it was fused: the photo, K at the photo's resolution, and
+    the camera-from-world pose in the fusion frame."""
+
+    path: Path
+    k: np.ndarray
+    cfw: np.ndarray
+
+
 class MultiViewObjectFusion:
     """Collect frames, predict depth and poses jointly, fuse the object."""
 
@@ -165,6 +177,10 @@ class MultiViewObjectFusion:
         self._paths: list[Path] = []
         self._views: list[SilhouetteView] = []
         self._placed: dict[int, np.ndarray] = {}
+        #: Each fused view's photo, its intrinsics at the photo's own size, and
+        #: its camera-from-world pose in the fusion frame: what a texture
+        #: bake needs (``photogrammetry/texture_bake.py``).
+        self.fused_views: list[FusedView] = []
         self._finished = False
         self.frame_count = 0
         # Placement happens in one pass at the end; until then nothing is lost.
@@ -381,6 +397,8 @@ class MultiViewObjectFusion:
         }
         self._volume.integrate(PosedDepthFrame(depth=depth, intrinsics=intr, pose=cfw, color=color))
         self._placed[index] = cfw
+        full = np.diag([image.shape[1] / width, image.shape[0] / height, 1.0]) @ np.asarray(k, dtype=np.float64)
+        self.fused_views.append(FusedView(self._paths[index], full, np.asarray(cfw, dtype=np.float64)))
         # A mask that missed the object (it happens to ISNet in dim light) would
         # carve the object away; such a view only adds depth, not a silhouette.
         if grid is not None and self._fuse_on == "around-object" and grid.mean() >= MIN_MASK_SHARE:

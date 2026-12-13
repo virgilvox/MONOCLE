@@ -108,7 +108,9 @@ export function createScanSession(options: ScanSessionOptions) {
   }
 
   function startCapturing(): void {
-    if (ciclopMode() === 'turntable') {
+    // Photogrammetry on the Ciclop takes the same photos as the turntable
+    // mode; only the model built from them differs.
+    if (ciclopMode() === 'turntable' || ciclopMode() === 'photogrammetry') {
       void ciclopTurntable()
       return
     }

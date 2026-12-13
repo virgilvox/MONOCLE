@@ -18,9 +18,9 @@ import { TURNED_OBJECT_BACKEND } from './scanEngine'
 /** The hardware frames come from. */
 export type ScannerKind = 'webcam' | 'ciclop' | 'depth-camera'
 
-/** The ways a Ciclop scans: its camera's outlines, its lasers, or a depth
- * camera standing in front of it. */
-export type CiclopMode = 'turntable' | 'laser' | 'depth'
+/** The ways a Ciclop scans: its camera's outlines, photogrammetry from its
+ * camera's photos, its lasers, or a depth camera standing in front of it. */
+export type CiclopMode = 'turntable' | 'photogrammetry' | 'laser' | 'depth'
 
 /** The two ways a depth camera is used: a sensor plugged in, or a recording. */
 export type DepthCameraMode = 'live' | 'import'
@@ -31,6 +31,7 @@ export type MethodId =
   | 'photogrammetry'
   | 'snapshot'
   | 'ciclop-turntable'
+  | 'ciclop-photogrammetry'
   | 'ciclop-laser'
   | 'ciclop-depth'
   | 'depth-live'
@@ -119,6 +120,15 @@ export const METHODS: MethodInfo[] = [
     needsDa3: false,
   },
   {
+    id: 'ciclop-photogrammetry',
+    scanner: 'ciclop',
+    label: 'Photogrammetry',
+    description:
+      'The turntable turns the object in exact steps and its photos become a textured model: Apple Object Capture on a Mac, COLMAP elsewhere. Lasers stay off; no calibration. Sees the sides, not the top or underneath.',
+    icon: 'camera',
+    needsDa3: false,
+  },
+  {
     id: 'ciclop-laser',
     scanner: 'ciclop',
     label: 'Laser scan',
@@ -141,7 +151,7 @@ export const METHODS: MethodInfo[] = [
     scanner: 'depth-camera',
     label: 'Live depth camera',
     description:
-      'Measured depth from a sensor plugged in, such as the Orbbec Astra Pro, fused live as you walk around an object, a person or a room. No model guesses the shape. Needs Markerless tracking (experimental) in Settings.',
+      'Measured depth from a sensor plugged in, such as the Orbbec Astra Pro, fused live as you walk around an object, a person or a room. No model guesses the shape. Tracks the camera from the depth (Markerless tracking, on by default in Settings).',
     icon: 'lens',
     needsDa3: false,
   },
@@ -226,6 +236,15 @@ export function settingsFor(id: MethodId): MethodSettings {
         motionLock: 'object',
         backendLock: TURNED_OBJECT_BACKEND,
       }
+    case 'ciclop-photogrammetry':
+      // Photogrammetry with the object turning: the backend masks out the
+      // still background so the photos match as if the camera circled.
+      return {
+        presetId: 'object-scan',
+        backendOverride: null,
+        motionLock: 'object',
+        backendLock: PHOTOGRAMMETRY_BACKEND,
+      }
     case 'ciclop-laser':
       // No model: the scanner's own triangulation.
       return {
@@ -258,6 +277,7 @@ export function settingsFor(id: MethodId): MethodSettings {
 /** The method each Ciclop mode runs, and the way back. */
 export const CICLOP_METHODS: Record<CiclopMode, MethodId> = {
   turntable: 'ciclop-turntable',
+  photogrammetry: 'ciclop-photogrammetry',
   laser: 'ciclop-laser',
   depth: 'ciclop-depth',
 }

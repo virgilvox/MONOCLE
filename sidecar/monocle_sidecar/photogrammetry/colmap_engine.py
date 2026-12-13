@@ -16,6 +16,12 @@ COLMAP's cameras and depth from one of two sources:
 
 Masks, scale, voxel size, silhouettes and colour are the object engine's,
 so the result finishes and exports like any other scan.
+
+A turned object (a turntable, the Ciclop) is the same problem seen from the
+object: once the still background is masked out of the matching, COLMAP
+finds the cameras circling the object. So with ``turned`` every photo
+COLMAP gets carries its object mask, and only the object is fused (the
+background would land in a different place in every view).
 """
 
 from __future__ import annotations
@@ -147,8 +153,10 @@ class SfmObjectFusion:
         depth: str = "auto",
         checkpoint: str | None = None,
         sfm: Callable[..., SfmResult] = run_sfm,
+        turned: bool = False,
     ) -> None:
         self._masks = mask_provider
+        self._turned = turned
         self._source = resolve_depth_source(depth)
         self._checkpoint = checkpoint
         self._sfm = sfm
@@ -169,6 +177,11 @@ class SfmObjectFusion:
             return {}
         return {self._placed_frames[i]: pose for i, pose in self._inner.placed_poses.items()}
 
+    @property
+    def fused_views(self) -> list[Any]:
+        """The views the fusion used, for the texture bake."""
+        return [] if self._inner is None else self._inner.fused_views
+
     def add_frame(self, image_path: Path) -> None:
         self._paths.append(Path(image_path))
         self.frame_count += 1
@@ -183,7 +196,16 @@ class SfmObjectFusion:
     ) -> Any:
         report = progress or (lambda fraction, message: None)
         cancel = should_cancel or (lambda: False)
-        frames = [Frame(i, self._paths[i]) for i in spread(len(self._paths), MAX_FRAMES)]
+        frames = [self._frame(i) for i in spread(len(self._paths), MAX_FRAMES)]
+        if self._turned:
+            # Unmasked, a photo's background would match every other photo's
+            # and pull its camera to the others' place: leave it out.
+            frames = [frame for frame in frames if frame.mask is not None]
+        if self._turned and not frames:
+            raise EmptyResult(
+                "the object could not be told from the background in any photo; capture the empty "
+                "scene first, or light the object so it stands out"
+            )
         with tempfile.TemporaryDirectory(prefix="monocle-sfm-") as scratch:
             report(0.0, f"COLMAP: placing {len(frames)} photos")
             result = self._sfm(
@@ -206,7 +228,7 @@ class SfmObjectFusion:
         self._inner = MultiViewObjectFusion(
             SfmDepthPredictor(cameras, self._source, self._checkpoint),
             mask_provider=self._masks,
-            fuse_on="around-object",
+            fuse_on="object" if self._turned else "around-object",
             max_views=VIEWS[self._source],
         )
         for frame in placed:
@@ -214,6 +236,15 @@ class SfmObjectFusion:
         return self._inner.finish(
             lambda fraction, message: report(SFM_END + (1.0 - SFM_END) * fraction, message), cancel
         )
+
+    def _frame(self, position: int) -> Frame:
+        """A photo for COLMAP; masked when the object turned, so the still
+        background does not pin every camera to one place."""
+        path = self._paths[position]
+        if not self._turned or self._masks is None:
+            return Frame(position, path)
+        frame = Frame(position, path)
+        return Frame(position, path, self._masks(path, frame.pixels()))
 
     def _cameras(self, placed: list[Frame], result: SfmResult) -> dict[str, dict[str, Any]]:
         cameras = {}

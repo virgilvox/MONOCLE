@@ -60,7 +60,8 @@ def require_gaussian_capable(checkpoint: str) -> None:
         raise InvalidParams(
             f"gaussian output needs a Gaussian-capable Depth Anything 3 checkpoint "
             f"({_GAUSSIAN_CAPABLE_NAMES}); '{checkpoint}' does not carry a Gaussian "
-            f"head. Select a giant checkpoint or set MONOCLE_DA3_CKPT to one."
+            f"head. Download Giant under Settings, Depth Anything 3 and pick it as the "
+            f"Model size, or choose the quick splat, which works with any size."
         )
 
 

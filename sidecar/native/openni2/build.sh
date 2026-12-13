@@ -20,9 +20,16 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-DIST="$ROOT/dist"
+# The app's release build points this into apps/desktop/resources/openni2.
+DIST="${OPENNI2_DIST:-$ROOT/dist}"
+# The oldest macOS the app supports; without it a build on a newer runner
+# would refuse to load on macOS 12.
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
 # OpenNI2's makefiles break on paths with spaces, so build in a temp folder.
 BUILD="${OPENNI2_BUILD_DIR:-${TMPDIR:-/tmp}/monocle-openni2-build}"
+# TMPDIR ends in a slash on macOS; squeeze the double slash so the paths the
+# linker records match the ones rewritten below.
+BUILD="$(echo "$BUILD" | tr -s /)"
 PREFIX="$BUILD/prefix"
 # Parallel jobs. Kept low by default: this machine runs other heavy work.
 JOBS="${JOBS:-2}"
@@ -81,13 +88,25 @@ cp "$PREFIX/lib/libusb-1.0.0.dylib" "$DIST/"
 # Relocatable: every library finds the others next to it.
 install_name_tool -id @rpath/libusb-1.0.0.dylib "$DIST/libusb-1.0.0.dylib"
 install_name_tool -id @rpath/libOpenNI2.dylib "$DIST/libOpenNI2.dylib"
-install_name_tool -change "$PREFIX/lib/libusb-1.0.0.dylib" @loader_path/../../libusb-1.0.0.dylib \
+# Rewrite the libusb path the driver actually records, whatever it is.
+LIBUSB_REF="$(otool -L "$DIST/OpenNI2/Drivers/libPS1080.dylib" | awk '/libusb-1.0.0.dylib/ {print $1; exit}')"
+install_name_tool -change "$LIBUSB_REF" @loader_path/../../libusb-1.0.0.dylib \
   "$DIST/OpenNI2/Drivers/libPS1080.dylib"
 install_name_tool -change libOpenNI2.dylib @executable_path/libOpenNI2.dylib "$DIST/SimpleRead"
 # Changing load paths breaks the signature. Ad hoc here; a release signs
 # these again with the app's identity.
 for file in "$DIST"/*.dylib "$DIST"/OpenNI2/Drivers/*.dylib "$DIST/SimpleRead"; do
   codesign -f -s - "$file" 2>/dev/null
+done
+
+# Nothing may still point into the build folder: on another Mac that path
+# does not exist and the driver would fail to load.
+for file in "$DIST"/*.dylib "$DIST"/OpenNI2/Drivers/*.dylib; do
+  if otool -L "$file" | tail -n +2 | awk '{print $1}' | grep '^/' | grep -v '^/usr/lib/\|^/System/' | grep -q .; then
+    echo "$file still links outside the bundle:" >&2
+    otool -L "$file" >&2
+    exit 1
+  fi
 done
 
 echo "Done. With the sensor plugged in: $DIST/SimpleRead"

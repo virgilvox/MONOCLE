@@ -63,6 +63,10 @@ walk = [
   # release with a macosx_11 wheel (3.12 needs macOS 14). No arm64-Linux
   # wheel: there the scan keeps DA3's poses and Photogrammetry needs Apple.
   "pycolmap>=3.11,<3.12; platform_machine != 'aarch64'",
+  # UV unwrapping for the texture the COLMAP photogrammetry engine bakes
+  # (photogrammetry/texture_bake.py). MIT. No arm64-Linux wheel, and that
+  # platform has no COLMAP either.
+  "xatlas>=0.0.11,<0.1; platform_machine != 'aarch64'",
 ]
 # Colored 3MF export on its own, for an install without the walk extra. lib3mf
 # ships no arm64-Linux wheel, so it is not in `depth`. The 3MF writer in

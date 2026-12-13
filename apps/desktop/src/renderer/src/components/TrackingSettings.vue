@@ -4,8 +4,8 @@
  * that need no tracking: the turntable's motor angle and the poses a phone app
  * such as Stray Scanner saves with its depth. Markerless tracking estimates
  * them from the depth itself, live for a depth camera held in the hand and
- * afterwards for recordings without poses, and is off until the user turns
- * it on (docs/FUSION-PLAN.md, section 2).
+ * afterwards for recordings without poses. It is on by default (the owner's
+ * call, 1.3.1) and can be turned off (docs/FUSION-PLAN.md, section 2).
  *
  * Refining Depth Anything 3's camera positions is on by default: COLMAP
  * matches features between the photos (never the depth) and DA3 runs again

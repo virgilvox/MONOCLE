@@ -242,14 +242,15 @@ export function registerIpc(
     if (!before && da3Pack.isInstalled()) await supervisor.restartWhenIdle()
   })
   handleTrusted(Channel.Da3Cancel, () => da3Pack.cancel())
-  // The sidecar reads MONOCLE_DA3_LARGE_CKPT at start, so it restarts once
-  // the weights arrive or go (when idle, as for the pack).
-  handleTrusted(Channel.Da3InstallLarge, async () => {
-    await da3Pack.installLarge()
+  // The sidecar reads MONOCLE_DA3_LARGE_CKPT and MONOCLE_DA3_GIANT_CKPT at
+  // start, so it restarts once weights arrive or go (when idle, as for the
+  // pack). The pack rejects a size it does not know.
+  handleTrusted(Channel.Da3InstallWeights, async (_event, size: unknown) => {
+    await da3Pack.installWeights(size)
     await supervisor.restartWhenIdle()
   })
-  handleTrusted(Channel.Da3RemoveLarge, async () => {
-    await da3Pack.removeLarge()
+  handleTrusted(Channel.Da3RemoveWeights, async (_event, size: unknown) => {
+    await da3Pack.removeWeights(size)
     await supervisor.restartWhenIdle()
   })
   handleTrusted(Channel.Da3Remove, async () => {

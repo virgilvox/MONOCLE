@@ -130,8 +130,8 @@ function startSensor(simulated = false): void {
     </button>
     <p v-if="relay.error.value" class="error small" role="alert">{{ relay.error.value }}</p>
     <p v-else-if="sensors.supported.value === false" class="faint small">
-      Live depth needs the OpenNI2 runtime, which this copy of MONOCLE was built without. Run
-      sidecar/native/openni2/build.sh, then restart.
+      Live depth cameras work in the Mac app for Apple Silicon for now. On this computer, import a
+      recording from the depth camera instead (Stray Scanner, TUM or ETH3D).
     </p>
     <p v-else-if="!streaming && sensors.sensors.value.length === 0" class="faint small">
       Plug the depth camera in by USB, give it a few seconds, then look again.

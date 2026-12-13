@@ -364,6 +364,10 @@ export type ScanWarning =
   | 'photos-not-placed'
   /** Object Capture left some photos out. */
   | 'photos-skipped'
+  /** Every camera sat within 90 degrees of the subject, so its far side was
+   * never seen; typically a self-scan where the camera turned with the
+   * person (`monocle_sidecar/finishing/orbit.py`). */
+  | 'narrow-orbit'
 
 export interface ReconstructResult {
   /** Primary output file: the mesh (STL) for a mesh result, else the point

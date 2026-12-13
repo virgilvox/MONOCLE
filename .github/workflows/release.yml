@@ -258,6 +258,12 @@ jobs:
         if: runner.os == 'macOS'
         run: pnpm --filter @monoclejs/desktop build:objcap
 
+      - name: Build the OpenNI2 runtime
+        # Live depth cameras (Orbbec Astra) through sidecar/native/openni2,
+        # built for macOS 12 on Apple Silicon so nobody runs build.sh by hand.
+        if: runner.os == 'macOS'
+        run: pnpm --filter @monoclejs/desktop build:openni2
+
       - name: Package and publish
         shell: bash
         run: |

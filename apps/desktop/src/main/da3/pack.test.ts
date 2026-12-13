@@ -2,7 +2,7 @@ import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { Da3Pack, DA3_WEIGHTS_FILES, MARKER_VERSION, type PackFileSystem } from './pack'
 import { buildMarker, type DownloadedFile } from './integrity'
-import { LARGE_FILES } from './largeModel'
+import { GIANT, LARGE } from './extraWeights'
 import type { Da3Platform } from './support'
 
 const BASE = join('/data', 'da3')
@@ -124,9 +124,9 @@ describe('Da3Pack.env', () => {
   })
 })
 
-describe('the optional Large weights', () => {
+describe('the optional Large and Giant weights', () => {
   const largeDir = join(BASE, 'models', 'da3-large-1.1')
-  const largeRecords: DownloadedFile[] = LARGE_FILES.map((pin) => ({
+  const largeRecords: DownloadedFile[] = LARGE.files.map((pin) => ({
     name: pin.name,
     sizeBytes: pin.sizeBytes,
     sha256: pin.sha256 || 'c'.repeat(64),
@@ -159,6 +159,31 @@ describe('the optional Large weights', () => {
   })
 
   it('need the pack that runs them', async () => {
-    await expect(pack(fsFor({})).installLarge()).rejects.toThrow(/Depth Anything 3 first/)
+    await expect(pack(fsFor({})).installWeights('large')).rejects.toThrow(/Depth Anything 3 first/)
+  })
+
+  it('offer Giant beside Large, reaching the sidecar under its own variable', () => {
+    const giantDir = join(BASE, 'models', 'da3-giant-1.1')
+    const status = pack(fsFor(installedEntries())).status()
+    expect(status.giant).toMatchObject({ installed: false, licence: 'CC BY-NC 4.0' })
+    expect(status.giant.sizeBytes).toBeGreaterThan(5_400_000_000)
+
+    const entries = installedEntries()
+    const records: DownloadedFile[] = GIANT.files.map((pin) => ({
+      name: pin.name,
+      sizeBytes: pin.sizeBytes,
+      sha256: pin.sha256 || 'a'.repeat(64),
+    }))
+    entries[join(giantDir, 'installed.json')] = { text: buildMarker(1, records) }
+    for (const record of records) entries[join(giantDir, record.name)] = { size: record.sizeBytes }
+    const env = pack(fsFor(entries)).env()
+    expect(env.MONOCLE_DA3_GIANT_CKPT).toBe(giantDir)
+    expect(env.MONOCLE_DA3_LARGE_CKPT).toBeUndefined()
+  })
+
+  it('refuse a size the pack does not know', async () => {
+    await expect(pack(fsFor(installedEntries())).installWeights('huge')).rejects.toThrow(
+      /Unknown Depth Anything 3 size/,
+    )
   })
 })
