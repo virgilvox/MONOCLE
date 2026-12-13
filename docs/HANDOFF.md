@@ -81,6 +81,17 @@ RECORDING_DIR --preset room` replays a recording as the sensor
   those frames was fused. So a rebuild must re-fuse only frames marked
   `fused`, never every placed pose.
 
+### Webcam AI depth measured for phase 7 (2026-12-12, evening)
+
+DA2 and DA3 Small, anchored per frame against true depth, still miss by 36
+to 68 mm at object range; the GPU tracker loses 89 % of teddy frames on
+that depth, and fusing it at true poses gives a blob. FUSION-PLAN phase 7
+now holds the numbers and the design that follows: poses from the motor,
+the feature tracker or DA3 multi-view, keyframe depth anchored to shared
+geometry in the sidecar, written as a recording and fused by the rebuild
+host. Also fixed: DA2's wasm fallback model could not load (missing weights
+file), and the sidecar's old depth stream is gone.
+
 ### Markerless tracker on the GPU (2026-12-12, later)
 
 The opt-in markerless pose source now exists as a GPU tracker plus a

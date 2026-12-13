@@ -483,9 +483,58 @@ rebuildHost.ts`). Only frames the live scan fused go in, at the poses it
 
 ### Phase 7: webcam and AI depth on the same core
 
-Per-keyframe metric anchoring of monocular depth, fused by the same engine,
-with ORT running in the fusion worker on the shared device. Planned after the
-depth camera path is proven.
+Measured first (2026-12-12), on recordings with true depth: TUM teddy, YCB
+mustard (an object at under a metre) and ICL kt2. Depth Anything V2 Small and
+DA3 Small were run as the app runs them (ONNX, 518x392) and fitted to the
+true depth in each model's own space: an affine in disparity for DA2, scale
+or an affine in depth for DA3.
+
+| Anchor                               | Median error at object range   | Within 5 % |
+| ------------------------------------ | ------------------------------ | ---------- |
+| Fitted per frame against the truth   | 36 to 68 mm (8 to 10 % AbsRel) | 35 to 60 % |
+| Fitted per frame, a 2x2 grid of fits | 23 to 55 mm                    | 44 to 73 % |
+| The previous frame's fit, held       | 71 to 257 mm                   | 9 to 31 %  |
+| One fit for the whole sequence       | 80 to 660 mm                   | 7 to 32 %  |
+
+A sensor is an order of magnitude better. DA2 fitted by scale alone fails
+(its output is affine disparity, as the research said); DA3 does best as an
+affine in depth. The fitted scale moves 4 to 70 % in half a second, so no
+anchor can be held between frames.
+
+Then the two uses that matter, on teddy with DA2 anchored per frame to the
+truth (the best any anchoring can do):
+
+- The GPU tracker loses 1,044 of 1,170 frames (316 mm ATE on the rest); on
+  the sensor's depth at the same 15 fps it tracks at 18.7 mm. Model depth
+  cannot drive the SDF tracker, so a live markerless webcam scan on it is
+  dropped.
+- Fused at the true poses (16 mm voxels, 80 mm truncation, edges masked),
+  the bear is a recognisable blob and the floor shreds where views carve
+  each other. Frame-by-frame fusion of model depth is not a model of record.
+
+So phase 7 keeps the pose and the anchoring away from model depth, and uses
+the GPU core for what it is good at:
+
+1. Poses from sources that do not read model depth: the Ciclop's motor, the
+   sidecar's feature tracker with bundle adjustment (`tracking/tracker.py`),
+   or DA3's multi-view prediction, whose depth and poses share one scale.
+2. Each keyframe's depth fitted against shared geometry (the tracker's
+   bundle-adjusted landmarks, `tracking/depth_fit.py`; the Ciclop's platter
+   plane), with a 2x2 grid where landmarks allow, edges and low DA3
+   confidence masked, truncation sized to two or three times the fit's
+   residual.
+3. The sidecar writes those keyframes as a recording (depth in millimetres,
+   colour, pose, fused flag), and the app fuses them with the rebuild host
+   built for hand-held scans, generalised from a hand-held scan to any posed
+   recording. The live view during a webcam scan stays the sidecar's
+   preview until a pose source runs at frame rate.
+4. ORT in the fusion worker is not needed for this: the sidecar already runs
+   the models it fits. It comes back if a live pose source at frame rate
+   (the marker mat, phase 4) makes per-frame model depth worth fusing live.
+
+Scripts for the measurement are not in the repo; the numbers are what to
+beat. The YCB and ICL recordings are in the test data
+(`scripts/public-data/README.md`).
 
 ## 6. Open items needing the owner or hardware
 
