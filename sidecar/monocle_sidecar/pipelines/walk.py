@@ -47,7 +47,8 @@ from .scan_engine import DEFAULT_DEPTH_MODEL, DEFAULT_MOTION, build_final_engine
 # 5: a portrait capture without intrinsics gets 60 degrees across its height.
 # 6: Depth Anything 3 fuses at two pixels of footprint, not a fixed 4 mm, and
 #    a turntable engine records which way is up.
-FUSE_VERSION = 6
+# 7: Depth Anything 3's truncation is 8 voxels, not 4.
+FUSE_VERSION = 7
 # Finish 4: the "mostly empty" verdict judges a small mesh by its shape.
 # 5: smoothing and decimation keep measured vertex colours, pieces are judged
 #    before non-manifold repair, and the mesh is stood upright (finishing/level).

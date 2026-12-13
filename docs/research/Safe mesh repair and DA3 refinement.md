@@ -163,6 +163,6 @@ The losses measured so far came from MONOCLE's own defaults, not from missing al
 - Taubin smoothing moves positions only; on a fine checker, five passes with the default scope had taken the colour spread from 0.5 to 0.03.
 - Quadric decimation is followed by taking each vertex's colour from the nearest vertex before decimation; at a fifth of the faces, 61 percent of a checker's vertices had come out grey.
 - Pieces are judged before non-manifold edges are repaired, so the repair can no longer cut a bridge and leave the far side to the piece filter. The 0.2 area rule itself is unchanged until the weight-based rule can be measured.
-- DA3 object fusion uses two pixels of footprint for its voxels; truncation stays at four voxels pending the 4, 8 and 12 voxel replay against ground truth.
+- DA3 object fusion uses two pixels of footprint for its voxels. The truncation replay against TUM teddy's Kinect geometry (voxels 4.3 mm real) put the median fused point 8.8 mm from truth at 4 voxels, 6.2 at 8, 5.2 at 12 and 5.3 at 16, with bear completeness within 10 mm of 36, 43, 43 and 41 percent; voxel size between 1.5 and 3 pixels barely changed either. Truncation is now 8 voxels.
 - Finished meshes are stood upright from the best known up (turntable axis, support plane, camera circle, then the cameras' horizon for non-room scans). This is a rigid rotation and does not change the surface.
 - Hole filling stays off.

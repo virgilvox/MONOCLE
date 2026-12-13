@@ -57,6 +57,7 @@ class TsdfVolume:
             color_type=integration.TSDFVolumeColorType.RGB8 if color else integration.TSDFVolumeColorType.NoColor,
         )
         self.voxel_size = float(voxel_size)
+        self.sdf_trunc = float(sdf_trunc)
         self.depth_trunc = float(depth_trunc)
         self.color = color
         self.frames = 0

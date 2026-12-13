@@ -66,8 +66,15 @@ VOXEL_PIXELS = 2.0
 # time for detail DA3 does not resolve; coarser is the old fixed size's
 # fault again.
 VOXEL_RANGE_M = (0.001, 0.008)
-# The TSDF's truncation, in voxels.
-TRUNCATION_VOXELS = 4.0
+# The TSDF's truncation, in voxels. DA3's depth is about 2 cm off on the
+# object, so a band of a few voxels keeps each view's error as separate
+# surfaces instead of averaging them. Scored against TUM teddy's Kinect
+# geometry (12 December 2026; voxels 4.3 mm real): 4 voxels put the median
+# fused point 8.8 mm from truth (p90 28.6), 8 voxels 6.2 (23.1), 12 voxels
+# 5.2 (21.5), 16 voxels 5.3 (21.9); bear completeness within 10 mm went 36,
+# 43, 43, 41 percent. 8 takes most of the gain with half the band of 12, so
+# thin parts are less at risk of being averaged away.
+TRUNCATION_VOXELS = 8.0
 # A view's mask must cover this share of the image to count as a silhouette.
 MIN_MASK_SHARE = 0.01
 
@@ -247,6 +254,11 @@ class MultiViewObjectFusion:
     def voxel_size(self) -> float | None:
         """The voxel size fused at, once :meth:`finish` has run."""
         return None if self._volume is None else self._volume.voxel_size
+
+    @property
+    def truncation(self) -> float | None:
+        """The TSDF truncation fused at, once :meth:`finish` has run."""
+        return None if self._volume is None else self._volume.sdf_trunc
 
     def _predict_views(
         self,

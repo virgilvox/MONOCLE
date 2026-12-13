@@ -256,7 +256,9 @@ def test_fuses_at_the_size_the_views_resolve(tmp_path):
         engine.add_frame(path)
     assert engine.voxel_size is None  # sized once DA3 has run
     engine.finish()
-    assert engine.voxel_size == pytest.approx(mvo.voxel_for([k for _, k, _ in predicted]))
+    voxel = mvo.voxel_for([k for _, k, _ in predicted])
+    assert engine.voxel_size == pytest.approx(voxel)
+    assert engine.truncation == pytest.approx(mvo.TRUNCATION_VOXELS * voxel)
 
 
 def test_a_given_voxel_size_is_kept(tmp_path):
