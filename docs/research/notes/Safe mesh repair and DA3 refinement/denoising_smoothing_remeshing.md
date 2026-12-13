@@ -34,24 +34,24 @@ On fused depth-camera meshes the published benchmarks and the local measurement 
 
 Sensor-like case (SDF noise sigma 1.0 mm), 6,975 vertices. Input: mean error 0.827 mm, edge 0.899, normal error 30.2 degrees, 129 folds, grooves 0.82 of true depth (noise already blurs them).
 
-| Method (parameters) | Mean err mm | Edge err mm | Normal deg | Folds | Volume | Groove kept | Time s |
-|---|---|---|---|---|---|---|---|
-| none | 0.827 | 0.899 | 30.2 | 129 | 0.998 | 0.82 | 0 |
-| Open3D Taubin x5 (0.5/-0.53) | 0.689 | 0.757 | 24.6 | 216 | 0.997 | 0.92 | 0.01 |
-| Open3D Taubin x10 | 0.674 | 0.752 | 24.0 | 276 | 0.997 | 0.88 | 0.01 |
-| Open3D Taubin x50 | 0.696 | 0.755 | 25.2 | 465 | 0.998 | 0.61 | 0.12 |
-| Open3D Laplacian x5 (0.5) | 0.709 | 1.002 | 20.6 | 106 | 0.984 | 0.61 | 0.01 |
-| Open3D Laplacian x20 | 0.986 | 1.631 | 23.0 | 207 | 0.957 | 0.55 | 0.01 |
-| trimesh Laplacian x10, volume constraint | 0.530 | 0.834 | 15.5 | 88 | 0.998 | 0.45 | 0.21 |
-| trimesh HC x5 (0.1/0.5) | 0.579 | 0.642 | 21.9 | 113 | 0.997 | 0.91 | 0.01 |
-| trimesh HC x10 | 0.551 | 0.625 | 20.5 | 100 | 0.996 | 0.86 | 0.02 |
-| trimesh HC x20 | 0.534 | 0.616 | 19.7 | 99 | 0.996 | 0.84 | 0.01 |
-| PyMeshLab HC x3 | 0.544 | 0.837 | 16.9 | 82 | 0.982 | 0.62 | 0.09 |
-| PyMeshLab TwoStep, defaults | 0.904 | 1.002 | 26.5 | 924 | 0.980 | 0.03 | 0.31 |
-| PyMeshLab TwoStep 1 / 20 deg / 5 / 5 | 0.784 | 0.855 | 30.6 | 292 | 0.997 | 0.82 | 0.02 |
-| BNF sigma_r 0.35, 3 normal / 5 vertex its | 0.581 | 0.694 | 25.1 | 418 | 0.996 | 0.87 | 0.07 |
-| BNF sigma_r 0.35, 5 / 10 | 0.458 | 0.590 | 20.0 | 435 | 0.994 | 0.82 | 0.11 |
-| BNF sigma_r 0.35, 20 / 20 (paper settings) | 0.413 | 0.481 | 14.6 | 299 | 0.992 | 0.30 | 0.69 |
+| Method (parameters)                        | Mean err mm | Edge err mm | Normal deg | Folds | Volume | Groove kept | Time s |
+| ------------------------------------------ | ----------- | ----------- | ---------- | ----- | ------ | ----------- | ------ |
+| none                                       | 0.827       | 0.899       | 30.2       | 129   | 0.998  | 0.82        | 0      |
+| Open3D Taubin x5 (0.5/-0.53)               | 0.689       | 0.757       | 24.6       | 216   | 0.997  | 0.92        | 0.01   |
+| Open3D Taubin x10                          | 0.674       | 0.752       | 24.0       | 276   | 0.997  | 0.88        | 0.01   |
+| Open3D Taubin x50                          | 0.696       | 0.755       | 25.2       | 465   | 0.998  | 0.61        | 0.12   |
+| Open3D Laplacian x5 (0.5)                  | 0.709       | 1.002       | 20.6       | 106   | 0.984  | 0.61        | 0.01   |
+| Open3D Laplacian x20                       | 0.986       | 1.631       | 23.0       | 207   | 0.957  | 0.55        | 0.01   |
+| trimesh Laplacian x10, volume constraint   | 0.530       | 0.834       | 15.5       | 88    | 0.998  | 0.45        | 0.21   |
+| trimesh HC x5 (0.1/0.5)                    | 0.579       | 0.642       | 21.9       | 113   | 0.997  | 0.91        | 0.01   |
+| trimesh HC x10                             | 0.551       | 0.625       | 20.5       | 100   | 0.996  | 0.86        | 0.02   |
+| trimesh HC x20                             | 0.534       | 0.616       | 19.7       | 99    | 0.996  | 0.84        | 0.01   |
+| PyMeshLab HC x3                            | 0.544       | 0.837       | 16.9       | 82    | 0.982  | 0.62        | 0.09   |
+| PyMeshLab TwoStep, defaults                | 0.904       | 1.002       | 26.5       | 924   | 0.980  | 0.03        | 0.31   |
+| PyMeshLab TwoStep 1 / 20 deg / 5 / 5       | 0.784       | 0.855       | 30.6       | 292   | 0.997  | 0.82        | 0.02   |
+| BNF sigma_r 0.35, 3 normal / 5 vertex its  | 0.581       | 0.694       | 25.1       | 418   | 0.996  | 0.87        | 0.07   |
+| BNF sigma_r 0.35, 5 / 10                   | 0.458       | 0.590       | 20.0       | 435   | 0.994  | 0.82        | 0.11   |
+| BNF sigma_r 0.35, 20 / 20 (paper settings) | 0.413       | 0.481       | 14.6       | 299   | 0.992  | 0.30        | 0.69   |
 
 BNF is a numpy implementation of Zheng et al. 2011's local scheme (vertex-ring face neighbours, sigma_s = mean centroid spacing, area weights) with the Sun et al. 2007 vertex update, about 40 lines. [local measurement]
 
@@ -62,16 +62,16 @@ BNF is a numpy implementation of Zheng et al. 2011's local scheme (vertex-ring f
 
 A 160 x 160 regular triangulated grid (stand-in for an SN or MC mesh whose edge length is about one voxel) with a sinusoidal bump of amplitude 0.2 h; amplitude kept in the interior after filtering. Linear filters (Taubin, Laplacian, HC) do not depend on amplitude; BNF and TwoStep do.
 
-| Filter | 3h | 4h | 6h | 8h | 12h | 16h | 24h | 32h | 48h |
-|---|---|---|---|---|---|---|---|---|---|
-| Open3D Taubin x5 | 0.32 | 0.64 | 0.92 | 0.98 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
-| Open3D Taubin x10 | 0.10 | 0.41 | 0.85 | 0.97 | 1.01 | 1.01 | 1.01 | 1.00 | 1.00 |
-| Open3D Taubin x20 | 0.01 | 0.17 | 0.72 | 0.93 | 1.01 | 1.02 | 1.01 | 1.01 | 1.00 |
-| Open3D Taubin x50 | 0.00 | 0.01 | 0.44 | 0.84 | 1.03 | 1.04 | 1.03 | 1.02 | 1.01 |
-| Open3D Laplacian x5 | 0.04 | 0.15 | 0.43 | 0.62 | 0.81 | 0.89 | 0.95 | 0.97 | 0.99 |
-| trimesh HC x10 | 0.09 | 0.26 | 0.69 | 0.88 | 0.97 | 0.99 | 1.00 | 1.00 | 1.00 |
+| Filter                     | 3h   | 4h   | 6h   | 8h   | 12h  | 16h  | 24h  | 32h  | 48h  |
+| -------------------------- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- |
+| Open3D Taubin x5           | 0.32 | 0.64 | 0.92 | 0.98 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| Open3D Taubin x10          | 0.10 | 0.41 | 0.85 | 0.97 | 1.01 | 1.01 | 1.01 | 1.00 | 1.00 |
+| Open3D Taubin x20          | 0.01 | 0.17 | 0.72 | 0.93 | 1.01 | 1.02 | 1.01 | 1.01 | 1.00 |
+| Open3D Taubin x50          | 0.00 | 0.01 | 0.44 | 0.84 | 1.03 | 1.04 | 1.03 | 1.02 | 1.01 |
+| Open3D Laplacian x5        | 0.04 | 0.15 | 0.43 | 0.62 | 0.81 | 0.89 | 0.95 | 0.97 | 0.99 |
+| trimesh HC x10             | 0.09 | 0.26 | 0.69 | 0.88 | 0.97 | 0.99 | 1.00 | 1.00 | 1.00 |
 | PyMeshLab TwoStep defaults | 0.00 | 0.00 | 0.00 | 0.01 | 0.16 | 0.04 | 0.18 | 0.51 | 0.85 |
-| BNF sigma_r 0.35, 20/20 | 0.00 | 0.00 | 0.01 | 0.12 | 0.49 | 0.75 | 0.93 | 0.97 | 0.99 |
+| BNF sigma_r 0.35, 20/20    | 0.00 | 0.00 | 0.01 | 0.12 | 0.49 | 0.75 | 0.93 | 0.97 | 0.99 |
 
 [local measurement]
 
@@ -102,14 +102,15 @@ Marching cubes on a smooth SDF is close to exact (0.04 mm mean at 3.2 mm voxels)
 
 - Local measurement, MC against naive SN on the same SDF grid (mean error mm / edge error mm / normal error deg / folds / groove kept):
 
-| Case | MC | MC + Taubin x5 | MC + HC x10 | SN | SN + Taubin x5 | SN + HC x10 |
-|---|---|---|---|---|---|---|
-| 3.2 mm, clean | 0.042 / 0.047 / 7.5 / 0 / 1.00 | 0.102 / 0.187 / 9.9 / 54 / 1.00 | 0.167 / 0.233 / 9.4 / 0 / 0.86 | 0.115 / 0.217 / 7.6 / 0 / 0.99 | 0.157 / 0.298 / 9.1 / 0 / 0.95 | 0.199 / 0.346 / 9.5 / 0 / 0.81 |
+| Case              | MC                                | MC + Taubin x5                    | MC + HC x10                      | SN                                | SN + Taubin x5                    | SN + HC x10                       |
+| ----------------- | --------------------------------- | --------------------------------- | -------------------------------- | --------------------------------- | --------------------------------- | --------------------------------- |
+| 3.2 mm, clean     | 0.042 / 0.047 / 7.5 / 0 / 1.00    | 0.102 / 0.187 / 9.9 / 54 / 1.00   | 0.167 / 0.233 / 9.4 / 0 / 0.86   | 0.115 / 0.217 / 7.6 / 0 / 0.99    | 0.157 / 0.298 / 9.1 / 0 / 0.95    | 0.199 / 0.346 / 9.5 / 0 / 0.81    |
 | 3.2 mm, noise 1.0 | 0.826 / 0.910 / 30.0 / 114 / 0.82 | 0.691 / 0.775 / 24.5 / 186 / 0.90 | 0.549 / 0.616 / 20.5 / 88 / 0.83 | 0.676 / 0.779 / 24.3 / 155 / 0.82 | 0.647 / 0.782 / 25.7 / 327 / 0.76 | 0.749 / 0.748 / 28.0 / 689 / 0.71 |
-| 6.4 mm, clean | 0.120 / 0.130 / 12.2 / 0 / n.a. | 0.244 / 0.212 / 14.0 / 12 / 0.62 | 0.370 / 0.210 / 13.8 / 0 / 0.44 | 0.262 / 0.267 / 8.9 / 1 / 0.67 | 0.390 / 0.490 / 12.2 / 3 / 0.54 | 0.475 / 0.537 / 12.8 / 7 / 0.35 |
-| 6.4 mm, noise 1.0 | 0.810 / 0.708 / 21.9 / 14 / 0.58 | 0.672 / 0.483 / 19.1 / 48 / 0.48 | 0.570 / 0.360 / 15.7 / 7 / 0.32 | 0.649 / 0.557 / 16.9 / 35 / 0.47 | 0.699 / 0.718 / 18.4 / 68 / 0.28 | 0.729 / 0.723 / 19.9 / 117 / 0.19 |
+| 6.4 mm, clean     | 0.120 / 0.130 / 12.2 / 0 / n.a.   | 0.244 / 0.212 / 14.0 / 12 / 0.62  | 0.370 / 0.210 / 13.8 / 0 / 0.44  | 0.262 / 0.267 / 8.9 / 1 / 0.67    | 0.390 / 0.490 / 12.2 / 3 / 0.54   | 0.475 / 0.537 / 12.8 / 7 / 0.35   |
+| 6.4 mm, noise 1.0 | 0.810 / 0.708 / 21.9 / 14 / 0.58  | 0.672 / 0.483 / 19.1 / 48 / 0.48  | 0.570 / 0.360 / 15.7 / 7 / 0.32  | 0.649 / 0.557 / 16.9 / 35 / 0.47  | 0.699 / 0.718 / 18.4 / 68 / 0.28  | 0.729 / 0.723 / 19.9 / 117 / 0.19 |
 
-  SN triangulates each quad along a fixed diagonal; "n.a." means no MC vertex fell in the groove sampling band. [local measurement]
+SN triangulates each quad along a fixed diagonal; "n.a." means no MC vertex fell in the groove sampling band. [local measurement]
+
 - Kinect-class real scans carry "heavy stepping noise, whose structure is similar to certain-scale sharp features", which bilateral-style and L0 filters keep as fake features. [Survey, arXiv 2209.00841](https://arxiv.org/pdf/2209.00841)
 - Earlier project notes: on clean SDF grids dual contouring roughly halves MC's edge Chamfer and Neural Dual Contouring cuts it by more than 10x (ABC, 64^3: edge Chamfer 5.759 MC33, 3.810 DC with estimated normals, 0.338 NDC), but DC needs reliable gradients that a noisy sensor TSDF does not have; depth quantisation for a Kinect-v1-geometry sensor is about 1.4 mm at 0.7 m and 2.9 mm at 1 m (unverified for the Astra); depth-edge erosion (drop a 1 to 2 px band where a neighbour is more than about 3 sigma_z away) targets silhouette skirts and fins. [depth_camera_quality.md](../Scan%20quality%20upgrades%20and%20DA3%20tools/depth_camera_quality.md)
 - Artec separates the trade at fusion time, not as a post-filter: Smooth fusion for noisy or moving captures, Sharp fusion for detail with more noise, and a 3D resolution floor per scanner (EVA 0.5 mm, Spider 0.15 mm, Leo 0.6 mm). [Artec Studio 17 data processing](https://docs.artec3d.com/as/17/en/process.html)
@@ -168,19 +169,20 @@ On a 68k-face, 1.6 mm TSDF mesh, no quadric decimator raised geometric error dow
 
 - Local measurement, decimation of a 1.6 mm MC mesh (SDF noise 0.5 mm, then Taubin x10; 34,059 vertices, 67,962 faces) carrying a 9.6 mm black/white checker as vertex colour. Geometric error from 200,000 area-weighted surface samples against the clean SDF; colour error = mean |vertex colour - true checker at that surface point| on a 0 to 1 scale; for libraries that drop colour, colour was transferred back from the full mesh by nearest vertex.
 
-| Method | Faces | Mean mm | p99 mm | Max mm | Normal deg | Folds | Groove kept | Colour err | Time s |
-|---|---|---|---|---|---|---|---|---|---|
-| Open3D quadric | 13,592 | 0.175 | 0.703 | 1.82 | 17.7 | 72 | 0.97 | 0.135 | 0.55 |
-| PyMeshLab quadric, defaults | 13,592 | 0.176 | 0.707 | 1.83 | 17.0 | 64 | 1.00 | 0.139 | 0.64 |
-| PyMeshLab, preservenormal + planarquadric + qualitythr 0.3 | 13,592 | 0.176 | 0.708 | 1.62 | 17.4 | 91 | 0.97 | 0.136 | 1.02 |
-| fast-simplification 0.2.0 | 13,592 | 0.178 | 0.705 | 1.80 | 19.9 | 222 | 0.94 | 0.068 (transferred) | 0.08 |
-| pyfqmr 0.5.0, aggressiveness 7 | 13,592 | 0.178 | 0.704 | 1.77 | 19.5 | 225 | 0.94 | 0.069 (transferred) | 0.12 |
-| Open3D quadric | 3,398 | 0.158 | 0.705 | 1.78 | 13.6 | 23 | 0.96 | 0.266 | 0.64 |
-| PyMeshLab quadric, defaults | 3,398 | 0.154 | 0.715 | 1.66 | 12.3 | 10 | 0.99 | 0.295 | 1.25 |
-| fast-simplification | 3,398 | 0.169 | 0.748 | 1.71 | 17.6 | 81 | 0.99 | 0.067 (transferred) | 0.12 |
-| pyfqmr | 3,398 | 0.172 | 0.753 | 1.78 | 15.8 | 79 | 1.02 | 0.078 (transferred) | 0.14 |
+| Method                                                     | Faces  | Mean mm | p99 mm | Max mm | Normal deg | Folds | Groove kept | Colour err          | Time s |
+| ---------------------------------------------------------- | ------ | ------- | ------ | ------ | ---------- | ----- | ----------- | ------------------- | ------ |
+| Open3D quadric                                             | 13,592 | 0.175   | 0.703  | 1.82   | 17.7       | 72    | 0.97        | 0.135               | 0.55   |
+| PyMeshLab quadric, defaults                                | 13,592 | 0.176   | 0.707  | 1.83   | 17.0       | 64    | 1.00        | 0.139               | 0.64   |
+| PyMeshLab, preservenormal + planarquadric + qualitythr 0.3 | 13,592 | 0.176   | 0.708  | 1.62   | 17.4       | 91    | 0.97        | 0.136               | 1.02   |
+| fast-simplification 0.2.0                                  | 13,592 | 0.178   | 0.705  | 1.80   | 19.9       | 222   | 0.94        | 0.068 (transferred) | 0.08   |
+| pyfqmr 0.5.0, aggressiveness 7                             | 13,592 | 0.178   | 0.704  | 1.77   | 19.5       | 225   | 0.94        | 0.069 (transferred) | 0.12   |
+| Open3D quadric                                             | 3,398  | 0.158   | 0.705  | 1.78   | 13.6       | 23    | 0.96        | 0.266               | 0.64   |
+| PyMeshLab quadric, defaults                                | 3,398  | 0.154   | 0.715  | 1.66   | 12.3       | 10    | 0.99        | 0.295               | 1.25   |
+| fast-simplification                                        | 3,398  | 0.169   | 0.748  | 1.71   | 17.6       | 81    | 0.99        | 0.067 (transferred) | 0.12   |
+| pyfqmr                                                     | 3,398  | 0.172   | 0.753  | 1.78   | 15.8       | 79    | 1.02        | 0.078 (transferred) | 0.14   |
 
-  Input before decimation: 0.179 mm mean, 0.706 mm p99, 1.64 mm max, normal error 19.4 degrees, 1,668 folds, groove 0.93. All volumes stayed within 0.1%. [local measurement]
+Input before decimation: 0.179 mm mean, 0.706 mm p99, 1.64 mm max, normal error 19.4 degrees, 1,668 folds, groove 0.93. All volumes stayed within 0.1%. [local measurement]
+
 - Open3D 0.19 `simplify_quadric_decimation(target_number_of_triangles, maximum_error=inf, boundary_weight=1.0)` has no attribute weights; it returns vertex colours, which the colour errors above suggest are averaged over collapsed vertices. `simplify_vertex_clustering(voxel_size, contraction=Average)` is the other built-in. [local inspection]
 - Licences and builds (PyPI and GitHub API, 2026-12-12): fast-simplification 0.2.0 MIT, cp312 macOS 11 arm64 wheel, binaries minos 11.0; pyfqmr 0.5.0 MIT, same; pyacvd 0.5.0 MIT (clustering-based uniform remeshing), arm64 wheel, not tested; pymeshfix 0.18.1 AGPL-3.0; PyMeshLab GPL-3.0; meshoptimizer MIT (C++ library active 2026-12-12; the `meshoptimizer` Python package is 0.2.30a0 with no macOS cp312 wheel on PyPI); pmp-library MIT; libigl GPL-3.0 on GitHub; trimesh MIT; Instant Meshes BSD-style licence text (GitHub reports NOASSERTION), last push 2022-01-03. [PyPI](https://pypi.org/project/fast-simplification/), [pyfqmr](https://pypi.org/project/pyfqmr/), [meshoptimizer](https://github.com/zeux/meshoptimizer), [Instant Meshes licence](https://github.com/wjakob/instant-meshes/blob/master/LICENSE.txt), [local measurement]
 - Hoppe's 1999 quadric measures geometric and attribute (normal, colour) error using the closest point in 3D rather than a higher-dimensional space, with storage linear in the number of attributes and wedges for attribute seams; a follow-up reduces the solve to a sparse (3+m) x (3+m) system in O(m), about 2.5x faster for normals plus colours. The method is covered by US patent 6,362,820. [Hoppe 1999 project page](https://hhoppe.com/proj/newqem/), [Hoppe and Marschner, MSR-TR-2000-64](https://www.hhoppe.com/minqem.pdf), [US6362820B1](https://patents.google.com/patent/US6362820) (via search summary)

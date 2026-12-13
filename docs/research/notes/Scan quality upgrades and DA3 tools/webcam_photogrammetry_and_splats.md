@@ -112,7 +112,7 @@ On DTU, the best splat surface methods now beat older neural SDFs in a fraction 
 
 **Licences of the surface methods**
 
-- The LICENSE files of 2DGS, Gaussian Opacity Fields, RaDe-GS, SuGaR and MILo are the Inria/MPII "Gaussian-Splatting License". It says the software "may be used 'non-commercially', i.e., for research" and "THE USER CANNOT USE, EXPLOIT OR DISTRIBUTE THE *SOFTWARE* FOR COMMERCIAL PURPOSES". [hbb1/2d-gaussian-splatting LICENSE](https://github.com/hbb1/2d-gaussian-splatting); [autonomousvision/gaussian-opacity-fields](https://github.com/autonomousvision/gaussian-opacity-fields); [BaowenZ/RaDe-GS](https://github.com/BaowenZ/RaDe-GS); [Anttwo/SuGaR](https://github.com/Anttwo/SuGaR); [Anttwo/MILo](https://github.com/Anttwo/MILo)
+- The LICENSE files of 2DGS, Gaussian Opacity Fields, RaDe-GS, SuGaR and MILo are the Inria/MPII "Gaussian-Splatting License". It says the software "may be used 'non-commercially', i.e., for research" and "THE USER CANNOT USE, EXPLOIT OR DISTRIBUTE THE _SOFTWARE_ FOR COMMERCIAL PURPOSES". [hbb1/2d-gaussian-splatting LICENSE](https://github.com/hbb1/2d-gaussian-splatting); [autonomousvision/gaussian-opacity-fields](https://github.com/autonomousvision/gaussian-opacity-fields); [BaowenZ/RaDe-GS](https://github.com/BaowenZ/RaDe-GS); [Anttwo/SuGaR](https://github.com/Anttwo/SuGaR); [Anttwo/MILo](https://github.com/Anttwo/MILo)
 - PGSR's licence: "Permission to use, copy, modify and distribute this software and its documentation for educational, research and non-profit purposes only. Any modification based on this work must be open-source and prohibited for commercial use." [zju3dv/PGSR LICENSE](https://github.com/zju3dv/PGSR). Its install uses CUDA builds of PyTorch and custom CUDA submodules. [PGSR README](https://github.com/zju3dv/PGSR)
 - Gaussian Surfels (turandai/gaussian_surfels): GitHub detects no licence file, so it is all rights reserved by default. Its layout (`gaussian_renderer`, `submodules`, `train.py`) follows the Inria 3DGS codebase. [GitHub API: turandai/gaussian_surfels](https://github.com/turandai/gaussian_surfels)
 - gsplat: Apache-2.0. `gsplat/rendering.py` defines `rasterization_2dgs` and `rasterization_2dgs_inria_wrapper`. The README describes CUDA acceleration with Linux and Windows wheels, and says gsplat matches the official PSNR/SSIM/LPIPS with "up to 4x less GPU memory" and "up to 15% less time". It does not mention MPS. [nerfstudio-project/gsplat](https://github.com/nerfstudio-project/gsplat); [rendering.py](https://github.com/nerfstudio-project/gsplat/blob/main/gsplat/rendering.py)
@@ -164,31 +164,32 @@ DA3's Gaussian head ships only on the Giant checkpoints, which are CC BY-NC 4.0 
 
 - DA3 checkpoints and licences:
 
-  | Checkpoint | Parameters | Licence |
-  |---|---|---|
-  | DA3NESTED-GIANT-LARGE(-1.1) | 1.40B | CC BY-NC 4.0 |
-  | DA3-GIANT(-1.1) | 1.15B | CC BY-NC 4.0 |
-  | DA3-LARGE(-1.1) | 0.35B | CC BY-NC 4.0 |
-  | DA3-BASE | 0.12B | Apache-2.0 |
-  | DA3-SMALL | 0.08B | Apache-2.0 |
-  | DA3METRIC-LARGE | 0.35B | Apache-2.0 |
-  | DA3MONO-LARGE | 0.35B | Apache-2.0 |
-
+  | Checkpoint                  | Parameters | Licence      |
+  | --------------------------- | ---------- | ------------ |
+  | DA3NESTED-GIANT-LARGE(-1.1) | 1.40B      | CC BY-NC 4.0 |
+  | DA3-GIANT(-1.1)             | 1.15B      | CC BY-NC 4.0 |
+  | DA3-LARGE(-1.1)             | 0.35B      | CC BY-NC 4.0 |
+  | DA3-BASE                    | 0.12B      | Apache-2.0   |
+  | DA3-SMALL                   | 0.08B      | Apache-2.0   |
+  | DA3METRIC-LARGE             | 0.35B      | Apache-2.0   |
+  | DA3MONO-LARGE               | 0.35B      | Apache-2.0   |
   - The GS head is listed only for Nested Giant-Large and Giant, and installing it requires a specific gsplat commit.
   - Pose estimation is available on Nested, Giant, Large, Base and Small, with an optional ray-head pose (`use_ray_pose`).
   - Exports are glb, npz, ply and 3DGS videos. The README does not mention MPS.
   - [ByteDance-Seed/Depth-Anything-3 README](https://github.com/ByteDance-Seed/Depth-Anything-3)
+
 - MONOCLE's sidecar defaults to `depth-anything/DA3-BASE` and maps "large" to `DA3-LARGE-1.1` and "giant" to `DA3-GIANT-1.1`. [sidecar/tests/test_multiview_color.py](../../../../sidecar/tests/test_multiview_color.py); [sidecar/tests/test_scan_engine.py](../../../../sidecar/tests/test_scan_engine.py)
 - DA3 feed-forward novel-view synthesis (12 context views, 270x480), PSNR:
 
-  | Method | DL3DV | Tanks and Temples |
-  |---|---|---|
-  | pixelSplat | 16.55 | 13.81 |
-  | MVSplat | 18.13 | 14.81 |
-  | DepthSplat | 19.24 | 15.80 |
-  | DA3 | 21.33 | 18.10 |
+  | Method     | DL3DV | Tanks and Temples |
+  | ---------- | ----- | ----------------- |
+  | pixelSplat | 16.55 | 13.81             |
+  | MVSplat    | 18.13 | 14.81             |
+  | DepthSplat | 19.24 | 15.80             |
+  | DA3        | 21.33 | 18.10             |
 
   The paper predicts Gaussians in one pass and does not report a follow-up optimisation. [DA3, arXiv 2511.10647](https://arxiv.org/html/2511.10647v1)
+
 - DA3 throughput on an A100 (32 images at 504x336): Giant 37.6 FPS, Large 78.4, Base 126.5, Small 160.5, against VGGT 34.1. DTU pose AUC@3: VGGT 79.2, DA3-Giant 94.1, DA3-Large 70.2. [DA3](https://arxiv.org/html/2511.10647v1)
 - AnySplat (SIGGRAPH Asia 2025): the repo is MIT. It is feed-forward from uncalibrated images and predicts Gaussians, depth and poses, with geometry "supervised by pseudo-geometry priors obtained by the pretrained VGGT". Weights download from Hugging Face `lhjiang/anysplat`. [InternRobotics/AnySplat README](https://github.com/InternRobotics/AnySplat)
 - InstantSplat ("Sparse-view Gaussian Splatting in Seconds"): the code LICENSE is Apache-2.0, but the install downloads a MASt3R checkpoint, and MASt3R is CC BY-NC-SA 4.0. [NVlabs/InstantSplat README](https://github.com/NVlabs/InstantSplat); [naver/mast3r LICENSE](https://github.com/naver/mast3r)
@@ -204,6 +205,7 @@ DA3's Gaussian head ships only on the Giant checkpoints, which are CC BY-NC 4.0 
   5. Render depth and TSDF-fuse it.
 
   The optimisation corrects the monocular prior's scale and shape errors wherever there is texture.
+
 - On the Ciclop, use the motor poses rather than DA3 poses. DA3 depth is only a seed for textureless regions.
 - Licence flag for the owner: the DA3-LARGE-1.1 and DA3-GIANT-1.1 options already in the sidecar are CC BY-NC 4.0. The earlier "AGPL OK" decision does not cover non-commercial weights. That is fine for personal use, but either option is a blocker for any commercial distribution.
 - A 1.15B-parameter Giant model on an M1 with capped MPS memory is unlikely to be practical even for personal use, given the earlier MPS crash. This is an inference; it was not tested.

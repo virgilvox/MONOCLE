@@ -20,13 +20,13 @@ Doubled shells, two copies of a surface a few millimetres apart, are a pose faul
 
 Surface hole fillers follow Liepa's 2003 pipeline of identifying the boundary, triangulating, refining and fairing ([Liepa, SGP 2003](https://diglib.eg.org/items/bd5c3658-4de6-4336-a7bd-0baf4f5618ac/full)). They give plausible patches for small and medium holes but have no idea whether a hole is real, so products guard them with a size limit only. MeshLab closes holes under **30 boundary edges** by default ([PyMeshLab filter list](https://pymeshlab.readthedocs.io/en/latest/filter_list.html)), EinScan fills holes under a **10 mm perimeter** ([EinScan Libre docs](https://docs.shining3d.com/einscan-libre/1.0.6/en-us/s-generate-mesh/)), and Artec and Skanect take a maximum radius ([Artec Studio 20](https://docs.artec3d.com/as/20/en/process.html); [Structure support](https://support.structure.io/article/388-what-do-all-of-these-settings-do)). Open3D's `fill_holes` defaults to a maximum radius of one million, so it fills everything, and it wraps VTK's filler, whose new triangles can face the wrong way ([VTK issue 17763](https://gitlab.kitware.com/vtk/vtk/issues/17763)). MONOCLE's `clean_mesh(fill_holes=True)` calls it with that default. The export path does not turn it on today, but whoever does will cap every opening. A local test on an open cup (radius 30 mm, height 80 mm, 128 rim edges, no inner wall) shows what each method does.
 
-| Method on the open cup | Result |
-| :- | :- |
-| MeshLab Close Holes, default 30-edge limit | Mouth left open |
-| Open3D `fill_holes()` default, and `hole_size=50` | Mouth capped, 768 to 894 faces, watertight but winding inconsistent |
-| Open3D `fill_holes(hole_size=10)` | Mouth left open |
-| pymeshfix | Mouth capped, 768 to 790 faces |
-| Generalised winding number thresholded at 0.5 | Cavity turned solid up to the rim (0.90 at the centre, 0.58 under the rim, 0.22 above the mouth) |
+| Method on the open cup                            | Result                                                                                           |
+| :------------------------------------------------ | :----------------------------------------------------------------------------------------------- |
+| MeshLab Close Holes, default 30-edge limit        | Mouth left open                                                                                  |
+| Open3D `fill_holes()` default, and `hole_size=50` | Mouth capped, 768 to 894 faces, watertight but winding inconsistent                              |
+| Open3D `fill_holes(hole_size=10)`                 | Mouth left open                                                                                  |
+| pymeshfix                                         | Mouth capped, 768 to 790 faces                                                                   |
+| Generalised winding number thresholded at 0.5     | Cavity turned solid up to the rim (0.90 at the centre, 0.58 under the rim, 0.22 above the mouth) |
 
 Source: [local test, 12 December 2026](notes/Safe%20mesh%20repair%20and%20DA3%20refinement/mesh_repair_and_cleanup.md). Every filler without a size limit closes the cup. The winding-number result matches Jacobson and colleagues' description of a punctured sphere, where the field passes through one half near the hole ([Jacobson, Kavan, Sorkine-Hornung 2013](https://users.cs.utah.edu/~ladislav/jacobson13robust/jacobson13robust.html)). Volumetric closers add a second failure. Poisson, diffusion, alpha wrapping and voxel remeshing can web the gap between a figure's legs or under an arm when it is narrower than about one to two cells, which surface fillers never do, because such gaps are not boundary loops on the mesh.
 
@@ -42,16 +42,16 @@ On real depth-camera scans, denoisers barely differ in where they put vertices a
 
 A local benchmark on this machine measured what the available filters do on a 3.2 mm marching-cubes mesh of a grooved box with 1 mm noise on the distance samples. The grooves are 3 mm deep, about one voxel ([local measurement](notes/Safe%20mesh%20repair%20and%20DA3%20refinement/denoising_smoothing_remeshing.md)).
 
-| Filter | Mean error mm | Normal error deg | Folded faces | Volume | Groove depth kept |
-| :- | :- | :- | :- | :- | :- |
-| None | 0.827 | 30.2 | 129 | 0.998 | 0.82 |
-| Open3D Taubin x5 (MONOCLE today) | 0.689 | 24.6 | 216 | 0.997 | 0.92 |
-| Open3D Taubin x50 | 0.696 | 25.2 | 465 | 0.998 | 0.61 |
-| Open3D Laplacian x20 | 0.986 | 23.0 | 207 | 0.957 | 0.55 |
-| trimesh HC x10 | 0.551 | 20.5 | 100 | 0.996 | 0.86 |
-| PyMeshLab TwoStep, defaults | 0.904 | 26.5 | 924 | 0.980 | 0.03 |
-| Bilateral normal filter, 5 normal / 10 vertex iterations | 0.458 | 20.0 | 435 | 0.994 | 0.82 |
-| Bilateral normal filter, 20 / 20 (paper settings) | 0.413 | 14.6 | 299 | 0.992 | 0.30 |
+| Filter                                                   | Mean error mm | Normal error deg | Folded faces | Volume | Groove depth kept |
+| :------------------------------------------------------- | :------------ | :--------------- | :----------- | :----- | :---------------- |
+| None                                                     | 0.827         | 30.2             | 129          | 0.998  | 0.82              |
+| Open3D Taubin x5 (MONOCLE today)                         | 0.689         | 24.6             | 216          | 0.997  | 0.92              |
+| Open3D Taubin x50                                        | 0.696         | 25.2             | 465          | 0.998  | 0.61              |
+| Open3D Laplacian x20                                     | 0.986         | 23.0             | 207          | 0.957  | 0.55              |
+| trimesh HC x10                                           | 0.551         | 20.5             | 100          | 0.996  | 0.86              |
+| PyMeshLab TwoStep, defaults                              | 0.904         | 26.5             | 924          | 0.980  | 0.03              |
+| Bilateral normal filter, 5 normal / 10 vertex iterations | 0.458         | 20.0             | 435          | 0.994  | 0.82              |
+| Bilateral normal filter, 20 / 20 (paper settings)        | 0.413         | 14.6             | 299          | 0.992  | 0.30              |
 
 **trimesh's `filter_humphrey` (HC Laplacian) at 10 iterations is the best default for marching-cubes meshes.** It cut mean error by a third and normal error by a third, kept 86 percent of one-voxel grooves, held volume within 0.4 percent and reduced folded faces. Taubin past ten passes adds folds without lowering error. The settings papers use for bilateral filtering erase relief under about 12 voxels and should not be copied. A bilateral normal filter at sigma_r 0.35 with 5 and 10 iterations suits an opt-in "flat and sharp parts" mode for mechanical objects, provided a fold check reverts vertices around faces whose normal flipped. Measured by wavelength, five Taubin passes remove two thirds of any ripple with a 3-voxel period and keep everything from 6 voxels up. Laplacian attenuates long wavelengths, which is the shrinkage Open3D's documentation warns about ([Open3D mesh](https://www.open3d.org/docs/release/tutorial/geometry/mesh.html)). The extractor matters too. Surface nets, which MONOCLE's GPU core uses, already averages noise, and on a surface-nets mesh five Taubin passes barely helped (0.676 to 0.647 mm) while doubling folds. That argues for 0 to 2 passes after surface nets and HC after marching cubes. At 6.4 mm voxels and coarser, extraction has already removed 8 mm features, so live 8 mm previews and room scans should skip smoothing. The benchmark used independent noise on one synthetic object. Real structured-light noise is correlated and stepped, the case where the survey says bilateral filters keep false features, so the choice needs a rerun on a real Astra scan against a laser reference.
 
@@ -71,18 +71,18 @@ The print path that follows has six steps. First, crop and plate cut, which MONO
 
 The libraries needed install on this M1 under macOS 12.7 with Python 3.12, with caveats that decide which can be defaults ([local checks](notes/Safe%20mesh%20repair%20and%20DA3%20refinement/mesh_repair_and_cleanup.md)).
 
-| Package | Licence | On macOS 12.7 arm64 | Use in MONOCLE |
-| :- | :- | :- | :- |
-| open3d 0.19.0 | MIT | Installed | Detection, quadric decimation, Taubin with `FilterScope.Vertex` |
-| trimesh 4.12.2 | MIT | Installed | HC smoothing, watertight and winding checks |
-| cgal 6.0.1 | GPL-3.0 or later | Wheels built for macOS 11; works | Fair hole patches, isotropic remeshing, alpha wrap, self-intersection detection; no automatic self-intersection removal in the wheel |
-| libigl 2.6.3 | MPL-2.0 per wheel metadata (GitHub lists GPL-3.0; check before bundling) | Works with numpy 2.5.1 | Fast winding numbers |
-| manifold3d 4.0.0 | Apache-2.0 | Works | Strict manifold gate before export |
-| point-cloud-utils 0.34.0 | MIT | Works | Offset wrapper, last resort |
-| pymeshlab 2025.7.post1 | GPL-3.0 | Imports; 26 bundled dylibs declare macOS 15 | Optional: split repair, remeshing; untested filters may fail at run time |
-| pymeshfix 0.18.1 | AGPL-3.0 metadata, with a conflicting "no commercial use" note | Works | Avoid as a default; always pass `remove_smallest_components=False` |
-| gpytoolbox 0.3.8 | MIT (copyleft module GPL) | Pins numpy 2.4.6 and scipy 1.17.1 or older | Avoid; it would downgrade the sidecar |
-| MeshLib, ManifoldPlus | Non-commercial | Not tested | Excluded by licence |
+| Package                  | Licence                                                                  | On macOS 12.7 arm64                         | Use in MONOCLE                                                                                                                       |
+| :----------------------- | :----------------------------------------------------------------------- | :------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------- |
+| open3d 0.19.0            | MIT                                                                      | Installed                                   | Detection, quadric decimation, Taubin with `FilterScope.Vertex`                                                                      |
+| trimesh 4.12.2           | MIT                                                                      | Installed                                   | HC smoothing, watertight and winding checks                                                                                          |
+| cgal 6.0.1               | GPL-3.0 or later                                                         | Wheels built for macOS 11; works            | Fair hole patches, isotropic remeshing, alpha wrap, self-intersection detection; no automatic self-intersection removal in the wheel |
+| libigl 2.6.3             | MPL-2.0 per wheel metadata (GitHub lists GPL-3.0; check before bundling) | Works with numpy 2.5.1                      | Fast winding numbers                                                                                                                 |
+| manifold3d 4.0.0         | Apache-2.0                                                               | Works                                       | Strict manifold gate before export                                                                                                   |
+| point-cloud-utils 0.34.0 | MIT                                                                      | Works                                       | Offset wrapper, last resort                                                                                                          |
+| pymeshlab 2025.7.post1   | GPL-3.0                                                                  | Imports; 26 bundled dylibs declare macOS 15 | Optional: split repair, remeshing; untested filters may fail at run time                                                             |
+| pymeshfix 0.18.1         | AGPL-3.0 metadata, with a conflicting "no commercial use" note           | Works                                       | Avoid as a default; always pass `remove_smallest_components=False`                                                                   |
+| gpytoolbox 0.3.8         | MIT (copyleft module GPL)                                                | Pins numpy 2.4.6 and scipy 1.17.1 or older  | Avoid; it would downgrade the sidecar                                                                                                |
+| MeshLib, ManifoldPlus    | Non-commercial                                                           | Not tested                                  | Excluded by licence                                                                                                                  |
 
 GPL-3.0 code combines with an AGPL-3.0 application under section 13 of both licences, and the owner has accepted AGPL. pymeshlab's macOS 15 libraries are a real risk on 12.7: the filters tested ran, but any filter that reaches a newer symbol will fail when called. CGAL, libigl and manifold3d are small, need no pins, and should be installed first.
 
@@ -96,16 +96,16 @@ Tolerances have to follow the source. For the Astra, three times the axial noise
 
 The gates below turn that into numbers. They are design values assembled from the sources cited, not published thresholds, with v the voxel size. Accuracy, completeness and F-score follow the Tanks and Temples definitions ([Tanks and Temples](https://tanksandtemples.org/tutorial/)), and the raw mesh restricted to well-observed regions stands in for ground truth.
 
-| Gate | What is measured | Proposed limit | Basis |
-| :- | :- | :- | :- |
-| Observed-region fidelity | Distance from raw vertices above the weight floor to the corrected mesh | 95th percentile at most 0.5 v, maximum at most 1 v | Edits should not move measured surface |
-| Free space | Corrected points in front of recorded depth | None beyond 3 sigma in two or more frames (webcam: none outside the masks) | Curless and Levoy; noise model |
-| Silhouettes | Per-view IoU of the rendered corrected mesh against the recorded mask | Not below the raw mesh in any view; report the worst view | Visual hull |
-| Volume | Percentage change from smoothing on a closed object | Over 1 percent blocks auto-apply | HC held within 0.4 percent; PyMeshLab HC lost 1.6 to 1.8, Laplacian x20 over 4 |
-| Normals | Share of observed faces whose normal moved more than 10 degrees | Reported; a high share means detail was smoothed away | COLMAP normal tolerance |
-| Colour | Change in vertex colour on faces the step did not mean to recolour | Reported | Default-scope Taubin tripled colour error |
-| Topology | Number of pieces and genus before and after | Any change needs user confirmation | Davis et al. sealed concavities |
-| Summary | F-score at v and 2 v against the raw measured surface | Shown beside the toggle | Benchmark practice |
+| Gate                     | What is measured                                                        | Proposed limit                                                             | Basis                                                                          |
+| :----------------------- | :---------------------------------------------------------------------- | :------------------------------------------------------------------------- | :----------------------------------------------------------------------------- |
+| Observed-region fidelity | Distance from raw vertices above the weight floor to the corrected mesh | 95th percentile at most 0.5 v, maximum at most 1 v                         | Edits should not move measured surface                                         |
+| Free space               | Corrected points in front of recorded depth                             | None beyond 3 sigma in two or more frames (webcam: none outside the masks) | Curless and Levoy; noise model                                                 |
+| Silhouettes              | Per-view IoU of the rendered corrected mesh against the recorded mask   | Not below the raw mesh in any view; report the worst view                  | Visual hull                                                                    |
+| Volume                   | Percentage change from smoothing on a closed object                     | Over 1 percent blocks auto-apply                                           | HC held within 0.4 percent; PyMeshLab HC lost 1.6 to 1.8, Laplacian x20 over 4 |
+| Normals                  | Share of observed faces whose normal moved more than 10 degrees         | Reported; a high share means detail was smoothed away                      | COLMAP normal tolerance                                                        |
+| Colour                   | Change in vertex colour on faces the step did not mean to recolour      | Reported                                                                   | Default-scope Taubin tripled colour error                                      |
+| Topology                 | Number of pieces and genus before and after                             | Any change needs user confirmation                                         | Davis et al. sealed concavities                                                |
+| Summary                  | F-score at v and 2 v against the raw measured surface                   | Shown beside the toggle                                                    | Benchmark practice                                                             |
 
 The mesh should also say what was measured. Research has settled on a three-way label of observed surface, observed free space and unknown, and on reporting accuracy separately for observed and unobserved regions. In Complete3D, unobserved Chamfer distance runs **1.5 to 2 times** observed (ScanNet++ 0.0934 against 0.0565 m) even in the strongest December 2026 method ([Complete3D](https://arxiv.org/html/2612.03578v1)), and DTU ships observability masks so unseen truth is not counted against completeness ([Aanaes et al. 2016](https://link.springer.com/content/pdf/10.1007/s11263-016-0902-9.pdf)). Skanect is the clearest shipping example of a per-face "observed" flag, with tools to inpaint or remove polygons that "did not receive a color frame" ([Structure support](https://support.structure.io/article/388-what-do-all-of-these-settings-do)). MONOCLE can label each face as measured, weakly measured, filled or inferred from TSDF weight and the edit history. It should show the labels with both colour and hatching, so they survive screenshots and colour blindness, report accuracy per label, and offer a "measured only" export for anyone who intends to measure the part.
 
@@ -113,13 +113,13 @@ Learned completion fails that bar today. Every paper read reports plausible but 
 
 ### Five measurements turn the design values into thresholds
 
-| Question | Why it matters | How to settle it |
-| :- | :- | :- |
-| How often does the 0.2 area rule delete real parts? | Decides whether the weight-based rule is urgent | Replay cleanup on recorded scans of objects with handles and limbs, old rule against new |
-| Does the free-space classifier sort openings correctly? | No published classifier exists | Astra turntable scan of a mug: mouth must stay open, underside must fill |
-| HC or Taubin on real noise? | The benchmark used independent synthetic noise | Astra scan of a matte object against the Ciclop laser mesh as reference |
-| Do the gates accept good edits and reject bad ones? | Every limit above is a design value | YCB objects with known truth; plant bad edits (a capped cup, a bridged gap) and check the gates catch them |
-| Does the 40k fast tier keep the DA3 bear's face? | 2 mm fusion now exceeds the tiers | Decimate the 235k teddy mesh to each tier and compare with the full mesh |
+| Question                                                | Why it matters                                  | How to settle it                                                                                           |
+| :------------------------------------------------------ | :---------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
+| How often does the 0.2 area rule delete real parts?     | Decides whether the weight-based rule is urgent | Replay cleanup on recorded scans of objects with handles and limbs, old rule against new                   |
+| Does the free-space classifier sort openings correctly? | No published classifier exists                  | Astra turntable scan of a mug: mouth must stay open, underside must fill                                   |
+| HC or Taubin on real noise?                             | The benchmark used independent synthetic noise  | Astra scan of a matte object against the Ciclop laser mesh as reference                                    |
+| Do the gates accept good edits and reject bad ones?     | Every limit above is a design value             | YCB objects with known truth; plant bad edits (a capped cup, a bridged gap) and check the gates catch them |
+| Does the 40k fast tier keep the DA3 bear's face?        | 2 mm fusion now exceeds the tiers               | Decimate the 235k teddy mesh to each tier and compare with the full mesh                                   |
 
 ## DA3 detail came from MONOCLE's voxels; poses and pre-fusion filters come next
 
@@ -127,18 +127,18 @@ The measurement that matters most came from replaying MONOCLE's own DA3 object p
 
 The ceiling for everything else is known from the same scene. Unposed, DA3-BASE placed teddy's cameras within a median **2.4 degrees** and its depth within 20.9 mm after one global scale. With the true poses and intrinsics passed in, depth error fell to **14.6 mm with no fitting at all** and 12.3 mm with one scale ([MONOCLE measurement](Scan%20quality%20upgrades%20and%20DA3%20tools.md)). Perfect cameras are therefore worth about 6 to 9 mm, and gains beyond that have to come from the depth maps themselves. Unposed output also has no metric scale.
 
-| Step | What it fixes | Cost on the M1 | Evidence | State |
-| :- | :- | :- | :- | :- |
-| Voxels at two pixels of footprint | Lost face and ears | None | Teddy: 50k to 235k triangles, detail kept | Done, measured |
-| Silhouette keep at 2 mm | Floor and side fragments | Seconds | Teddy: no visible loss | Done, measured |
-| Coverage-first view selection | Clustered views, degenerate runs | Free | Spread beat sharpness about threefold | To build |
-| Cross-view consistency mask | Flying pixels, inconsistent depth, doubled layers | CPU seconds | DA3's posed DTU recipe | To build |
-| Bundle adjustment with the lens fixed | Focal error, the last degrees of pose | Matching plus CPU seconds | VGGT, VGGT-X | To build; test on teddy and Middlebury |
-| Pose-conditioned second pass | Depth error | One more pass, about 20 s | 20.9 to 14.6 mm with true poses | To build |
-| Per-view scale from triangulated points | View-to-view scale | CPU, offline on saved outputs | ScaRF-SLAM | To test |
-| Smooth per-image depth correction | Centimetre waves | CPU seconds | SwiftNDC idea | Research |
-| Loop window and dense Sim(3) | Inter-window scale on long orbits | One more pass | VGGT-Long ablation | To build |
-| fp16 backbone | 16-view cap | None | Unmeasured on MPS | Measure first |
+| Step                                    | What it fixes                                     | Cost on the M1                | Evidence                                  | State                                  |
+| :-------------------------------------- | :------------------------------------------------ | :---------------------------- | :---------------------------------------- | :------------------------------------- |
+| Voxels at two pixels of footprint       | Lost face and ears                                | None                          | Teddy: 50k to 235k triangles, detail kept | Done, measured                         |
+| Silhouette keep at 2 mm                 | Floor and side fragments                          | Seconds                       | Teddy: no visible loss                    | Done, measured                         |
+| Coverage-first view selection           | Clustered views, degenerate runs                  | Free                          | Spread beat sharpness about threefold     | To build                               |
+| Cross-view consistency mask             | Flying pixels, inconsistent depth, doubled layers | CPU seconds                   | DA3's posed DTU recipe                    | To build                               |
+| Bundle adjustment with the lens fixed   | Focal error, the last degrees of pose             | Matching plus CPU seconds     | VGGT, VGGT-X                              | To build; test on teddy and Middlebury |
+| Pose-conditioned second pass            | Depth error                                       | One more pass, about 20 s     | 20.9 to 14.6 mm with true poses           | To build                               |
+| Per-view scale from triangulated points | View-to-view scale                                | CPU, offline on saved outputs | ScaRF-SLAM                                | To test                                |
+| Smooth per-image depth correction       | Centimetre waves                                  | CPU seconds                   | SwiftNDC idea                             | Research                               |
+| Loop window and dense Sim(3)            | Inter-window scale on long orbits                 | One more pass                 | VGGT-Long ablation                        | To build                               |
+| fp16 backbone                           | 16-view cap                                       | None                          | Unmeasured on MPS                         | Measure first                          |
 
 Inference settings come first because they are free. The default 504 px long side, landscape 4:3, maps a 640x480 frame to exactly 504x378. Going to 672 raises tokens per view from 972 to 1,728, so 16 views at 672 cost about as much by token count as 28 at 504, and on this M1 under the memory cap 16 views at 504 fit and 24 do not ([da3_budget.py](../../sidecar/monocle_sidecar/models/depth/da3_budget.py)). No published measurement shows multi-view gains above 504, and a user reported "spiky artifacts along object boundaries" at 1536 ([issue 279](https://github.com/ByteDance-Seed/Depth-Anything-3/issues/279)). More views per pass is not free either: on SpatialBench, DA3-Base going from medium to dense input dropped pose AUC@30 from 0.562 to 0.436 and raised trajectory error from 3.9 to 26.4 ([SpatialBench](https://arxiv.org/html/2605.27367v2)). Which views matters more than how many. A 2026 study on MapAnything found uniformly spaced frames gave 0.063 relative dimension error against **0.278 for the sharpest frames**, the worst of seven strategies, because sharp frames clustered and left a 192 degree wedge unseen. Spread's effect was about three times sharpness's, and clustered low-quality frames gave degenerate reconstructions 39.5 percent of the time ([Sharper Frames, Worse Rooms](https://arxiv.org/html/2610.15854)). That study is not on DA3, but the rule transfers: bin candidate frames by angle around the object and take the sharpest in each bin. The ray head is a free second opinion. DA3 computes the ray map on every pass and the camera path then deletes it ([da3.py](https://github.com/ByteDance-Seed/Depth-Anything-3/blob/main/src/depth_anything_3/model/da3.py)), so both pose sets can be decoded from one forward pass. The published ray-versus-camera comparison exists only for Giant, where the ray head wins on rooms and ties on DTU ([DA3 README](https://github.com/ByteDance-Seed/Depth-Anything-3/blob/main/README.md)). Running the backbone in fp16 could lift the cap toward 24 to 32 views, but it is unmeasured on MPS under torch 2.4.1, and bf16 needs macOS 14 ([Hugging Face, Apple silicon](https://huggingface.co/docs/transformers/main/perf_train_special)).
 

@@ -9,9 +9,11 @@ Shorthand: `ISSUE n` = https://github.com/ByteDance-Seed/Depth-Anything-3/issues
 ## 1. Model family, sizes and licences as of December 2026
 
 ### Takeaway
+
 No DA3 successor (no 1.2, 2.x, distilled or mobile release) has come from ByteDance: the line-up is still the Nov/Dec 2025 checkpoints, and the only commercial-safe any-view models are DA3-SMALL and DA3-BASE (Apache-2.0); LARGE, GIANT and NESTED are CC BY-NC 4.0 (non-commercial), with an unresolved Apache tag on the DA3-LARGE-1.1 Hugging Face card. The README parameter counts are wrong for SMALL and BASE; the actual checkpoints are 34.3M and 135.4M parameters.
 
 ### Cited Findings
+
 - Official model table (README, unchanged since Dec 2025): NESTED-GIANT-LARGE(-1.1) 1.40B, CC BY-NC 4.0, with relative depth, pose estimation, pose conditioning, GS, metric depth and sky seg; GIANT(-1.1) 1.15B CC BY-NC with GS; LARGE(-1.1) 0.35B CC BY-NC; BASE 0.12B Apache 2.0; SMALL 0.08B Apache 2.0; METRIC-LARGE 0.35B Apache 2.0 (metric + sky, no pose); MONO-LARGE 0.35B Apache 2.0 (relative depth + sky). [README](https://github.com/ByteDance-Seed/Depth-Anything-3/blob/main/README.md)
 - README: "-1.1 ... retrained after fixing a training bug; prefer these refreshed checkpoints. The original DA3NESTED-GIANT-LARGE, DA3-GIANT, and DA3-LARGE remain available but are deprecated. You could expect much better performance for street scenes with the -1.1 models." There is no BASE-1.1 or SMALL-1.1. [README](https://github.com/ByteDance-Seed/Depth-Anything-3/blob/main/README.md); [HF org listing](https://huggingface.co/depth-anything)
 - The `depth-anything` Hugging Face org's newest DA3 uploads are DA3-GIANT-1.1, DA3-LARGE-1.1 and DA3NESTED-GIANT-LARGE-1.1, last modified 2025-12-11. No later DA3 checkpoint exists in the org as of 2026-12-12. [HF API, author=depth-anything](https://huggingface.co/api/models?author=depth-anything&sort=lastModified)
@@ -34,12 +36,14 @@ No DA3 successor (no 1.2, 2.x, distilled or mobile release) has come from ByteDa
   - Prompt Depth Anything (LiDAR depth as a prompt, up to 4K metric depth). HF tag apache-2.0 for the ViT-L model. [HF prompt-depth-anything-vitl](https://huggingface.co/depth-anything/prompt-depth-anything-vitl)
 
 ### Inferences
+
 - RAM for weights alone: BASE about 0.52 GB in fp32 and about 0.26 GB in fp16; GIANT 5.2 / 2.6 GB; NESTED 6.4 / 3.2 GB. On a 16 GB unified-memory M1, Giant or Nested in fp32 leaves little headroom for multi-view activations; fp16 weights would be required.
 - For a product that may ever be sold, only SMALL, BASE, METRIC-LARGE and MONO-LARGE are usable. The LARGE-1.1 Apache tag should not be relied on until the maintainers resolve issue #259.
 - The DTU-scale quality gap between BASE and GIANT (see section 7) cannot be bought with an Apache checkpoint, so the commercial path is BASE plus pose conditioning (section 3) and better fusion.
 - DA-Next shows that DA3-Giant fine-tunes well for absolute scale. Combined with the open training reimplementation (title only seen: [EleGo9/Depth-Anything-3_training](https://github.com/EleGo9/Depth-Anything-3_training)), it suggests a BASE fine-tune on tabletop RGB-D data is feasible.
 
 ### Gaps
+
 - The DA-Next weights and dataset licence, and whether they are public, could not be confirmed. The HF searches for "DA-Next" and "Depth-Anything-Next" returned nothing.
 - No source reports whether the missing aux LayerNorm weights change ray-head accuracy on BASE or SMALL specifically.
 - No official statement exists on why the DA3-LARGE-1.1 card says Apache-2.0.
@@ -49,9 +53,11 @@ No DA3 successor (no 1.2, 2.x, distilled or mobile release) has come from ByteDa
 ## 2. How the official demos get their good-looking reconstructions, and which settings matter
 
 ### Takeaway
+
 The official Space runs the 1.4B DA3NESTED-GIANT-LARGE (not BASE) on a ZeroGPU A10G with all frames in one forward pass at 504 px. It keeps 90 percent of pixels by confidence (the API's GLB default keeps 60 percent) and shows cameras, a per-frame point filter and a two-click metric measuring tool. The showcase videos (drone, parkour, large scenes) come from DA3-Long/streaming or unpublished internal tooling. Several users report the Space looks smoother than their own runs, and the maintainers have not explained the difference.
 
 ### Cited Findings
+
 - **Space configuration:**
   - The Space loads `DA3_MODEL_DIR` with default `depth-anything/DA3NESTED-GIANT-LARGE` (the original, not -1.1) and runs on hardware `zero-a10g`. The Space was last modified 2025-11-20. [Space app.py](https://huggingface.co/spaces/depth-anything/depth-anything-3/blob/main/app.py); [Space API](https://huggingface.co/api/spaces/depth-anything/depth-anything-3)
   - Inference call: `model.inference(image_paths, export_dir=None, process_res_method=actual_method, infer_gs=infer_gs)`. That means default `process_res=504`, no poses, `ref_view_strategy` default, no ray pose. "low_res" maps to `upper_bound_resize` and "high_res" to `lower_bound_resize`. [Space model_inference.py](https://huggingface.co/spaces/depth-anything/depth-anything-3/blob/main/depth_anything_3/app/modules/model_inference.py)
@@ -94,6 +100,7 @@ The official Space runs the 1.4B DA3NESTED-GIANT-LARGE (not BASE) on a ZeroGPU A
   - Another pipeline scores frames by `sharpness x (exposure_score + 0.1)` and keeps the best one or two per second. [3dgs-pipeline-for-lowqualitydata](https://github.com/NishadWade/3dgs-pipeline-for-lowqualitydata)
 
 ### Inferences
+
 - The owner judged DA3 from a 1.4B Giant-based model running all views in one pass, at a 10 percent confidence cut, in a viewer that hides points behind a 1M cap. MONOCLE runs BASE (about 4x worse on HiRoom pose AUC3 and 1.5x worse on unposed DTU Chamfer) in independent 16-view windows with no overlap alignment. The gap the owner sees is expected rather than a sign of misuse.
 - The settings that matter, in order:
   1. Model size, or known poses as a substitute (section 3).
@@ -104,6 +111,7 @@ The official Space runs the 1.4B DA3NESTED-GIANT-LARGE (not BASE) on a ZeroGPU A
 - `ref_view_strategy` and `use_ray_pose` are second-order for objects: the ray head gains on rooms (ScanNet++ AUC3 85.0 to 89.4) but not on DTU (94.1 to 93.9), per the earlier note.
 
 ### Gaps
+
 - No primary source says how the project-page hero video and the drone and parkour sequences were produced; the issues asking are unanswered.
 - Whether the live Space overrides `DA3_MODEL_DIR` to a -1.1 checkpoint through an environment variable cannot be seen from the source.
 
@@ -112,9 +120,11 @@ The official Space runs the 1.4B DA3NESTED-GIANT-LARGE (not BASE) on a ZeroGPU A
 ## 3. Pose-conditioned inference: measured gains and use with a turntable or tracked trajectory
 
 ### Takeaway
+
 Feeding known poses is the largest quality lever available to an Apache-licensed checkpoint: on the paper's benchmarks BASE goes from 25.9 to 71.4 F1 on HiRoom and from 2.87 to 2.36 mm Chamfer on DTU, and a 2026 SLAM system that feeds SLAM keyframe poses into DA3 in six-frame submaps reaches about 2 cm error per 10 m. DA3-Streaming cannot take poses, and nothing official covers turntables.
 
 ### Cited Findings
+
 - Paper Table 3 (w/o pose / w/ pose):
   - DA3-Base: HiRoom F1 25.9 / 71.4; ETH3D 49.5 / 66.7; DTU CD 2.87 / 2.36 mm; 7Scenes 49.9 / 50.6; ScanNet++ 47.2 / 67.8.
   - DA3-Small DTU 5.83 / 2.49 mm.
@@ -151,16 +161,18 @@ Feeding known poses is the largest quality lever available to an Apache-licensed
 - A community AV demo runs DA3 "with camera parameters on real world multi-view autonomous vehicle dataset" (repo description only). [wbjang/av-rig-da3-demo](https://github.com/wbjang/av-rig-da3-demo)
 
 ### Inferences
+
 - **For a turntable:** express the known motor angles as camera poses orbiting a static object frame (camera-to-object w2c = inverse of the turntable rotation applied to the fixed camera pose). Mask the static background to black first, since the background contradicts that motion. Pass N >= 10 views so the Umeyama scale fit uses RANSAC, and keep `align_to_input_ext_scale=True` so depth comes back in the rig's units (mm if the calibration is in mm). This combines the two maintainer tips in issue #14; no source tests it end to end.
 - **For refining a tracked trajectory:** ScaRF-SLAM is the closest measured template, and it maps to MONOCLE's tracker:
   - feed tracker keyframe poses in small overlapping submaps (6 frames, 1 overlap);
   - solve a per-frame scale (or scale plus shift) against the sensor depth or feature matches;
   - fuse with confidence weights.
-  The gain from conditioning alone is modest (about 1 to 4 points precision, 1 to 3 mm). The larger gain comes from replacing DA3's own poses with tracked ones and fixing per-frame scale.
+    The gain from conditioning alone is modest (about 1 to 4 points precision, 1 to 3 mm). The larger gain comes from replacing DA3's own poses with tracked ones and fixing per-frame scale.
 - DA3 does not refine poses when they are given. Output extrinsics are the input. So DA3 can densify a tracked trajectory but cannot correct it. To refine a trajectory, run DA3 unposed with `use_ray_pose` and compare, or align DA3 depth to the map and update poses in your own optimizer.
 - MONOCLE's 16-view windows with known poses in a shared world frame would remove the inter-window misalignment, which is the likely cause of the blobby TUM teddy, as long as poses are in OpenCV world-to-camera form and K is given at the original resolution.
 
 ### Gaps
+
 - No source measures DA3 on a turntable with a static background, with or without masking.
 - The paper does not isolate pose conditioning on BASE (Table 7 ablations are ViT-L), and no 2026 paper measures BASE specifically.
 - The Table 7 column mapping (HiRoom vs ETH3D) is unresolved because the HTML is garbled.
@@ -170,9 +182,11 @@ Feeding known poses is the largest quality lever available to an Apache-licensed
 ## 4. Metric scale: DA3METRIC and NESTED at object scale, and combining with a sensor or known baseline
 
 ### Takeaway
+
 DA3's metric models are trained on driving and room-scale data and are unreliable below about 0.5 m. The maintainer quotes about 3 percent relative error in general, but users measured more than 100 percent error at 0.25 m, under 10 percent at 0.73 m, and objects about 1.7x too large. For object scanning, scale should come from known poses, a depth sensor or one known measurement, not from DA3's metric branch.
 
 ### Cited Findings
+
 - **Maintainer figures:**
   - On sub-2 m hand tracking, DA3METRIC-LARGE "relative error to be around 3%, which typically translates to an absolute error within 0.06 meters".
   - About 75 FPS on an A100.
@@ -199,6 +213,7 @@ DA3's metric models are trained on driving and room-scale data and are unreliabl
   - DA3-Streaming's default checkpoint is NESTED-GIANT-LARGE-1.1 so that large scenes come out metric. [ISSUE 159](https://github.com/ByteDance-Seed/Depth-Anything-3/issues/159); [download_weights.sh](https://github.com/ByteDance-Seed/Depth-Anything-3/blob/main/da3_streaming/scripts/download_weights.sh)
 
 ### Inferences
+
 - At 0.3 to 1 m, expect DA3METRIC and NESTED scale errors of 10 percent to over 100 percent (two community reports, not a benchmark). That matches MONOCLE's own result of 36 to 68 mm off at about 1 m for DA3-Small fitted per frame.
 - **Better scale sources for MONOCLE**, in order:
   1. Pass metric poses (tracker or turntable) with `align_to_input_ext_scale=True`. A single Sim(3) scale is then fitted over all views, which is far more stable than per-frame fits.
@@ -208,6 +223,7 @@ DA3's metric models are trained on driving and room-scale data and are unreliabl
 - An Astra Pro has no released CDM. CDM variants exist only for D405, D435, L515, Kinect and ZED 2i, and CDM is non-commercial.
 
 ### Gaps
+
 - No published benchmark measures DA3 metric accuracy at tabletop range (0.3 to 1 m). DTU in the paper is evaluated after scale alignment.
 - No source measures pose-conditioned BASE with metric poses against a depth sensor at object scale.
 
@@ -216,9 +232,11 @@ DA3's metric models are trained on driving and room-scale data and are unreliabl
 ## 5. The Gaussian head (feed-forward 3DGS)
 
 ### Takeaway
+
 Only GIANT, GIANT-1.1, NESTED and NESTED-1.1 contain the 35.6M-parameter `gs_head`, which is CC BY-NC. It beats VGGT and other feed-forward splatting methods on NVS but has known bugs with given poses, metric scale and depth convention. Its output is a standard 3DGS PLY (DC colour only by default) that views in SuperSplat-type viewers. DA3 offers no meshing; community pipelines use Poisson on the point cloud.
 
 ### Cited Findings
+
 - `model.gs_head` (35.63M parameters) exists in the GIANT-1.1 checkpoint and not in BASE or SMALL (safetensors headers). README marks GS only for GIANT and NESTED. [README](https://github.com/ByteDance-Seed/Depth-Anything-3/blob/main/README.md)
 - **Paper Table 5** (12 context views by farthest point sampling, 270x480; PSNR / SSIM / LPIPS):
   - DA3: DL3DV 21.33 / 0.711 / 0.241; Tanks and Temples 18.10 / 0.578 / 0.311; MegaDepth 17.89 / 0.561 / 0.351.
@@ -244,10 +262,12 @@ Only GIANT, GIANT-1.1, NESTED and NESTED-1.1 contain the 35.6M-parameter `gs_hea
   - ComfyUI nodes offer "Single image to mesh". [ComfyUI-DepthAnythingV3](https://github.com/PozzettiAndrea/ComfyUI-DepthAnythingV3)
 
 ### Inferences
+
 - **For MONOCLE the GS head is out:** it is non-commercial, needs a 1.36B model, needs gsplat (no macOS 12 path) and is buggy with given poses. MONOCLE's TSDF plus a point-splat viewer (the on-device scanner's footprint billboards) gets most of the visual effect with BASE.
 - **If GS output is ever wanted under Apache,** the practical path is the one users already take: run standard 3DGS optimization initialized from DA3 BASE depth and poses, which they report is costly and fragile (earlier note, ISSUE 117 and ISSUE 118).
 
 ### Gaps
+
 - No quantitative object-scale evaluation of the GS head (for example on DTU or CO3D) was found.
 - No source says whether the -1.1 GS head fixes the ISSUE 136 offset in general.
 
@@ -256,9 +276,11 @@ Only GIANT, GIANT-1.1, NESTED and NESTED-1.1 contain the 35.6M-parameter `gs_hea
 ## 6. Long sequences: DA3-Streaming, chunk alignment, loop closure and memory
 
 ### Takeaway
+
 DA3-Streaming (official, Dec 2025) runs chunks of 120 frames with 60 overlap, aligns them with dense IRLS Sim(3), closes loops with SALAD retrieval and a Sim(3) pose graph, and by default uses the 6.8 GB NESTED-GIANT-LARGE-1.1. Its published peak VRAM at 504x378 is 18.7 GB even at chunk 30, so it does not fit a 16 GB M1 as shipped. It has an Apache-2.0 Swift/MLX port for macOS 14+.
 
 ### Cited Findings
+
 - **Default configuration** ([base_config.yaml](https://github.com/ByteDance-Seed/Depth-Anything-3/blob/main/da3_streaming/configs/base_config.yaml); [download_weights.sh](https://github.com/ByteDance-Seed/Depth-Anything-3/blob/main/da3_streaming/scripts/download_weights.sh)):
   - Chunking and loops: `chunk_size: 120`, `overlap: 60`, `loop_chunk_size: 20`, `loop_enable: True`.
   - Alignment: `align_lib: 'triton'` (or torch, numba, numpy), `align_method: 'sim3'` (or se3, scale+se3), `align_type: 'dense'`, `IRLS delta 0.1, max_iters 5`.
@@ -298,16 +320,18 @@ DA3-Streaming (official, Dec 2025) runs chunks of 120 frames with 60 overlap, al
   - [phone-video-3d-recon USAGE.md](https://github.com/devanjanmishra/phone-video-3d-recon/blob/main/docs/USAGE.md)
 
 ### Inferences
+
 - The TUM `teddy` column in the streaming table is almost certainly fr1/teddy (the column set 360, desk, desk2, floor, plant, room, rpy, teddy, xyz is the freiburg1 suite), not MONOCLE's fr3 teddy. It is still DA3-Streaming's third-worst TUM sequence (0.126 m ATE with the Giant model), so a blobby teddy from BASE unposed is consistent with published behaviour.
 - **What MONOCLE should copy from DA3-Streaming:**
   - overlap equal to half the window, not disjoint windows;
   - dense confidence-weighted IRLS Sim(3) on the overlap frames' point maps;
   - drop overlap frames from one side when fusing, or fuse into the TSDF, which already averages.
-  This is cheap (alignment is CPU-able in numpy or numba) and model-independent.
+    This is cheap (alignment is CPU-able in numpy or numba) and model-independent.
 - **On a 16 GB M1 with BASE at 504x378:** extrapolating from the V100 figures (SMALL 16 frames at 504 in fp32), BASE windows of about 16 views are near the practical ceiling in fp32. fp16 activations with chunked SDPA should allow more [inferred; no Apple measurement exists]. The published "chunk >= 60" advice is for Giant on long videos and is not attainable here.
 - With a tracker supplying poses, overlapping pose-conditioned windows already share one frame. Sim(3) alignment then reduces to a per-window scale check, which is what ScaRF-SLAM does.
 
 ### Gaps
+
 - No published DA3-Streaming numbers exist for BASE or SMALL, for Apple Silicon, or for object-centric short sequences.
 - The mlx-swift-da3 performance and memory on Apple GPUs are not reported in its README.
 
@@ -316,9 +340,11 @@ DA3-Streaming (official, Dec 2025) runs chunks of 120 frames with 60 overlap, al
 ## 7. Measured accuracy at object scale, and DA3 versus VGGT, Pi3, MapAnything and MASt3R
 
 ### Takeaway
+
 On DTU, the only object benchmark in the paper, DA3-Giant leads unposed (1.85 mm Chamfer, AUC3 94.1). With poses DA3-Large (1.23 mm) beats Pi3 (1.72), VGGT (1.44) and MapAnything (3.97). DA3-Base is 2.87 mm unposed and 2.36 posed, behind Pi3 and VGGT unposed. Independent 2026 benchmarks broadly confirm DA3-Giant and Pi3 as the most accurate full-context models, with DA3 weaker on trajectory ATE in some regimes and running out of memory on dense inputs.
 
 ### Cited Findings
+
 - **Paper Table 2, DTU pose AUC3 / AUC30:**
   - DA3-Giant 94.1 / 99.4, Large 70.2 / 96.7, Base 60.1 / 95.9, Small 30.6 / 91.2.
   - VGGT 79.2 / 99.8, Pi3 62.5 / 94.9, MapAnything 6.50 / 72.7, Fast3R 9.50 / 79.1, DUSt3R 4.00 / 74.3.
@@ -348,10 +374,12 @@ On DTU, the only object benchmark in the paper, DA3-Giant leads unposed (1.85 mm
   - VGGT is non-commercial and MapAnything has Apache-2.0 weights available ("the best fallback if you need permissive weights and metric scale. Slightly behind DA3 indoors"); this is a community project's assessment. [phone-video-3d-recon DESIGN.md](https://github.com/devanjanmishra/phone-video-3d-recon/blob/main/docs/DESIGN.md)
 
 ### Inferences
+
 - **Unposed at object scale, among commercially usable options:** BASE (2.87 mm DTU) is the best Apache DA3, and MapAnything (Apache weights per the community note) is much worse on DTU (7.91 mm unposed, 3.97 posed). DA3-BASE plus known poses is the best licence-clean object option found.
 - DTU Chamfer is computed after masking with RMBG and geometric-consistency fusion (earlier note). MONOCLE's TSDF over unmasked windows is not comparable. Adopting the DTU-style pipeline (foreground mask, consistency check in at least 4 views) is how to approach the paper's mm-level numbers.
 
 ### Gaps
+
 - No 2026 object-scale benchmark (CO3D, OmniObject3D, GSO) comparing DA3-BASE with Pi3, MapAnything or MASt3R was found. SpatialBench's per-dataset DTU rows were not reachable in the portion read.
 - MASt3R is absent from DA3's tables; only TUM ATE (MASt3R-SLAM) compares them.
 
@@ -360,6 +388,7 @@ On DTU, the only object benchmark in the paper, DA3-Giant leads unposed (1.85 mm
 ## 8. Running on Apple Silicon: speed, exports, memory, community ports
 
 ### Takeaway
+
 There is no official Apple path. The best-documented community routes for multi-view DA3 on a Mac are:
 
 - fixed-view-count ONNX or CoreML exports of BASE/SMALL (one is traced with torch 2.4.x, the same torch MONOCLE is stuck on);
@@ -369,6 +398,7 @@ There is no official Apple path. The best-documented community routes for multi-
 Reported MPS speeds per image are about 93 ms for BASE and 618 ms for GIANT on an unspecified Apple chip with torch 2.9.
 
 ### Cited Findings
+
 - **MPS speeds:** "Inference throughput measured on Apple Silicon (MPS) with PyTorch 2.9.0", batch 1: DA3-Small 46 ms (22 img/s), Base 93 ms (11 img/s), Large 265 ms (3.8 img/s), Giant 618 ms (1.6 img/s). The chip is not named. The fork adds "Smart CPU/GPU preprocessing for best MPS performance" and adaptive batching; Apache-2.0. [awesome-depth-anything-3 (HF Space README)](https://huggingface.co/spaces/Aedelon/awesome-depth-anything-3); [PyPI](https://pypi.org/project/awesome-depth-anything-3/)
 - **CPU preprocessing:** faster than MPS preprocessing (earlier note). [ISSUE 123](https://github.com/ByteDance-Seed/Depth-Anything-3/issues/123)
 - **ONNX on CPU** (DA3-SMALL, ONNX Runtime CPU on an M4): 224x224 92.44 ms; 392x392 279.67 ms; 504x504 506.84 ms; 672x672 1101.54 ms; 840x840 2206.96 ms (96.1 MB model). [devin-lai/Depth-Anything-3-Onnx](https://github.com/devin-lai/Depth-Anything-3-Onnx)
@@ -406,12 +436,14 @@ Reported MPS speeds per image are about 93 ms for BASE and 618 ms for GIANT on a
   - Large batches with NESTED produce noise, especially in sky regions, and shift the global depth distribution (batch 1 or 2 clean, 10/64/128 noisy); another user sees the same with the mono model. No fix posted. [ISSUE 133](https://github.com/ByteDance-Seed/Depth-Anything-3/issues/133)
 
 ### Inferences
+
 - MONOCLE already ships onnxruntime and is stuck on torch 2.4.1 on macOS 12. The Heliosoph recipe (opset 17, torch 2.4.x, BASE, fixed V) shows a multi-view BASE ONNX with depth, conf and poses is exportable on the same torch.
 - Adding pose conditioning to such an export means also tracing the `cam_enc` path (extrinsics and FOV to camera token), which no public export does. The on-device scanner's RoPE precomputation and reference-view pinning are the needed tricks.
 - depth-anything.cpp is a candidate to replace the patched torch MPS sidecar: MIT, multi-view, Metal, quantized. It is unverified whether its Metal backend runs on macOS 12 and whether it accepts input extrinsics.
 - The 16-view at 504 BASE run MONOCLE does now is roughly 16 x 93 ms plus global-attention overhead per window on MPS by the fork's numbers. That is not a bottleneck; the quality limits are elsewhere.
 
 ### Gaps
+
 - No MPS memory measurements, and no multi-view timings for a named M-series chip, were found.
 - No public ONNX, CoreML or MLX export of the pose-conditioned (camera-token input) path was found.
 - macOS 12 compatibility of the ggml Metal backend and of the Muna CoreML build was not stated.
@@ -421,6 +453,7 @@ Reported MPS speeds per image are about 93 ms for BASE and 618 ms for GIANT on a
 ## 9. Community tools and integrations, and what they suggest for a scanning app
 
 ### Takeaway
+
 The useful patterns are consistent across the official Space and the best community apps:
 
 - show cameras and per-frame points;
@@ -435,6 +468,7 @@ The useful patterns are consistent across the official Space and the best commun
 One project (AutoDA3) adds uncertainty-driven next-best-view scanning on DA3.
 
 ### Cited Findings
+
 - **Official Space views:**
   - 3D GLB viewer with camera frustums ("Show Camera").
   - "Show Points from Frame" filter.
@@ -471,7 +505,9 @@ One project (AutoDA3) adds uncertainty-driven next-best-view scanning on DA3.
 - The official CLI has a model-caching backend (`da3 backend`), `da3 auto` and `da3 video` with `--export-feat` feature visualization (`feat_vis`), and `depth_vis` export. [README](https://github.com/ByteDance-Seed/Depth-Anything-3/blob/main/README.md)
 
 ### Inferences
+
 Views and tools MONOCLE could add, each grounded in a source above:
+
 1. Camera frustum overlay coloured by window or by DA3 confidence.
 2. Live confidence-percentile slider that re-filters without re-inference (the Space default is 10 percent; GLB export uses 40 percent).
 3. Depth-edge (8 percent neighbour jump) and voxel-dedupe toggles before TSDF.
@@ -483,6 +519,7 @@ Views and tools MONOCLE could add, each grounded in a source above:
 9. Footprint-sized point splats as the default preview instead of a raw cloud.
 
 ### Gaps
+
 - AutoDA3 has no published results or licence in its README. The Auto3R paper was not located in this pass.
 
 ---
@@ -490,6 +527,7 @@ Views and tools MONOCLE could add, each grounded in a source above:
 ## 10. Known failure modes and reported fixes
 
 ### Takeaway
+
 DA3's documented failure modes are mostly about scene statistics and input handling:
 
 - plain or no background breaks poses;
@@ -502,6 +540,7 @@ DA3's documented failure modes are mostly about scene statistics and input handl
 Fixes are community-reported. Maintainer answers exist only for background, model choice and conventions.
 
 ### Cited Findings
+
 - **Plain backgrounds:**
   - NESTED "degrades significantly on no-background samples (e.x. pure black or white background), which affects camera pose estimation" (open). [ISSUE 232](https://github.com/ByteDance-Seed/Depth-Anything-3/issues/232)
   - The maintainer elsewhere recommends black backgrounds for matted object rigs (earlier note), which is a direct conflict. [ISSUE 14](https://github.com/ByteDance-Seed/Depth-Anything-3/issues/14)
@@ -533,13 +572,15 @@ Fixes are community-reported. Maintainer answers exist only for background, mode
 - **Scale and position bugs:** the GS bugs and the metric focal-resolution bug are covered in sections 4 and 5 and in the earlier note.
 
 ### Inferences
+
 - MONOCLE's teddy failure has two likely sources. First, BASE unposed poses are weak; TUM is a room-scale handheld sequence with motion blur, the regime where BASE scores AUC3 about 19 on HiRoom. Second, independent 16-view windows are stitched without overlap alignment. The splayed floor in DA3's own GLB of the same 16 views points to the first: inconsistent per-view geometry inside one window, which only a larger model or known poses fixes.
 - **For a turntable with a static background, two failure modes stack:**
   - the background contradicts the motion (pose failure);
   - masked or black backgrounds can also break poses (issue #232).
-  So use known turntable poses rather than predicted ones, and mask.
+    So use known turntable poses rather than predicted ones, and mask.
 - The ISSUE 68 counterweight case is the same mechanism as a static turntable base or clamp visible in every frame. Mask it.
 
 ### Gaps
+
 - No maintainer guidance on turntables, textureless objects or specular objects was found. The only reflective-surface evidence is the community note that DA3 assigns low confidence to glossy screens.
 - No fix is published for the large-batch noise in ISSUE 133.

@@ -262,17 +262,17 @@ The laser is 10 to 30 times more accurate than either other source on this rig, 
 
 - **What each mode can reach on this rig** [inference, from the numbers above]:
 
-  | Source | Typical per-point error on matte objects | Strength | Weakness |
-  | --- | --- | --- | --- |
-  | Laser (calibrated, distortion modelled) | about 0.05 to 0.1 mm noise, 0.1 to 0.3 mm systematic | concavities, metric detail | occlusion holes, shiny and dark surfaces, top surfaces |
-  | Webcam visual hull | about 0.2 to 0.5 mm on convex outlines | closed shape, tops | no concavities, undersize at the base |
-  | Astra at 0.75 to 1 m | about 1.5 to 3 mm noise, plus mm-level structured bias; about 1.3 mm per pixel laterally at 0.75 m | sees from a second viewpoint, works on dark objects | coarse, biased |
-  | DA2 or DA3 with laser anchors | about 2 to 5% of depth, 6 to 16 mm at 0.32 m | fills unseen regions with a plausible shape | not a measurement |
+  | Source                                  | Typical per-point error on matte objects                                                           | Strength                                            | Weakness                                               |
+  | --------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------ |
+  | Laser (calibrated, distortion modelled) | about 0.05 to 0.1 mm noise, 0.1 to 0.3 mm systematic                                               | concavities, metric detail                          | occlusion holes, shiny and dark surfaces, top surfaces |
+  | Webcam visual hull                      | about 0.2 to 0.5 mm on convex outlines                                                             | closed shape, tops                                  | no concavities, undersize at the base                  |
+  | Astra at 0.75 to 1 m                    | about 1.5 to 3 mm noise, plus mm-level structured bias; about 1.3 mm per pixel laterally at 0.75 m | sees from a second viewpoint, works on dark objects | coarse, biased                                         |
+  | DA2 or DA3 with laser anchors           | about 2 to 5% of depth, 6 to 16 mm at 0.32 m                                                       | fills unseen regions with a plausible shape         | not a measurement                                      |
 
 - **Laser points as anchors for monocular depth.** Every laser step gives about 1000 metric points along one or two lines in a frame the webcam also sees (the laser-off frame). Two uses:
   1. Cheap: fit scale and shift (or scale only, in inverse depth) of a relative depth map to the laser points in that frame with outlier rejection, and only use the result in regions the laser never covered in any step. This is exactly PriorDA's "LiDAR line" setting.
   2. Better: run PriorDA (with the Apache-2.0 DAv2-Small as the frozen model, since Base is non-commercial) on the off frame with the laser points as the prior. Benchmarks suggest about 2% AbsRel.
-  Either way, give these depths a low fusion weight and only let them fill holes.
+     Either way, give these depths a low fusion weight and only let them fill holes.
 - **DA3 with motor poses for the webcam turntable mode.** Express each frame's pose as the camera orbiting a static object: object-to-camera = (platform-to-camera from calibration) × rotation(-angle). Pass 10 or more frames with intrinsics, mask the background to black, keep `align_to_input_ext_scale=True` so depth comes out in platform millimetres. Check the result against laser points in the same frames before trusting it (the project memory says to verify engines against ground truth). Licence: only Base or Small for anything beyond personal use.
 - **Astra bias correction with the laser as ground truth.** Step one is Herrera's procedure with a flat wall at several distances inside 0.6 to 1.2 m, giving a per-pixel distortion map. Step two, unique to this rig: scan a set of matte objects with both the laser and the Astra, register the Astra cloud to the laser cloud (the shared turntable pose helps), and fit a residual correction (per-pixel offset or a low-order function of pixel and depth) to the Astra-minus-laser differences. Re-check on a different object.
 - **Placing the Astra.** Put it 0.75 to 0.8 m from the axis and above the Ciclop camera, looking down 30 to 45°, so it sees the tops and the far side of overhangs that the near-horizontal Ciclop camera and lasers miss. A second view helps coverage more than it helps accuracy.
