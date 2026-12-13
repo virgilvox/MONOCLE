@@ -47,7 +47,9 @@ from .scan_engine import DEFAULT_DEPTH_MODEL, DEFAULT_MOTION, build_final_engine
 # 6: Depth Anything 3 fuses at two pixels of footprint, not a fixed 4 mm.
 FUSE_VERSION = 6
 # Finish 4: the "mostly empty" verdict judges a small mesh by its shape.
-FINISH_VERSION = 4
+# 5: smoothing and decimation keep measured vertex colours, and pieces are
+#    judged before non-manifold repair.
+FINISH_VERSION = 5
 
 FUSED_MESH = "fused.ply"
 PLACED_POSES = "placed.json"

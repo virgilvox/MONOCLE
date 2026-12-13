@@ -167,6 +167,60 @@ def test_clean_mesh_decimates_to_budget() -> None:
     assert len(cleaned.triangles) <= target * 1.2
 
 
+def test_clean_mesh_smooths_shape_but_keeps_colours() -> None:
+    o3d = pytest.importorskip("open3d")
+    import numpy as np
+
+    from monocle_sidecar.fusion.cleanup import clean_mesh
+
+    sphere = o3d.geometry.TriangleMesh.create_sphere(radius=0.1, resolution=40)
+    colours = np.zeros((len(sphere.vertices), 3))
+    colours[::2] = 1.0  # a fine black and white pattern smoothing would grey out
+    sphere.vertex_colors = o3d.utility.Vector3dVector(colours)
+    before = np.asarray(sphere.vertices).copy()
+    cleaned = clean_mesh(sphere, keep_largest=False, smooth_iterations=5)
+    assert not np.allclose(np.asarray(cleaned.vertices), before)
+    assert np.allclose(np.asarray(cleaned.vertex_colors), colours)
+
+
+def test_decimation_keeps_measured_colours() -> None:
+    o3d = pytest.importorskip("open3d")
+    import numpy as np
+
+    from monocle_sidecar.fusion.cleanup import clean_mesh
+
+    sphere = o3d.geometry.TriangleMesh.create_sphere(radius=0.1, resolution=80)
+    v = np.asarray(sphere.vertices)
+    checker = (np.floor(v[:, 0] / 0.01) + np.floor(v[:, 1] / 0.01)) % 2
+    sphere.vertex_colors = o3d.utility.Vector3dVector(np.repeat(checker[:, None], 3, axis=1))
+    cleaned = clean_mesh(sphere, keep_largest=False, target_triangles=len(sphere.triangles) // 5)
+    colours = np.asarray(cleaned.vertex_colors)
+    # Every colour is one the scan measured, not a grey blend of neighbours.
+    assert np.all((colours < 1e-6) | (colours > 1 - 1e-6))
+
+
+def test_a_thin_bridge_does_not_cost_the_piece_beyond_it() -> None:
+    o3d = pytest.importorskip("open3d")
+    import numpy as np
+
+    from monocle_sidecar.fusion.cleanup import clean_mesh
+
+    # A big sheet and a small one sharing one edge with a third sheet, so
+    # that edge is non-manifold. Repairing it first would cut the small sheet
+    # loose and the piece filter would then drop it.
+    vertices = np.array(
+        [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [1, 0, 0.3], [1, 1, 0.3], [1.0, 0.0, -0.3], [1.0, 1.0, -0.3]],
+        dtype=np.float64,
+    )
+    triangles = np.array([[0, 1, 2], [0, 2, 3], [1, 4, 5], [1, 5, 2], [1, 2, 6], [2, 7, 6]])
+    mesh = o3d.geometry.TriangleMesh(o3d.utility.Vector3dVector(vertices), o3d.utility.Vector3iVector(triangles))
+    cleaned = clean_mesh(mesh, keep_largest=True)
+    remaining = np.asarray(cleaned.vertices)
+    # Something of each flap is still there.
+    assert np.any(remaining[:, 2] > 0.2)
+    assert np.any(remaining[:, 2] < -0.2)
+
+
 def test_srgb_to_linear_u8_matches_the_spec() -> None:
     np = pytest.importorskip("numpy")
     from monocle_sidecar.outputs.export_glb import srgb_to_linear_u8
