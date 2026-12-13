@@ -20,6 +20,7 @@ import { paintDepth } from '../lib/depthPreview'
 import { FrameStream } from '../lib/frameStream'
 import type { DepthFrameMessage, FramePortMessage } from '../../../shared/sensorRelay'
 import { colourDecoder } from './fusion/colourDecode'
+import { ColourFeed } from './fusion/colourFeed'
 import { depthDecoder } from './fusion/depthDecode'
 import { handheldEngines, rebuildEngines, turntableEngines } from './fusion/engines'
 import { WorkerGpu } from './fusion/gpuDevice'
@@ -47,10 +48,12 @@ const gpu = new WorkerGpu()
 const canvas = new PreviewCanvas(gpu)
 const turntable = new TurntableHost({ createEngine: turntableEngines(gpu, canvas) })
 const decodeColour = colourDecoder()
+const liveColour = new ColourFeed()
 const handheld = new HandheldHost({
   createEngine: handheldEngines(gpu, canvas),
   report: (status) => post({ type: 'handheld', status }),
   decodeColour,
+  liveColour,
 })
 const rebuild = new RebuildHost({
   createEngine: rebuildEngines(gpu),
@@ -151,5 +154,6 @@ scope.onmessage = (event: MessageEvent<FusionRequest>) => {
   const message = event.data
   if (message?.type === 'port') attachPort(message.port)
   else if (message?.type === 'canvas') canvas.attach(message.canvas)
+  else if (message?.type === 'colour') liveColour.setSource(message.readable)
   else if (message?.type === 'call') void answer(message.id, message.method, message.params)
 }

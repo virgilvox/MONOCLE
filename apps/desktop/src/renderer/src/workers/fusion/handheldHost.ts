@@ -47,6 +47,7 @@ import type {
   HandheldStatus,
 } from './protocol'
 import type { ColourDecoder } from './colourDecode'
+import type { ColourFeed } from './colourFeed'
 import { intrinsicsOf, MAX_VOXELS, wholeFrame } from './sensorCamera'
 import { TrackingWatch } from './trackingWatch'
 
@@ -90,6 +91,9 @@ export interface HandheldHostDeps {
   report(status: HandheldStatus): void
   /** RGBA at the depth's size; without it colour images are ignored. */
   decodeColour?: ColourDecoder
+  /** Colour from a separate webcam (fusion/colourFeed.ts), for a sensor
+   * that sends depth alone. */
+  liveColour?: Pick<ColourFeed, 'live' | 'registered'>
   /** Milliseconds; injected for tests. */
   now?: () => number
 }
@@ -292,14 +296,18 @@ export class HandheldHost {
         camera,
         depth,
         fuse: { ...DEFAULT_INTEGRATE_OPTIONS, truncation: preset.truncation },
-        colour: frame.colour !== undefined && this.deps.decodeColour !== undefined,
+        colour:
+          (frame.colour !== undefined && this.deps.decodeColour !== undefined) ||
+          this.deps.liveColour?.live === true,
       })
       const session = new HandheldSession(engine.tracker, FIRST_POSE, camera, {
         ...DEFAULT_HANDHELD_OPTIONS,
         depthScale: depth.scale,
       })
       const began = this.now()
-      const colour = frame.colour ? await this.colourOf(frame.colour, camera) : undefined
+      const colour = frame.colour
+        ? await this.colourOf(frame.colour, camera)
+        : this.liveColourOf(frame, camera)
       const first = await session.addFrame(frame.depth, colour)
       if (this.starting !== starting) throw new Error('The scan ended.')
       const scan: Scan = {
@@ -335,7 +343,9 @@ export class HandheldHost {
     try {
       while (frame && scan.taking) {
         const began = this.now()
-        const colour = frame.colour ? await this.colourOf(frame.colour, scan.camera) : undefined
+        const colour = frame.colour
+          ? await this.colourOf(frame.colour, scan.camera)
+          : this.liveColourOf(frame, scan.camera)
         if (!scan.taking) break
         const tracked = await scan.session.addFrame(frame.depth, colour)
         // Stop may have come meanwhile; the frame is in the volume all the
@@ -394,6 +404,19 @@ export class HandheldHost {
     if (!decode) return undefined
     try {
       return await decode(image, camera.width, camera.height)
+    } catch {
+      return undefined
+    }
+  }
+
+  /** The colour webcam's frame nearest a depth-only frame, registered to it.
+   * Synchronous, so a frame without colour costs no extra turn. */
+  private liveColourOf(
+    frame: DepthFrameMessage,
+    camera: Intrinsics,
+  ): Uint8ClampedArray | undefined {
+    try {
+      return this.deps.liveColour?.registered(frame.hostTime, camera)
     } catch {
       return undefined
     }

@@ -18,10 +18,10 @@ export const STAGE_TABS: { id: StageView; label: string; icon: IconName }[] = [
 ]
 
 /**
- * ``measuredDepth`` is true while a depth camera feeds the app: the Camera
- * tab then shows what the sensor measures, and the Depth tab, which runs
- * Depth Anything on the webcam, would show a guess beside the measurement.
- * It is unavailable then.
+ * ``measuredDepth`` is true while a depth camera feeds the app. The Depth
+ * tab then shows the sensor's own depth (and the surface as it fuses), and
+ * the Camera tab its colour camera; switching to a depth camera opens the
+ * Depth tab, since that is what a depth scan is watched in.
  */
 export function useStageTabs(liveActive: Ref<boolean>, measuredDepth: () => boolean = () => false) {
   const capture = useCaptureStore()
@@ -39,18 +39,18 @@ export function useStageTabs(liveActive: Ref<boolean>, measuredDepth: () => bool
     if (capture.importing || capture.reconstructing) userPickedTab = true
   }
 
-  /** The Preview tab is unavailable until there is something to show, and
-   * the Depth tab while a depth camera measures the depth itself. */
+  /** The Preview tab is unavailable until there is something to show. */
   function tabDisabled(id: StageView): boolean {
-    if (id === 'live') return measuredDepth()
     return id === 'preview' && !capture.result && !liveActive.value
   }
 
-  // Switching to a depth camera while the Depth tab is open lands on the
-  // sensor's own view.
-  watch(measuredDepth, (measured) => {
-    if (measured && stageView.value === 'live') stageView.value = 'camera'
-  })
+  watch(
+    measuredDepth,
+    (measured) => {
+      if (measured && stageView.value === 'camera') stageView.value = 'live'
+    },
+    { immediate: true },
+  )
 
   // Arrow-key roving focus across the tablist, as ARIA tabs expect: Left/Right
   // move between enabled tabs (wrapping), Home/End jump to the ends, and focus

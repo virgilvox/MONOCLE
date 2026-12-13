@@ -12,6 +12,7 @@ import {
   type HandheldEngine,
   type HandheldEngineOptions,
   HandheldHost,
+  type HandheldHostDeps,
   MESH_MIN_WEIGHT,
   PREVIEW_MS,
 } from './handheldHost'
@@ -130,7 +131,12 @@ async function fakeDecode(
 }
 
 function setup(
-  options: { engine?: FakeEngine; now?: () => number; decode?: typeof fakeDecode } = {},
+  options: {
+    engine?: FakeEngine
+    now?: () => number
+    decode?: typeof fakeDecode
+    liveColour?: HandheldHostDeps['liveColour']
+  } = {},
 ) {
   const engine = options.engine ?? fakeEngine()
   const reports: HandheldStatus[] = []
@@ -142,6 +148,7 @@ function setup(
     },
     report: (status) => reports.push(status),
     ...(options.decode ? { decodeColour: options.decode } : {}),
+    ...(options.liveColour ? { liveColour: options.liveColour } : {}),
     // Each reading moves the clock on: frames are 40 ms apart, so every
     // frame may draw a preview unless a test says otherwise.
     now: options.now ?? (() => (clock += 40)),
@@ -257,6 +264,21 @@ describe('HandheldHost', () => {
     const scan = await host.stop()
     expect(scan.frames.map((f) => f.colour)).toEqual([true, false, false, true])
     expect(reports.at(-1)!.colour).toBe(false)
+  })
+
+  it('colours depth-only frames from the colour webcam, matched by read time', async () => {
+    const registered = vi.fn((_hostTime: number, camera: { width: number; height: number }) =>
+      new Uint8ClampedArray(camera.width * camera.height * 4).fill(5),
+    )
+    const { host, engine, send } = setup({ liveColour: { live: true, registered } })
+    const begun = host.begin({ preset: 'person' })
+    send()
+    await begun
+    expect(engine.options!.colour).toBe(true)
+    expect(engine.colours[0]![0]).toBe(5)
+    expect(registered).toHaveBeenCalledTimes(1)
+    const scan = await host.stop()
+    expect(scan.frames.map((f) => f.colour)).toEqual([true])
   })
 
   it('ignores colour when it has no decoder', async () => {

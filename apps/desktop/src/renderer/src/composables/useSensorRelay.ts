@@ -49,6 +49,11 @@ function createFusionWorker(): WorkerLike {
   })
 }
 
+/** Chromium's MediaStreamTrackProcessor, which TypeScript types for workers only. */
+type TrackProcessorClass = new (init: { track: MediaStreamTrack; maxBufferSize?: number }) => {
+  readable: ReadableStream<VideoFrame>
+}
+
 export function useSensorRelay(createWorker: () => WorkerLike = createFusionWorker) {
   const status = ref<SensorRelayStatus>('idle')
   const meta = shallowRef<SensorMeta | null>(null)
@@ -59,6 +64,7 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
   const recording = shallowRef<RecordingSummary | null>(null)
   const error = ref<string | null>(null)
   let worker: WorkerLike | null = null
+  let colourTrack: MediaStreamTrack | null = null
   const listeners = new Set<(report: FusionReport) => void>()
   const fusion = new FusionClient((message, transfer = []) =>
     ensureWorker().postMessage(message, transfer),
@@ -159,7 +165,29 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
     return () => listeners.delete(listener)
   }
 
+  /**
+   * Send the colour webcam's frames (`stream`, the Astra Pro's own colour
+   * camera) to the worker, which pairs them with depth frames by time; null
+   * stops them. Without MediaStreamTrackProcessor depth goes on alone.
+   */
+  function feedColour(stream: MediaStream | null): void {
+    colourTrack?.stop()
+    colourTrack = null
+    const track = stream?.getVideoTracks()[0]
+    const Processor = (globalThis as { MediaStreamTrackProcessor?: TrackProcessorClass })
+      .MediaStreamTrackProcessor
+    if (!track || !Processor) {
+      if (worker) worker.postMessage({ type: 'colour', readable: null }, [])
+      return
+    }
+    colourTrack = track.clone()
+    const { readable } = new Processor({ track: colourTrack, maxBufferSize: 2 })
+    ensureWorker().postMessage({ type: 'colour', readable }, [readable as unknown as Transferable])
+  }
+
   function dispose(): void {
+    colourTrack?.stop()
+    colourTrack = null
     unsubscribe()
     window.removeEventListener('message', onWindowMessage)
     void stop()
@@ -179,6 +207,7 @@ export function useSensorRelay(createWorker: () => WorkerLike = createFusionWork
     fusion,
     start,
     stop,
+    feedColour,
     setTags,
     record,
     endRecording,

@@ -13,6 +13,7 @@
  * App.vue creates one and provides it; the panels inject it.
  */
 
+import { withColourFrom } from '../lib/depth/colourTransfer'
 import { encodePly, type ScanPreset } from '@monoclejs/fusion'
 import {
   getCurrentScope,
@@ -193,7 +194,8 @@ export function useHandheldScan(relay: Relay, readRecording: ReadRecording = rea
         ? { grid: rebuilt.grid, truncation: rebuilt.truncation, frames: rebuilt.fused }
         : undefined
       await capture.stageDepthHandheld(json(depthHandheldRecord(scan, { recording, rebuild })))
-      await capture.stageFusedMesh(encodePly(rebuilt?.mesh ?? live))
+      // Webcam colour is not in the recording; the rebuild takes the live surface's.
+      await capture.stageFusedMesh(encodePly(rebuilt ? withColourFrom(rebuilt.mesh, live) : live))
       return true
     } catch (cause) {
       error.value = messageOf(cause)

@@ -46,11 +46,6 @@ const stage = ref<InstanceType<typeof StageView> | null>(null)
 const settingsOpen = ref(false)
 
 const live = useLiveReconstruction()
-// depthFusion is declared below; the getter reads it only once tabs render.
-const { stageView, stageTabsEl, selectTab, tabDisabled, onTabsKeydown } = useStageTabs(
-  live.liveActive,
-  () => depthFusion.value,
-)
 
 const setup = useSetupStore()
 const ciclop = useCiclopStore()
@@ -67,11 +62,16 @@ provideHandheldScan(handheldScan)
 provideDepthSensors(useDepthSensors())
 /** The depth camera fuses in the app: on the turntable, or held in the hand. */
 const depthFusion = computed(() => setup.activeCiclopMode === 'depth' || setup.liveDepthCamera)
+const { stageView, stageTabsEl, selectTab, tabDisabled, onTabsKeydown } = useStageTabs(
+  live.liveActive,
+  () => depthFusion.value,
+)
 
 const session = createScanSession({
   camera,
   grab,
-  showCamera: () => (stageView.value = 'camera'),
+  // A depth scan is watched in the Depth tab: the sensor's depth, then the surface.
+  showCamera: () => (stageView.value = depthFusion.value ? 'live' : 'camera'),
   liveEnabled: live.liveEnabled,
   canLive: live.canLive,
   startLive: live.startLive,
@@ -115,6 +115,13 @@ watch(
 watch(depthFusion, (fusing) => {
   if (!fusing) void sensorRelay.stop()
 })
+// The depth camera's colour comes from its own webcam, which the scan
+// session starts for it (depthColorCamera); its frames colour the fusion.
+watch(
+  () => [depthFusion.value, camera.stream.value] as const,
+  ([fusing, stream]) => sensorRelay.feedColour(fusing ? stream : null),
+  { immediate: true },
+)
 
 // A Ciclop's camera is mounted on its side; Horus turns it upright.
 const cameraRotation = computed(() => (setup.scanner === 'ciclop' ? ciclop.settings.rotation : 0))

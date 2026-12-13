@@ -62,9 +62,7 @@ defineExpose({ grab: async () => (await cameraView.value?.grab()) ?? null })
   <div class="stage">
     <div id="stage-panel" class="stage-body" role="tabpanel" :aria-labelledby="`stage-tab-${view}`">
       <div v-show="view === 'camera'" class="layer">
-        <DepthFusionPreview v-if="depthFusion" />
         <CameraView
-          v-else
           ref="cameraView"
           :stream="stream"
           :active="cameraActive"
@@ -102,7 +100,13 @@ defineExpose({ grab: async () => (await cameraView.value?.grab()) ?? null })
           />
         </div>
       </div>
+      <!-- A depth camera's own depth, then the surface as it fuses; otherwise
+           Depth Anything's estimate from the webcam. -->
+      <div v-if="depthFusion" v-show="view === 'live'" class="layer">
+        <DepthFusionPreview />
+      </div>
       <LiveDepthView
+        v-else
         v-show="view === 'live'"
         class="layer"
         :stream="stream"

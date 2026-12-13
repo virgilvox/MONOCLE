@@ -256,6 +256,8 @@ export interface HandheldStatus {
 export type FusionRequest =
   | { type: 'port'; port: MessagePort }
   | { type: 'canvas'; canvas: OffscreenCanvas }
+  /** The depth camera's colour webcam, as VideoFrames (null stops it). */
+  | { type: 'colour'; readable: ReadableStream<VideoFrame> | null }
   | { type: 'call'; id: number; method: FusionMethod; params: unknown }
 
 export type FusionReport =

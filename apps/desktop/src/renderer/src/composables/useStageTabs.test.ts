@@ -98,14 +98,13 @@ describe('useStageTabs auto-jump guard', () => {
     expect(tabs.stageView.value).toBe('preview')
   })
 
-  it('disables the Depth tab and leaves it while a depth camera measures depth', async () => {
+  it('opens the Depth tab, enabled, when a depth camera feeds the app', async () => {
     const measured = ref(false)
     const tabs = scope.run(() => useStageTabs(ref(false), () => measured.value))!
-    tabs.selectTab('live')
-    expect(tabs.tabDisabled('live')).toBe(false)
+    expect(tabs.stageView.value).toBe('camera')
     measured.value = true
     await nextTick()
-    expect(tabs.tabDisabled('live')).toBe(true)
-    expect(tabs.stageView.value).toBe('camera')
+    expect(tabs.stageView.value).toBe('live')
+    expect(tabs.tabDisabled('live')).toBe(false)
   })
 })
