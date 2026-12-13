@@ -66,7 +66,7 @@ const guidanceState = computed<Status>(
     </div>
     <div v-if="!setupPhase && strategy !== 'single'" class="progress">
       <span class="frames numeric">
-        {{ staged }}<span v-if="target > 0" class="of"> / {{ target }}</span>
+        {{ staged }}<span v-if="target > 0 && staged < target" class="of"> / {{ target }}</span>
       </span>
       <div class="track" aria-hidden="true">
         <div class="fill" :style="{ width: `${Math.round(coverage * 100)}%` }"></div>

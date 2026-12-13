@@ -20,9 +20,10 @@ import { useScanSession } from '../composables/useScanSession'
 import type { MachineProfile } from '../lib/capability'
 import { PHOTOGRAMMETRY_BACKEND } from '../lib/reconstructRequest'
 import { CICLOP_LASER_BACKEND, useCaptureStore } from '../stores/capture'
+import { SYNTHETIC_BACKEND } from '../lib/reconstructRequest'
 import { useEngineStore } from '../stores/engine'
 
-defineProps<{ profile: MachineProfile; capabilities: GpuCapabilities; engineDetail: string }>()
+defineProps<{ profile: MachineProfile; capabilities: GpuCapabilities }>()
 const emit = defineEmits<{ close: [] }>()
 
 const capture = useCaptureStore()
@@ -33,8 +34,12 @@ const session = useScanSession()
 // while it is the one in use; the Ciclop method chooses it.
 const usesPhotogrammetry = computed(() => capture.effectiveBackend === PHOTOGRAMMETRY_BACKEND)
 
+// The depth model list holds depth models. The synthetic test has its own
+// button under Diagnostics; photogrammetry and the laser come with their
+// methods. Each still shows while it is the one in use.
+const NOT_DEPTH_MODELS = new Set([CICLOP_LASER_BACKEND, PHOTOGRAMMETRY_BACKEND, SYNTHETIC_BACKEND])
 const pickableBackends = computed(() =>
-  engine.backends.filter((b) => b.id !== CICLOP_LASER_BACKEND || b.id === capture.effectiveBackend),
+  engine.backends.filter((b) => !NOT_DEPTH_MODELS.has(b.id) || b.id === capture.effectiveBackend),
 )
 </script>
 
@@ -58,11 +63,7 @@ const pickableBackends = computed(() =>
       :supports-rich-output="capture.supportsRichOutput"
       :checkpoint="capture.effectiveCheckpoint"
       :splat="capture.splat"
-      :backend-override="capture.backendOverride"
-      :recommended-backend="capture.recommendedBackend"
-      :engine-detail="engineDetail"
       :locked="capture.scanning"
-      @select="capture.selectPreset"
       @color-override="capture.setColorOverride"
       @output="capture.setOutput"
       @splat="capture.setSplat"

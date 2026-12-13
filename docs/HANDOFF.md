@@ -41,6 +41,29 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
+### Release 1.3.2: colour depth scans, NaN exports, audit fixes (2026-12-13)
+
+- **Every export of the owner's hand-held depth scan was NaN.** Quadric
+  decimation left one non-finite vertex and the ground placement took the
+  minimum over it. Finishing drops non-finite vertices (FINISH_VERSION 6).
+- **Markerless stayed off for 1.3.0 users**: their saved settings held the
+  old default. Settings are version 2; a version 1 save is read without it.
+- **Colour for hand-held Astra scans.** The Astra Pro HD Camera starts with
+  the depth stream; its frames go to the fusion worker as VideoFrames and
+  pair with depth by read time (`workers/fusion/colourFeed.ts`). Registration
+  is nominal (centred crop from the fields of view, no baseline); not yet
+  checked on the owner's unit. The rebuild takes the live surface's colour
+  by nearest vertex. Turntable depth is still depth only.
+- **Depth tab with a depth camera** shows the sensor's depth and the fused
+  surface; Camera shows its colour camera.
+- **Audit** of each scanner in the built app (Playwright, fake camera,
+  simulated board and sensor): Discard and start over for a webcam scan;
+  one name for Quick depth snapshot; Settings no longer repeats the method
+  list; the depth model list holds depth models only, with plainer V2 names;
+  the frame counter stops at its target. Found and not fixed: the simulated
+  depth sensor loses tracking at once, so the live hand-held path has no
+  end-to-end check without a replay recording.
+
 ### Release 1.3.1: nothing to build by hand, texture, Ciclop photogrammetry (2026-12-13)
 
 - **OpenNI2 ships in the Mac app.** `apps/desktop/scripts/build-openni2.mjs`

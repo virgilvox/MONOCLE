@@ -91,8 +91,9 @@ flashed; MONOCLE speaks the firmware the board ships with. Four modes:
 
 **Depth cameras.** Measured depth, so the size is real. Scan live with an
 Astra (Mac app for Apple Silicon), walking round an object, a person or a
-room while the model grows on screen. Or import a recording from Stray
-Scanner, TUM or ETH3D on any computer.
+room while the model grows on screen in colour (the Astra Pro's own colour
+camera is used). The Depth tab shows what the sensor measures. Or import a
+recording from Stray Scanner, TUM or ETH3D on any computer.
 
 ## What you get
 

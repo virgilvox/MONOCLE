@@ -219,9 +219,11 @@ const scanTitle = computed(() => {
           <div class="count">
             <span class="numeric big">{{ capture.frameCount }}</span>
             <span class="faint">
-              good frames<template v-if="capture.targetFrames > 0">
-                of {{ capture.targetFrames }}</template
+              good frames<template
+                v-if="capture.targetFrames > 0 && capture.frameCount < capture.targetFrames"
               >
+                of {{ capture.targetFrames }}</template
+              ><template v-else-if="capture.targetFrames > 0">, enough to finish</template>
             </span>
           </div>
           <p class="faint hint">Sharp, well-spaced frames are kept on their own.</p>

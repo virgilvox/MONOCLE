@@ -268,7 +268,6 @@ onBeforeUnmount(() => session.dispose())
           <SettingsPanel
             :profile="machineProfile"
             :capabilities="capabilities"
-            :engine-detail="engineDetail"
             @close="settingsOpen = false"
           />
         </section>

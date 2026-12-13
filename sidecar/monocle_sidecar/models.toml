@@ -18,7 +18,7 @@ dtype = "fp32"
 
 [[backend]]
 id = "depth-anything-v2-small"
-label = "Depth Anything V2 (Small)"
+label = "Depth Anything V2, one frame"
 module = "monocle_sidecar.backends.depth_anything_v2:DepthAnythingV2Backend"
 license = "Apache-2.0"
 commercial_use = true
@@ -29,7 +29,7 @@ dtype = "fp16"
 
 [[backend]]
 id = "depth-anything-v2-walk"
-label = "Depth Anything V2 (walk-around)"
+label = "Depth Anything V2, many frames"
 module = "monocle_sidecar.backends.walkaround:WalkaroundBackend"
 # The Object scan: cached fuse, finish and export stages (pipelines/walk.py).
 # The fuse engine follows the capture (pipelines/scan_engine.py): ObjectScanFusion

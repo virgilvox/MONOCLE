@@ -100,7 +100,7 @@ const scanError = computed(() => {
           One frame every {{ Math.round(360 / ciclop.settings.views) }}°,
           {{ roughDuration(estimate) }}. The lasers stay off;
           <template v-if="mode === 'photogrammetry'">
-            matching detail between the photos places each view, so 48 views and a textured object
+            matching detail between the photos places each view, so more views and a textured object
             work best.
           </template>
           <template v-else>the shape is carved from the object's outline in each view.</template>
