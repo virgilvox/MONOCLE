@@ -12,10 +12,12 @@
 //     [--poses OUT.jsonl]            each frame's tracked pose (row-major)
 //     [--mesh OUT.ply]               the live volume's surface
 //     [--no-colour]                  depth only, even if the recording has colour
+//     [--world-frame]                start at the first true pose, not the first camera
 //     [--quiet]
 //
-// The session starts at the recording's first true pose, so the estimate
-// and the truth share a frame; the ATE still aligns them rigidly.
+// The session starts in its first camera's frame, as the app's does, so the
+// volume sits where the app would put it; the ATE aligns the estimate to the
+// truth rigidly and the RPE is relative, so neither depends on the frame.
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,6 +38,11 @@ const option = (name, fallback) => {
 const quiet = rest.includes('--quiet')
 // Colour frames feed the tracker's colour term when the recording has them.
 const useColour = !rest.includes('--no-colour')
+// The app's scan frame is its first camera, and the volume is axis-aligned in
+// it; starting at the true pose instead aligns the box with the dataset's
+// world, which can hide a room that does not fit (kt2 lost half its views).
+const worldFrame = rest.includes('--world-frame')
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const { VOLUME_PRESETS } = await loadModule(
   join(here, '../../../packages/fusion/src/track/handheld/volumePlacement.ts'),
 )
@@ -108,7 +115,7 @@ try {
   const ready = await page.evaluate((cfg) => globalThis.Track.setup(cfg), {
     camera,
     preset,
-    firstPose: Array.from(columnMajor(records[0].pose)),
+    firstPose: worldFrame ? Array.from(columnMajor(records[0].pose)) : IDENTITY,
     firstRaw: await rawOf(records[0]),
     firstColour: await colourOf(records[0]),
     depth: { scale: 0.001, minDepth: 0.3, maxDepth },

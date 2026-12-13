@@ -98,6 +98,8 @@ export async function setup(cfg: SetupConfig) {
       truncation: cfg.preset.truncation,
       maxWeight: cfg.maxWeight ?? 64,
     },
+    // As the app's volume does when the sensor sends colour.
+    colour: cfg.firstColour !== undefined,
   })
   const track: GpuTrackOptions = {
     ...DEFAULT_GPU_TRACK_OPTIONS,

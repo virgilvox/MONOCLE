@@ -33,8 +33,11 @@ node apps/desktop/scripts/fuse-recording.mjs rec/ycb-mustard out/ycb.ply --voxel
 node apps/desktop/scripts/fuse-recording.mjs rec/tum-teddy out/teddy.ply --voxel 0.004 --max-depth 2
 
 # 2b. Markerless tracking: the GPU tracker and hand-held session follow the
-#     camera from the first true pose on, depth plus colour, and the poses
-#     are scored against the truth (ATE after rigid alignment, RPE per second).
+#     camera in its first frame's coordinates, as the app does (so the volume
+#     sits where the app would put it; --world-frame starts at the first true
+#     pose instead), depth plus colour, with a colour volume as in the app.
+#     The poses are scored against the truth (ATE after rigid alignment, RPE
+#     per second), which does not depend on the starting frame.
 node apps/desktop/scripts/track-recording.mjs rec/icl-lr-kt0n --preset room --poses out/kt0.jsonl
 node apps/desktop/scripts/track-recording.mjs rec/tum-teddy --no-colour   # depth only
 
@@ -98,6 +101,17 @@ kt2 with colour from 9.1 to 8.3 mm and left the others no worse. With it,
 the object preset (0.768 m at 3 mm, depth to 2 m) tracks TUM teddy depth
 only to 15.6 mm, 44 frames lost where the camera looks away; before, a
 0.8 m volume read to 4 m lost 412.
+
+The room cube is marginal on kt2. Placed from the first view, 5.12 m leaves
+up to half of some later views outside it; frames 430 to 510 then sit on the
+free-space gate (about 10% of pixels in space the model calls empty), are
+graded poor and not fused. The harness gets through (56 poor, 8.3 mm); the
+app, which skipped one early frame, lost the camera at frame 512 and placed
+494 of 759. A 6.4 m cube at 2.5 cm (same memory) leaves no poor frames on
+either ICL room (kt0 10.2 mm, kt2 8.7) and keeps cabinet, structure_far and
+long_office within 1 mm, but takes TUM teddy from 20.3 mm and 10 lost to
+26.6 mm and 128 lost, so the preset is unchanged until a shape that keeps
+2 cm voxels is measured.
 
 About 19 ms a frame through the harness (6.5 ms of it the GPU's track and
 fuse). Depth alone slides along kt0's bare wall and ceiling (frames 955 to
