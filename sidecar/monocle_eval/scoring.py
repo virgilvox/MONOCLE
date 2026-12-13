@@ -29,17 +29,26 @@ _FLOOR_Z_M = 0.003
 _ICP_MAX_DIST_M = 0.01
 
 
-def score_mesh(fixture: Fixture, mesh_path: Path, alignment: Alignment | None) -> tuple[dict, dict | None]:
+def score_mesh(
+    fixture: Fixture, mesh_path: Path, alignment: Alignment | None, export_from_fused: Any = None
+) -> tuple[dict, dict | None]:
     """``(health, surface)`` for an exported mesh; surface is None without a
-    track to align by or with an empty mesh."""
+    track to align by or with an empty mesh.
+
+    Exports are levelled, turned y up and stood on the origin; the track lives
+    in the fusion (OpenCV) frame. ``export_from_fused`` (the result's
+    ``exportFromFused``) is undone; without it only the y-up turn is, which is
+    its own inverse.
+    """
     import trimesh
 
-    # Exports are in the y-up viewer frame; the track lives in the fusion
-    # (OpenCV) frame. The conversion is its own inverse.
     from monocle_sidecar.outputs.mesh_export import to_viewer_frame
 
     recon = trimesh.load(mesh_path, force="mesh", process=False)
-    recon.vertices = to_viewer_frame(np.asarray(recon.vertices))
+    if export_from_fused is None:
+        recon.vertices = to_viewer_frame(np.asarray(recon.vertices))
+    else:
+        recon.vertices = transform_points(np.linalg.inv(np.asarray(export_from_fused)), np.asarray(recon.vertices))
     health = mesh_health(np.asarray(recon.vertices), np.asarray(recon.faces))
     if alignment is None or len(recon.faces) == 0:
         return health, None

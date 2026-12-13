@@ -87,7 +87,9 @@ def run_fixture(
         "surface": None,
     }
     if result is not None:
-        record["health"], record["surface"] = score_mesh(fixture, Path(result["pointCloudPath"]), alignment)
+        record["health"], record["surface"] = score_mesh(
+            fixture, Path(result["pointCloudPath"]), alignment, result.get("exportFromFused")
+        )
     if isinstance(runner, RecordingDepth):
         record["depth_drift"] = recorded_depth_drift(fixture, runner)
     return record

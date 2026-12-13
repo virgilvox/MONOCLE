@@ -46,18 +46,53 @@ def finish_fused_mesh(mesh: Any, quality: str) -> Any:
     )
 
 
+def ground_offset(vertices: np.ndarray) -> np.ndarray:
+    """The translation :func:`place_on_ground` applies (zero for no vertices)."""
+    points = np.asarray(vertices, dtype=np.float64)
+    if len(points) == 0:
+        return np.zeros(3)
+    low, high = points.min(axis=0), points.max(axis=0)
+    return np.array([-(low[0] + high[0]) / 2.0, -low[1], -(low[2] + high[2]) / 2.0])
+
+
+def place_on_ground(vertices: np.ndarray) -> np.ndarray:
+    """Vertices (y up) moved so the bounding box is centred on the origin
+    across the ground and its lowest point sits at y = 0.
+
+    The fused frame's origin is the first camera, so without this an exported
+    scan sits half a metre in front of the origin and below it. AR Quick Look
+    and glTF viewers stand a model's origin on the floor, so the scan floated
+    out of view. Only a translation: the shape and its size do not change.
+    """
+    points = np.asarray(vertices, dtype=np.float64)
+    return points + ground_offset(points)
+
+
 def export_fused_mesh(mesh: Any, out_dir: Path, want_color: bool) -> dict[str, Any]:
-    """Write an Open3D mesh from the fusion frame as every export format, y up."""
+    """Write an Open3D mesh from the fusion frame as every export format, y up,
+    standing on the origin (see :func:`place_on_ground`).
+
+    The result's ``exportFromFused`` is the 4x4 rigid transform taking a point
+    of ``mesh`` to the written files, so anything that compares a scan with
+    its recorded views (the evaluation, corrections) can undo it.
+    """
     from .export import write_all
 
-    vertices = to_viewer_frame(np.asarray(mesh.vertices, dtype=np.float64))
+    turned = to_viewer_frame(np.asarray(mesh.vertices, dtype=np.float64))
+    offset = ground_offset(turned)
+    vertices = turned + offset
+    export_from_mesh = np.eye(4)
+    export_from_mesh[:3, :3] = VIEWER_FROM_OPENCV
+    export_from_mesh[:3, 3] = offset
     triangles = np.asarray(mesh.triangles, dtype=np.int64)
     colors = None
     if want_color and mesh.has_vertex_colors():
         # Open3D stores vertex colors as float [0, 1]; write_all wants uint8 RGB.
         rgb = np.asarray(mesh.vertex_colors, dtype=np.float64)
         colors = np.clip(rgb * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8)
-    return write_all(out_dir, "scan", vertices, triangles, colors=colors)
+    result = write_all(out_dir, "scan", vertices, triangles, colors=colors)
+    result["exportFromFused"] = export_from_mesh.tolist()
+    return result
 
 
 def write_preview(mesh: Any, path: Path) -> None:

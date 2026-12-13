@@ -122,6 +122,8 @@ def run_walk_recipe(
 
         progress.at("write", FINISH_END, "writing outputs")
         result = export_fused_mesh(_read_mesh(finished / FINISHED_MESH), out_dir, want_color)
+        # The finished mesh was levelled in the fusion frame; fold that turn in.
+        result["exportFromFused"] = _after_levelling(result["exportFromFused"], StageCache.meta(finished).get("up"))
         warnings = json.loads((finished / VERDICT).read_text(encoding="utf-8"))["warnings"]
         if warnings:
             result["warnings"] = warnings
@@ -311,6 +313,19 @@ def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:
         "isolation": isolation.summary(),
         "up": None if up is None else up.tolist(),
     }
+
+
+def _after_levelling(export_from_finished: Any, up: Any) -> list[list[float]]:
+    """``export_from_finished`` composed with the turn :func:`_finish` gave the
+    mesh for ``up`` (none for no up), as a 4x4 nested list."""
+    import numpy as np
+
+    from ..finishing.level import level_rotation
+
+    turn = np.eye(4)
+    if up is not None:
+        turn[:3, :3] = level_rotation(np.asarray(up, dtype=np.float64))
+    return (np.asarray(export_from_finished, dtype=np.float64) @ turn).tolist()
 
 
 def _fused_isolated(fused: Path) -> bool:

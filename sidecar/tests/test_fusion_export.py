@@ -232,6 +232,59 @@ def test_srgb_to_linear_u8_matches_the_spec() -> None:
     assert 120 <= int(out[2][0]) <= 136
 
 
+def test_glb_has_a_matte_material_and_linear_colours(tmp_path: Path) -> None:
+    """A GLB with no material falls back to glTF's fully metallic default,
+    which other viewers draw nearly black. The export must carry a matte one."""
+    pytest.importorskip("trimesh")
+    import json
+    import struct
+
+    from monocle_sidecar.outputs.export_glb import write_glb
+
+    path = tmp_path / "scan.glb"
+    verts = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)]
+    assert write_glb(path, verts, [(0, 1, 2)], [(188, 188, 188)] * 3)
+    data = path.read_bytes()
+    total = struct.unpack_from("<I", data, 8)[0]
+    assert total == len(data)
+    length = struct.unpack_from("<I", data, 12)[0]
+    assert length % 4 == 0
+    doc = json.loads(data[20 : 20 + length])
+    primitive = doc["meshes"][0]["primitives"][0]
+    material = doc["materials"][primitive["material"]]
+    assert material["pbrMetallicRoughness"]["metallicFactor"] == 0.0
+    assert material["doubleSided"] is True
+    assert "COLOR_0" in primitive["attributes"]
+
+    # Read COLOR_0 from the binary chunk: sRGB 188 is stored linear, about 128.
+    accessor = doc["accessors"][primitive["attributes"]["COLOR_0"]]
+    view = doc["bufferViews"][accessor["bufferView"]]
+    binary = data[20 + length + 8 :]
+    start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+    assert accessor["componentType"] == 5121 and accessor["normalized"] is True
+    assert 120 <= binary[start] <= 136
+
+
+def test_matte_material_leaves_a_material_alone() -> None:
+    import json
+    import struct
+
+    from monocle_sidecar.outputs.export_glb import with_matte_material
+
+    doc = json.dumps({"asset": {"version": "2.0"}, "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+                      "materials": [{"name": "own"}]}).encode()
+    doc += b" " * (-len(doc) % 4)
+    glb = struct.pack("<III", 0x46546C67, 2, 20 + len(doc)) + struct.pack("<II", len(doc), 0x4E4F534A) + doc
+    assert with_matte_material(glb) == glb
+
+
+def test_matte_material_rejects_other_files() -> None:
+    from monocle_sidecar.outputs.export_glb import with_matte_material
+
+    with pytest.raises(ValueError):
+        with_matte_material(b"\x00" * 32)
+
+
 def test_colored_3mf_is_written_and_reads_back(tmp_path: Path) -> None:
     """With lib3mf present the colored 3MF must actually be produced. It used to
     fail silently: per-triangle colors without the object-level property the 3MF
@@ -267,6 +320,43 @@ def test_fused_meshes_export_y_up_as_a_rotation_not_a_mirror() -> None:
     # A point below the camera's optical axis (OpenCV +y) ends up below (-y).
     np.testing.assert_allclose(to_viewer_frame(np.array([[0.1, 0.2, 0.5]])), [[0.1, -0.2, -0.5]])
     np.testing.assert_allclose(to_viewer_frame(to_viewer_frame(np.eye(3))), np.eye(3))
+
+
+def test_an_export_stands_on_the_origin() -> None:
+    """The fused frame's origin is the first camera; exported, the scan floated
+    half a metre away and below the floor in AR Quick Look and glTF viewers."""
+    np = pytest.importorskip("numpy")
+    from monocle_sidecar.outputs.mesh_export import place_on_ground
+
+    points = np.array([[-0.04, -0.29, -0.71], [0.21, -0.001, -0.47], [0.1, -0.1, -0.6]])
+    placed = place_on_ground(points)
+    low, high = placed.min(axis=0), placed.max(axis=0)
+    assert low[1] == pytest.approx(0.0)
+    assert (low[0] + high[0]) / 2 == pytest.approx(0.0)
+    assert (low[2] + high[2]) / 2 == pytest.approx(0.0)
+    # A translation only: every distance is kept.
+    np.testing.assert_allclose(placed - placed[0], points - points[0])
+    assert place_on_ground(np.zeros((0, 3))).shape == (0, 3)
+
+
+def test_the_exported_scan_files_stand_on_the_origin(tmp_path: Path) -> None:
+    np = pytest.importorskip("numpy")
+    o3d = pytest.importorskip("open3d")
+    from monocle_sidecar.outputs.mesh_export import export_fused_mesh
+
+    box = o3d.geometry.TriangleMesh.create_box(0.2, 0.3, 0.1)
+    # In the fusion frame (y down), half a metre in front of the camera.
+    box.translate((0.3, 0.1, 0.5))
+    result = export_fused_mesh(box, tmp_path, want_color=False)
+    written = o3d.io.read_triangle_mesh(result["pointCloudPath"])
+    vertices = np.asarray(written.vertices)
+    assert vertices[:, 1].min() == pytest.approx(0.0, abs=1e-6)
+    assert vertices[:, 1].max() == pytest.approx(0.3, abs=1e-6)
+    assert vertices[:, 0].min() == pytest.approx(-0.1, abs=1e-6)
+    # The recorded transform takes the fused mesh exactly onto the files.
+    transform = np.asarray(result["exportFromFused"])
+    fused = np.asarray(box.vertices)
+    np.testing.assert_allclose(fused @ transform[:3, :3].T + transform[:3, 3], vertices, atol=1e-6)
 
 
 def test_every_fused_recipe_shares_one_quality_table() -> None:

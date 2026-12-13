@@ -105,6 +105,26 @@ def test_write_usdz_is_a_stored_zip_with_one_usda(tmp_path: Path) -> None:
     assert "float3[] extent" in text
 
 
+def test_write_usdz_binds_a_preview_surface(tmp_path: Path) -> None:
+    """RealityKit draws a mesh with no bound material as magenta stripes; seen in
+    Quick Look on macOS 12.7 before the material was added."""
+    usdz = tmp_path / "scan.usdz"
+    assert write_usdz(usdz, _VERTS, _TRIS, _COLS) is True
+    with zipfile.ZipFile(usdz) as archive:
+        text = archive.read(archive.namelist()[0]).decode("utf-8")
+
+    assert 'defaultPrim = "Scan"' in text
+    assert 'def Xform "Scan"' in text
+    assert "rel material:binding = </Scan/Materials/Scan>" in text
+    assert 'prepend apiSchemas = ["MaterialBindingAPI"]' in text
+    assert 'info:id = "UsdPreviewSurface"' in text
+    assert "float inputs:metallic = 0" in text
+    # The surface colour reads the vertex colours, with a grey fallback.
+    assert 'inputs:varname = "displayColor"' in text
+    assert "inputs:fallback = (0.7, 0.7, 0.7)" in text
+    assert text.count("{") == text.count("}")
+
+
 def test_write_usdz_aligns_layer_data_to_64_bytes(tmp_path: Path) -> None:
     usdz = tmp_path / "aligned.usdz"
     assert write_usdz(usdz, _VERTS, _TRIS, _COLS) is True

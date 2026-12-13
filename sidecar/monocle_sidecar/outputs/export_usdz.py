@@ -97,14 +97,20 @@ def _build_usda(
     body = [
         "#usda 1.0",
         "(",
-        '    defaultPrim = "Mesh"',
+        '    defaultPrim = "Scan"',
         '    upAxis = "Y"',
         "    metersPerUnit = 1",
         ")",
         "",
         "# UsdGeomMesh authored without pxr/usd-core.",
-        'def Mesh "Mesh"',
+        'def Xform "Scan"',
         "{",
+        *_MATERIAL,
+        'def Mesh "Mesh" (',
+        '    prepend apiSchemas = ["MaterialBindingAPI"]',
+        ")",
+        "{",
+        "    rel material:binding = </Scan/Materials/Scan>",
         # Without this, UsdGeomMesh defaults to catmullClark, so AR Quick Look and
         # usdview would smooth and shrink a triangulated scan into a subdivision
         # surface. "none" renders it as the authored polygon mesh.
@@ -129,8 +135,39 @@ def _build_usda(
             "    )",
         ]
 
-    body += ["}", ""]
+    body += ["}", "}", ""]
     return "\n".join(body)
+
+
+# Every mesh needs a bound material: RealityKit (Quick Look, AR Quick Look)
+# draws an unbound mesh with magenta missing-material stripes. The surface
+# reads the displayColor primvar, which usdview, Blender and Omniverse show;
+# RealityKit cannot read vertex primvars and uses the grey fallback instead.
+# Showing colour there needs a baked UV texture.
+_MATERIAL = [
+    'def Scope "Materials"',
+    "{",
+    'def Material "Scan"',
+    "{",
+    "    token outputs:surface.connect = </Scan/Materials/Scan/Surface.outputs:surface>",
+    'def Shader "Surface"',
+    "{",
+    '    uniform token info:id = "UsdPreviewSurface"',
+    "    color3f inputs:diffuseColor.connect = </Scan/Materials/Scan/VertexColour.outputs:result>",
+    "    float inputs:metallic = 0",
+    "    float inputs:roughness = 0.9",
+    "    token outputs:surface",
+    "}",
+    'def Shader "VertexColour"',
+    "{",
+    '    uniform token info:id = "UsdPrimvarReader_float3"',
+    '    string inputs:varname = "displayColor"',
+    "    float3 inputs:fallback = (0.7, 0.7, 0.7)",
+    "    float3 outputs:result",
+    "}",
+    "}",
+    "}",
+]
 
 
 def _extent(verts: list[Vec3]) -> str | None:

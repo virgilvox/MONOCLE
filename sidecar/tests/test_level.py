@@ -125,3 +125,14 @@ def test_the_horizon_is_not_trusted_when_the_camera_rolled_about():
     up = np.array([0.0, -1.0, 0.0])
     # Rolled 40 degrees at random: the sideways axes leave any one plane.
     assert horizon_up(_arc(180, up, roll_noise=40.0)) is None
+
+
+def test_the_export_transform_includes_the_levelling_turn():
+    """The walk result's exportFromFused folds in the turn the finish stage
+    gave the mesh, so the evaluation can score it against the fused frame."""
+    from monocle_sidecar.pipelines.walk import _after_levelling
+
+    up = np.array([0.0, -0.6, 0.8])
+    composed = np.asarray(_after_levelling(np.eye(4).tolist(), up.tolist()))
+    np.testing.assert_allclose(composed[:3, :3] @ up, FUSION_UP, atol=1e-9)
+    np.testing.assert_allclose(np.asarray(_after_levelling(np.eye(4).tolist(), None)), np.eye(4))

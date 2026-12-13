@@ -354,6 +354,11 @@ export interface ReconstructResult {
   previewPath?: string
   /** Problems with the result worth telling the user about. */
   warnings?: ScanWarning[]
+  /** For a fused mesh, the 4x4 rigid transform (row-major rows) from the
+   * fusion frame, where the recorded camera poses live, to the written files:
+   * levelled, turned y up and stood on the origin. Lets anything that checks
+   * the scan against its recorded views undo the export placement. */
+  exportFromFused?: number[][]
   /** Every format the backend wrote, keyed by a short name. */
   artifacts?: {
     stl?: string
