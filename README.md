@@ -33,6 +33,19 @@ app (see [Optional downloads](#optional-downloads)).
 | An Orbbec Astra or other OpenNI2 depth camera | Scan live by hand, or stand it in front of the Ciclop turntable (Mac app for now)                      |
 | An iPhone with LiDAR                          | Import a Stray Scanner recording, sized in real units                                                  |
 
+## Example scans
+
+Made by MONOCLE from public test recordings, so they can be checked against
+the real shape.
+
+| Depth camera, by hand                                                                              | Webcam with Depth Anything 3                                                                                     |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| ![Teddy bear, depth camera](docs/screenshots/scan-teddy-depth.png)                                 | ![Teddy bear, webcam](docs/screenshots/scan-teddy-webcam.png)                                                    |
+| A teddy on a box, walked around with a Kinect for two minutes. 3 mm detail, in colour (TUM RGB-D). | The same walk with the depth thrown away: colour frames only, as a webcam gives. About 6 mm from the true shape. |
+| **Depth camera on a turntable**                                                                    | **Webcam on a turntable**                                                                                        |
+| ![Mustard bottle, depth camera on a turntable](docs/screenshots/scan-mustard-turntable.png)        | ![Temple model, webcam on a turntable](docs/screenshots/scan-temple-turntable.png)                               |
+| A mustard bottle turned in 3 degree steps. Median 1 mm from the reference model (YCB).             | A plaster temple carved from its outline in 47 views, as the Ciclop's turntable mode does (Middlebury).          |
+
 ## How to scan
 
 1. On first launch, pick what you scan with. You can change it later from the
