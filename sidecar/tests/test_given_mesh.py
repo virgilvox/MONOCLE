@@ -141,7 +141,7 @@ def test_each_stop_is_placed_at_the_inverse_of_its_recorded_pose(tmp_path):
     for index, stop in enumerate(stops):
         assert np.allclose(placed[index] @ np.asarray(stop["pose"]), np.eye(4))
     assert engine.isolated
-    assert engine.warnings and "1 of 4 stops" in engine.warnings[0]
+    assert engine.warnings == ["dim-stops"]
 
 
 def test_the_walk_recipe_finishes_and_exports_the_staged_surface(tmp_path):
@@ -214,7 +214,7 @@ def test_a_room_is_kept_whole_and_lost_tracking_is_reported(tmp_path):
     (tmp_path / HANDHELD_RECORD_FILE).write_text(json.dumps(_handheld("room", poses)), encoding="utf-8")
     engine = GivenMeshFusion(tmp_path)
     assert engine.isolated
-    assert engine.warnings and "6 of 10 frames" in engine.warnings[0]
+    assert engine.warnings == ["tracking-lost"]
 
 
 def test_a_handheld_record_is_checked(tmp_path):

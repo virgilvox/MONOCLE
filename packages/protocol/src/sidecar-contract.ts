@@ -319,6 +319,11 @@ export type ScanWarning =
   | 'unclosed-loop'
   /** A phone recording had frames without a pose; they were left out. */
   | 'missing-poses'
+  /** A hand-held depth scan lost tracking for part of it; those frames were
+   * left out (`pipelines/given_records.py`). */
+  | 'tracking-lost'
+  /** Turntable stops where the depth camera read almost nothing. */
+  | 'dim-stops'
 
 export interface ReconstructResult {
   /** Primary output file: the mesh (STL) for a mesh result, else the point

@@ -34,6 +34,9 @@ LOW_VALID_SHARE = 0.05
 # A hand-held scan that could not place more than this share of its frames
 # is worth a warning: whatever was seen only then is missing.
 UNPLACED_WARNING_SHARE = 0.1
+# Warning codes (ScanWarning in @monoclejs/protocol); the app words them.
+DIM_STOPS = "dim-stops"
+TRACKING_LOST = "tracking-lost"
 
 
 @dataclass(frozen=True)
@@ -83,14 +86,7 @@ def _turntable(path: Path) -> GivenRecord:
             raise InvalidParams(f"{path.name} has a stop without a 4x4 pose")
         poses[index] = pose
     dim = [stop for stop in stops if float(stop.get("valid", 1.0)) < LOW_VALID_SHARE]
-    warnings = (
-        [
-            f"{len(dim)} of {len(stops)} stops read almost no depth: the object may be nearer "
-            "than the sensor's 0.6 m, or out of its view."
-        ]
-        if dim
-        else []
-    )
+    warnings = [DIM_STOPS] if dim else []
     return GivenRecord(
         file=path.name,
         poses=poses,
@@ -124,12 +120,7 @@ def _handheld(path: Path) -> GivenRecord:
     if not poses:
         raise InvalidParams(f"{path.name} places no frame")
     unplaced = len(frames) - len(poses)
-    warnings = []
-    if unplaced > UNPLACED_WARNING_SHARE * len(frames):
-        warnings.append(
-            f"Tracking lost the depth camera for {unplaced} of {len(frames)} frames: whatever was "
-            "seen only then is missing."
-        )
+    warnings = [TRACKING_LOST] if unplaced > UNPLACED_WARNING_SHARE * len(frames) else []
     return GivenRecord(
         file=path.name,
         poses=poses,

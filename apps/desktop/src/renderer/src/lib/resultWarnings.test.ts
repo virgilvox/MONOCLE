@@ -11,10 +11,22 @@ describe('warningText', () => {
 
 describe('pose-source warnings', () => {
   it('has words for every warning an engine can raise', () => {
-    for (const code of ['tracking-gaps', 'unclosed-loop', 'missing-poses'] as const) {
+    for (const code of [
+      'tracking-gaps',
+      'unclosed-loop',
+      'missing-poses',
+      'tracking-lost',
+      'dim-stops',
+    ] as const) {
       const text = warningText(code)
       expect(text.title.length).toBeGreaterThan(10)
       expect(text.advice.length).toBeGreaterThan(20)
     }
+  })
+
+  it('still has words for a code it does not know', () => {
+    const text = warningText('a-newer-warning')
+    expect(text.title).toMatch(/off/)
+    expect(text.advice.length).toBeGreaterThan(20)
   })
 })

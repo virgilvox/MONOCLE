@@ -31,8 +31,26 @@ const WARNINGS: Record<ScanWarning, { title: string; advice: string }> = {
     advice:
       'The recording app saved no position for them, so they were left out. The rest of the scan used the positions it saved.',
   },
+  'tracking-lost': {
+    title: 'Tracking lost the depth camera for part of this scan.',
+    advice:
+      'Frames it could not place were left out, so whatever was seen only then is missing. Move more slowly, keep the subject and some of its surroundings in view, and go back over any part that looks open.',
+  },
+  'dim-stops': {
+    title: 'The depth camera read almost nothing at some turntable stops.',
+    advice:
+      'The object may have been nearer than the sensor reads (about 0.6 m) or out of its view at those angles. Move the depth camera back and centre the object on the platform.',
+  },
 }
 
-export function warningText(warning: ScanWarning): { title: string; advice: string } {
-  return WARNINGS[warning]
+/** A result's warning in words. A code this page does not know (a newer
+ * sidecar) still gets a sentence rather than breaking the result panel. */
+export function warningText(warning: ScanWarning | string): { title: string; advice: string } {
+  return (
+    WARNINGS[warning as ScanWarning] ?? {
+      title: 'Something about this scan may be off.',
+      advice:
+        'Look the model over before using it, and scan again if parts are missing or doubled.',
+    }
+  )
 }
