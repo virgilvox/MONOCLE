@@ -44,7 +44,8 @@ from .scan_engine import DEFAULT_DEPTH_MODEL, DEFAULT_MOTION, build_final_engine
 # 3: empty-scene masks measure each pixel's noise; grainy cameras gave none.
 # 4: empty-scene masks take the color shift from the background, not the frame.
 # 5: a portrait capture without intrinsics gets 60 degrees across its height.
-FUSE_VERSION = 5
+# 6: Depth Anything 3 fuses at two pixels of footprint, not a fixed 4 mm.
+FUSE_VERSION = 6
 # Finish 4: the "mostly empty" verdict judges a small mesh by its shape.
 FINISH_VERSION = 4
 

@@ -17,7 +17,10 @@ margin's surroundings removed again by the silhouette check.
 
 DA3's scale is arbitrary (about twice true on DA3-BASE). As in the tracker,
 the depth is scaled so the object's median depth in the first view with the
-object in it is 0.4 m, which the 4 mm voxels are sized for.
+object in it is 0.4 m. The voxels are then sized to what the views resolve
+there (:func:`voxel_for`), not fixed: DA3 always works at about 504 pixels
+across, so a fixed size would be too coarse for some captures and too fine
+for others.
 """
 
 from __future__ import annotations
@@ -53,6 +56,18 @@ WINDOW = 16
 # about 1 s a view), the DA3 pass (most of the time), then fusing each view.
 MASKS_END = 0.25
 PREDICT_END = 0.9
+# Voxel size in pixels of the views' footprint at the object's depth. Measured
+# on TUM teddy colour (16 views, 12 December 2026): 4 mm at the 0.4 m scale
+# was about four pixels and lost the face and ears; two pixels (2 mm) kept
+# them and fused 235k triangles where 4 mm fused 50k. A plain fusion of the
+# same views in real units at two pixels gave the same detail.
+VOXEL_PIXELS = 2.0
+# Bounds on that size, at the 0.4 m object scale: finer costs memory and
+# time for detail DA3 does not resolve; coarser is the old fixed size's
+# fault again.
+VOXEL_RANGE_M = (0.001, 0.008)
+# The TSDF's truncation, in voxels.
+TRUNCATION_VOXELS = 4.0
 # A view's mask must cover this share of the image to count as a silhouette.
 MIN_MASK_SHARE = 0.01
 
@@ -79,6 +94,17 @@ def object_scale(depths: list[np.ndarray], masks: list[np.ndarray | None]) -> fl
     raise ValueError("no view has depth on the object")
 
 
+def voxel_for(ks: list[np.ndarray], depth_m: float = OBJECT_DEPTH_M) -> float:
+    """Voxel size for views with intrinsics ``ks`` seeing the object at
+    ``depth_m``: :data:`VOXEL_PIXELS` of their median pixel footprint there,
+    within :data:`VOXEL_RANGE_M`."""
+    focal = float(np.median([0.5 * (k[0][0] + k[1][1]) for k in ks]))
+    if not np.isfinite(focal) or focal <= 0:
+        raise ValueError(f"the views have no usable focal length ({focal})")
+    low, high = VOXEL_RANGE_M
+    return float(np.clip(VOXEL_PIXELS * depth_m / focal, low, high))
+
+
 def scaled_pose(cfw: np.ndarray, scale: float) -> np.ndarray:
     """A camera-from-world pose for a world scaled by ``scale``."""
     out = np.array(cfw, dtype=np.float64)
@@ -94,19 +120,22 @@ class MultiViewObjectFusion:
         predictor: Predictor,
         mask_provider: MaskProvider | None = None,
         fuse_on: str = "around-object",
-        voxel_size: float = 0.004,
-        sdf_trunc: float = 0.016,
+        voxel_size: float | None = None,
+        sdf_trunc: float | None = None,
         depth_trunc: float = 3.0,
         max_views: int = MAX_VIEWS,
         window: int = WINDOW,
         blank_background: bool = False,
         depth_from: str = "blanked",
     ) -> None:
+        """``voxel_size`` None sizes the voxels to the views (:func:`voxel_for`)
+        once DA3 has run; ``sdf_trunc`` None is :data:`TRUNCATION_VOXELS` of it."""
         if fuse_on not in ("object", "around-object", "scene"):
             raise ValueError("fuse_on must be 'object', 'around-object', or 'scene'")
-        from ..fusion.tsdf_volume import TsdfVolume
-
-        self._volume = TsdfVolume(voxel_size, sdf_trunc, depth_trunc, color=True)
+        self._voxel_size = voxel_size
+        self._sdf_trunc = sdf_trunc
+        self._depth_trunc = depth_trunc
+        self._volume: Any = None
         self._predict = predictor
         self._masks = mask_provider
         self._fuse_on = fuse_on
@@ -198,6 +227,7 @@ class MultiViewObjectFusion:
             raise EmptyResult(
                 "the object was not found in any view: frame it larger, with more light"
             ) from error
+        self._volume = self._new_volume([k for _, k, _ in predicted])
         progress(PREDICT_END, "fusing the views")
         for count, (index, image, grid, (depth, k, cfw)) in enumerate(
             zip(chosen, images, grids, predicted), start=1
@@ -205,6 +235,18 @@ class MultiViewObjectFusion:
             check()
             self._fuse_view(cv2, index, image, grid, depth * np.float32(scale), k, scaled_pose(cfw, scale))
             progress(PREDICT_END + (1.0 - PREDICT_END) * count / len(chosen), f"fused view {count} of {len(chosen)}")
+
+    def _new_volume(self, ks: list[np.ndarray]) -> Any:
+        from ..fusion.tsdf_volume import TsdfVolume
+
+        voxel = self._voxel_size if self._voxel_size is not None else voxel_for(ks)
+        trunc = self._sdf_trunc if self._sdf_trunc is not None else TRUNCATION_VOXELS * voxel
+        return TsdfVolume(voxel, trunc, self._depth_trunc, color=True)
+
+    @property
+    def voxel_size(self) -> float | None:
+        """The voxel size fused at, once :meth:`finish` has run."""
+        return None if self._volume is None else self._volume.voxel_size
 
     def _predict_views(
         self,

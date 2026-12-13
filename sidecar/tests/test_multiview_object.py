@@ -227,3 +227,44 @@ def test_more_frames_than_one_pass_are_spread_to_the_view_cap(tmp_path):
     engine.finish()
     assert seen == [mvo.MAX_VIEWS]
     assert sorted(engine.placed_poses) == mvo.pick_views(20)
+
+
+def test_voxels_are_two_pixels_of_footprint_at_the_object_depth():
+    k = np.array([[400.0, 0, 252], [0, 400.0, 189], [0, 0, 1]])
+    # 0.4 m / 400 px = 1 mm a pixel; two pixels.
+    assert mvo.voxel_for([k, k]) == pytest.approx(0.002)
+
+
+def test_voxel_size_stays_within_its_bounds():
+    wide = np.array([[40.0, 0, 32], [0, 40.0, 24], [0, 0, 1]])
+    narrow = np.array([[4000.0, 0, 32], [0, 4000.0, 24], [0, 0, 1]])
+    assert mvo.voxel_for([wide]) == mvo.VOXEL_RANGE_M[1]
+    assert mvo.voxel_for([narrow]) == mvo.VOXEL_RANGE_M[0]
+
+
+def test_views_without_a_focal_length_are_an_error():
+    with pytest.raises(ValueError, match="focal"):
+        mvo.voxel_for([np.zeros((3, 3))])
+
+
+def test_fuses_at_the_size_the_views_resolve(tmp_path):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    paths, predicted = _plane_views(tmp_path)
+    engine = mvo.MultiViewObjectFusion(lambda images: predicted, fuse_on="scene")
+    for path in paths:
+        engine.add_frame(path)
+    assert engine.voxel_size is None  # sized once DA3 has run
+    engine.finish()
+    assert engine.voxel_size == pytest.approx(mvo.voxel_for([k for _, k, _ in predicted]))
+
+
+def test_a_given_voxel_size_is_kept(tmp_path):
+    pytest.importorskip("open3d")
+    pytest.importorskip("cv2")
+    paths, predicted = _plane_views(tmp_path)
+    engine = mvo.MultiViewObjectFusion(lambda images: predicted, fuse_on="scene", voxel_size=0.005)
+    for path in paths:
+        engine.add_frame(path)
+    engine.finish()
+    assert engine.voxel_size == pytest.approx(0.005)
