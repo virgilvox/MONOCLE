@@ -44,8 +44,16 @@ Done and committed:
   (`fused-mesh.ply`), and the model is built from those. `useDepthSensors`
   only lists the sensors now. The sidecar's first stream (`depthStream`, 5 Hz
   previews) and `depthStage`, with `sensors/feed.py`, `pairing.py` and
-  `stage.py`, were removed once the relay carried colour. Live scans do not
-  use the Astra Pro's UVC colour camera yet.
+  `stage.py`, were removed once the relay carried colour. Hand-held scans
+  take colour from the Astra Pro's UVC camera: the page streams its frames
+  to the fusion worker (`useSensorRelay.feedColour`), which pairs each depth
+  frame with the colour frame nearest its read time and draws it registered
+  (`workers/fusion/colourFeed.ts`, a centred crop from the two fields of
+  view, no baseline yet). That colour is not in the depth recording, so the
+  rebuilt surface takes the live surface's colour by nearest vertex
+  (`lib/depth/colourTransfer.ts`). In depth mode the Depth tab shows the
+  sensor's depth and the fused surface; the Camera tab shows the colour
+  camera. The turntable depth mode is still depth only.
 
 Measured on the owner's Astra Pro (firmware 5.8.22, ConstShift 200, plugged in
 through two Dell dock hubs and a USB 2.0 hub):
