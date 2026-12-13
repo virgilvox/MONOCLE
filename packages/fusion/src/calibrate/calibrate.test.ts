@@ -150,12 +150,20 @@ describe('calibration from a rendered board sweep', () => {
     expect(Math.abs(calibration.angleScale - 1)).toBeLessThan(0.02)
   }
 
-  it('finds the axis from depth alone', () => sweepAndCheck('nothing'))
+  // Rendering and fitting a sweep takes about 3 s here and more on a CI
+  // runner, past vitest's 5 s default.
+  const SWEEP_TIMEOUT_MS = 30_000
+
+  it('finds the axis from depth alone', () => sweepAndCheck('nothing'), SWEEP_TIMEOUT_MS)
 
   // The board's plane runs on below the platter and meets the table past its
   // edge; the axis point must stay on the platter top, where the scan's crop
   // is measured from.
-  it('keeps the axis point on the platter with a table below it', () => sweepAndCheck('table'))
+  it(
+    'keeps the axis point on the platter with a table below it',
+    () => sweepAndCheck('table'),
+    SWEEP_TIMEOUT_MS,
+  )
 })
 
 describe("the board's foot", () => {
