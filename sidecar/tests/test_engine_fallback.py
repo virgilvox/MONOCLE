@@ -88,3 +88,16 @@ def test_other_failures_are_not_hidden():
     engine.add_frame(Path("a.png"))
     with pytest.raises(EmptyResult):
         engine.finish()
+
+
+def test_a_fallback_result_says_so_and_is_provisional():
+    from monocle_sidecar.tracking.fallback import OUT_OF_MEMORY
+
+    fallback = _Engine()
+    fallback.warnings = ["tracking-gaps"]
+    engine = FallbackOnMemory(_Engine(OutOfMemory("no room")), lambda: fallback)
+    engine.add_frame(Path("a.png"))
+    assert engine.warnings == [] and not engine.provisional
+    engine.finish()
+    assert engine.warnings == ["tracking-gaps", OUT_OF_MEMORY]
+    assert engine.provisional

@@ -39,6 +39,22 @@ def test_a_stage_builds_once_then_hits(tmp_path):
     assert StageCache.meta(first) == {"frames": 3}
 
 
+def test_a_discarded_entry_is_built_again(tmp_path):
+    cache = StageCache(tmp_path)
+    calls = []
+
+    def build(folder):
+        calls.append(folder)
+        return {}
+
+    cache.get_or_build("fuse", "k", build)
+    cache.discard("fuse", "k")
+    assert cache.get("fuse", "k") is None
+    cache.get_or_build("fuse", "k", build)
+    assert len(calls) == 2
+    cache.discard("fuse", "missing")  # nothing there is not an error
+
+
 def test_a_failed_build_leaves_nothing_behind(tmp_path):
     cache = StageCache(tmp_path)
 

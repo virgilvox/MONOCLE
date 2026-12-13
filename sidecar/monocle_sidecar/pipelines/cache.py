@@ -107,6 +107,10 @@ class StageCache:
             shutil.rmtree(scratch, ignore_errors=True)
         return final
 
+    def discard(self, stage: str, key: str) -> None:
+        """Forget ``key``'s output, so the next ``get_or_build`` builds it again."""
+        shutil.rmtree(self.entry(stage, key), ignore_errors=True)
+
     @staticmethod
     def meta(folder: Path) -> dict[str, Any]:
         return json.loads((folder / STATUS_FILE).read_text(encoding="utf-8")).get("meta", {})

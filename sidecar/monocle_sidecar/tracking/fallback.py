@@ -21,6 +21,9 @@ from ..progress import call_finish
 
 log = logging.getLogger(__name__)
 
+# The result's warning when the fallback built it (see ``resultWarnings.ts``).
+OUT_OF_MEMORY = "da3-out-of-memory"
+
 
 class FallbackOnMemory:
     def __init__(self, primary: Any, fallback: Callable[[], Any]) -> None:
@@ -33,6 +36,20 @@ class FallbackOnMemory:
     @property
     def placed_poses(self) -> dict[int, Any]:
         return self._active.placed_poses
+
+    @property
+    def warnings(self) -> list[str]:
+        """The active engine's warnings, and :data:`OUT_OF_MEMORY` once the
+        fallback has taken over."""
+        own = list(getattr(self._active, "warnings", []))
+        return own + [OUT_OF_MEMORY] if self.fell_back else own
+
+    @property
+    def provisional(self) -> bool:
+        """Whether this result stands in for the one asked for. The walk
+        recipe does not cache it, so asking again tries the primary again
+        (after the user has closed other apps, say)."""
+        return self.fell_back
 
     @property
     def frame_count(self) -> int:

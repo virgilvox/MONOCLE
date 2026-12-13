@@ -17,6 +17,7 @@ describe('pose-source warnings', () => {
       'missing-poses',
       'tracking-lost',
       'dim-stops',
+      'da3-out-of-memory',
     ] as const) {
       const text = warningText(code)
       expect(text.title.length).toBeGreaterThan(10)

@@ -163,3 +163,47 @@ def test_an_engines_doubts_about_its_poses_reach_the_result(tmp_path):
     )
     # The sphere is a good shape: only the engine knows the poses were not.
     assert result["warnings"] == ["tracking-gaps"]
+
+
+class _StandInEngine(_DeferringEngine):
+    """Built a result in place of the one asked for, like the object engine
+    after Depth Anything 3 ran out of memory."""
+
+    provisional = True
+    warnings = ["da3-out-of-memory"]
+
+
+def test_a_stand_in_result_is_reported_and_not_cached(tmp_path, monkeypatch):
+    o3d = pytest.importorskip("open3d")
+    pytest.importorskip("trimesh")
+    from monocle_sidecar.pipelines import walk
+
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    paths = []
+    for i in range(3):
+        path = frames / f"frame_{i:05d}.png"
+        path.write_bytes(bytes([i]))
+        paths.append(path)
+    built: list[_StandInEngine] = []
+
+    def default_engine(*_args):
+        def build(_frames_dir: Path) -> _StandInEngine:
+            built.append(_StandInEngine(o3d))
+            return built[-1]
+
+        return build
+
+    # The real engine, through a persistent cache, without loading a model.
+    monkeypatch.setattr(walk, "_default_engine", default_engine)
+    monkeypatch.setattr(walk, "_fuse_params", lambda *_args: {"engine": "stand-in"})
+    cache = tmp_path / "cache"
+    for run in range(2):
+        result = walk.run_walk_recipe(
+            paths, frames, tmp_path / f"out{run}", "fast", False, lambda *_: None, lambda: False, cache_dir=cache
+        )
+        assert result["warnings"] == ["da3-out-of-memory"]
+    # Asked twice, built twice: the stand-in was never kept.
+    assert len(built) == 2
+    assert not any((cache / "fuse").iterdir())
+    assert not any((cache / "finish").iterdir())

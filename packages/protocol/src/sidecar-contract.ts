@@ -324,6 +324,9 @@ export type ScanWarning =
   | 'tracking-lost'
   /** Turntable stops where the depth camera read almost nothing. */
   | 'dim-stops'
+  /** Depth Anything 3 ran out of GPU memory and Depth Anything V2 built the
+   * scan instead (`tracking/fallback.py`); it is not cached. */
+  | 'da3-out-of-memory'
 
 export interface ReconstructResult {
   /** Primary output file: the mesh (STL) for a mesh result, else the point

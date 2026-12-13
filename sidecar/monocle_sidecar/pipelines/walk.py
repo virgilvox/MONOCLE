@@ -120,6 +120,11 @@ def run_walk_recipe(
         warnings = json.loads((finished / VERDICT).read_text(encoding="utf-8"))["warnings"]
         if warnings:
             result["warnings"] = warnings
+        if StageCache.meta(fused).get("provisional", False):
+            # A stand-in (DA3 out of memory, built by the object engine) is
+            # not kept under the key of the scan that was asked for.
+            cache.discard("finish", finish_key)
+            cache.discard("fuse", fuse_key)
         progress.at("write", 1.0, "done")
         return result
 
@@ -253,7 +258,14 @@ def _fuse(
     # What the engine knows about its own camera path: a mesh's shape cannot
     # show that the poses were guessed or drifted.
     warnings = list(getattr(engine, "warnings", []))
-    return {"frames": len(frame_paths), "placed": len(placed), "isolated": isolated, "warnings": warnings}
+    provisional = bool(getattr(engine, "provisional", False))
+    return {
+        "frames": len(frame_paths),
+        "placed": len(placed),
+        "isolated": isolated,
+        "warnings": warnings,
+        "provisional": provisional,
+    }
 
 
 def _finish(fused: Path, folder: Path, quality: str) -> dict[str, Any]:

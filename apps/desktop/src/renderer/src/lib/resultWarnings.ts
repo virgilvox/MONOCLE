@@ -41,6 +41,11 @@ const WARNINGS: Record<ScanWarning, { title: string; advice: string }> = {
     advice:
       'The object may have been nearer than the sensor reads (about 0.6 m) or out of its view at those angles. Move the depth camera back and centre the object on the platform.',
   },
+  'da3-out-of-memory': {
+    title: 'Depth Anything 3 ran out of graphics memory, so Depth Anything V2 made this scan.',
+    advice:
+      'V2 scans are coarser. Close other apps that use the graphics card, then reconstruct again to retry Depth Anything 3, or pick a smaller Model size in Settings.',
+  },
 }
 
 /** A result's warning in words. A code this page does not know (a newer
