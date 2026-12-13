@@ -41,6 +41,67 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
+### Release 1.3.0: photogrammetry, pose refinement, splats (2026-12-12, night)
+
+Published as v1.3.0 (main at `7ba1d6d`). All four installers built; the Mac
+build compiled the Object Capture helper and passed the bundled pycolmap
+check. Not yet installed and run from the release build: the first real
+scan in the installed app is still to do.
+
+What shipped:
+
+- **COLMAP pose refinement for DA3** (`sidecar/monocle_sidecar/sfm/`,
+  `tracking/da3_refinement.py`). On by default for DA3 with a moving camera,
+  a toggle in Settings, Tracking. COLMAP maps the 16 DA3 views plus helper
+  frames (150 in all) in a child process, a similarity on camera centres
+  brings its poses into DA3's frame, and DA3 runs again posed. TUM teddy
+  against the Kinect geometry: mesh median error 6.2 to 3.6 mm, p90 23.1 to
+  15.8 mm, coverage median 12.2 to 10.6 mm. What made COLMAP work:
+  `multiple_models=True` keeping the largest model, no custom init
+  thresholds, and the helper frames (16 views alone are too sparse).
+  Triangulating at DA3's own poses kept 14 points and is a dead end.
+- **Photogrammetry method** (`backends/photogrammetry.py`,
+  `photogrammetry/`). Apple Object Capture through the Swift helper
+  (`apps/desktop/native/objcap`, built by `scripts/build-objcap.mjs`, macOS
+  12 target), keeping its texture in GLB and OBJ; or COLMAP plus DA3 posed at
+  COLMAP's cameras, or DA2 fitted to COLMAP's sparse points, on any platform.
+  arm64 Linux has no pycolmap wheel, so there it has no engine.
+- **Every DA3 output**: mesh, point cloud, COLMAP project, Gaussian splat.
+  The quick splat (`outputs/splat.py`) works with any checkpoint (teddy: 80 s,
+  262k Gaussians, standard 3DGS PLY that plyfile reads). The learned splat
+  needs Giant, which does not fit on the 16 GB M1: fp16 weights alone are
+  3.9 GB and two views ran out of memory even at a 0.65 MPS watermark. Do
+  not retry Giant here without a new memory strategy (offloading, or
+  running the trunk and the gs head separately).
+
+CI on main needed two fixes after the push: the rendered calibration sweeps
+in `packages/fusion` got a 30 s timeout (they ran past 5 s on the runner),
+and the research notes were run through Prettier.
+
+**Download size.** The Mac zip is 888 MB (1.8 GB unpacked). Measured from
+the shipped app:
+
+| Part                                                                              | Unpacked | Zipped |
+| --------------------------------------------------------------------------------- | -------- | ------ |
+| `app.asar` (renderer, mostly live-depth models and wasm)                          | 346 MB   | 249 MB |
+| `Resources/models` (DA2 fp32 for the sidecar, ISNet fp32)                         | 262 MB   | 244 MB |
+| Electron framework                                                                | 233 MB   | 90 MB  |
+| Python: open3d, cv2, scipy, onnxruntime, numpy, pycolmap                          | 656 MB   | 215 MB |
+| Python: open3d's unused extras (dash, plotly, pandas, sklearn, matplotlib, sympy) | 190 MB   | 45 MB  |
+
+Waste worth removing, roughly 250 to 300 MB off the download:
+
+- DA2 Small fp32 ships twice: 94.5 MB in the renderer for the wasm fallback
+  and 94 MB in `Resources/models` for the sidecar. One copy, read by both.
+- Five onnxruntime-web wasm builds (99 MB): `jsep` (WebGPU) and the plain
+  threaded build are the two used; `jspi`, `asyncify`, and a second
+  `asyncify` copy that Vite put in `assets/` are not.
+- ISNet is fp32 (183 MB); an fp16 export would be about half, if its masks
+  hold up (measure against the current masks first).
+- open3d's dashboard dependencies can be uninstalled from the bundle after
+  install (`bundle-python.mjs`), and `opencv-contrib-python` could become the
+  headless build, if nothing imports the GUI parts.
+
 ### Hand-held depth scans in the app (2026-12-12, evening)
 
 The GPU tracker now runs live in the app, behind Markerless tracking
@@ -1098,8 +1159,8 @@ monocle-scan-*/frames` for reproducing a scan without a webcam.
   loads real Depth Anything V2 or ISNet weights (see sidecar/README.md). Run
   any sidecar tier alone on this machine, never next to another model job or a
   big build.
-  As of 2026-12-11: desktop 414 tests, protocol 13, sidecar fast tier 531,
-  walk tier 14.
+  As of 2026-12-12: desktop 557 tests, sidecar full suite 654 passed and 4
+  skipped (about 13 minutes on the M1).
 - `.github/workflows/ci.yml` runs typecheck/test/format/build on push and PR.
 - `.github/workflows/release.yml` builds installers for macOS (Apple Silicon
   only), Windows x64, and Linux AppImage (x64 + arm64) on a `v*.*.*` tag;
@@ -1124,7 +1185,7 @@ onto the two-pass `orb_pgo` estimator, which garbled real captures; the fix
 (commit 77174c9) pointed the default back at the proven `LiveWalkFusion` and
 demoted the two-pass to opt-in. `ObjectScanFusion` has since replaced both as
 the default. The installer is lean `walk` on every platform
-(~680 MB on mac arm64); the DA3 multi-view stack is the on-demand pack, not
+(888 MB zip on mac arm64 as of 1.3.0; see "Download size" above); the DA3 multi-view stack is the on-demand pack, not
 bundled.
 
 Remaining, from the latest adversarial audit and earlier ranked lists:
