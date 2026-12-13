@@ -164,11 +164,12 @@ export function useCiclopRun(options: CiclopRunOptions) {
           await capture.stageIntrinsics(json(camera))
           intrinsicsStaged = true
         }
-        await capture.stageFrame(await encodeBitmapToPng(bitmap))
-        // Rewritten after every frame, so a scan stopped early still has an
-        // angle for each frame it kept.
+        // The angle is written before its frame: Stop can end the session
+        // between the two, and a frame without an angle fails the whole
+        // build, where an angle without a frame is never read.
         angles.push(stop.angle)
         await capture.stageTurntable(json(turntableRecord(angles, calibration)))
+        await capture.stageFrame(await encodeBitmapToPng(bitmap))
       } finally {
         bitmap.close()
       }

@@ -80,6 +80,19 @@ describe('useCiclopRun', () => {
     expect(run.done.value).toBe(4)
   })
 
+  it('stages each angle before its frame, so a frame never lacks one', async () => {
+    const order: string[] = []
+    hoisted.capture!.stageFrame!.mockImplementation(async () => {
+      order.push('frame')
+    })
+    hoisted.capture!.stageTurntable!.mockImplementation(async () => {
+      order.push('angles')
+    })
+    const run = useCiclopRun({ grab: async () => bitmap() })
+    expect(await finish(run.runTurntable())).toBe(true)
+    expect(order.slice(0, 4)).toEqual(['angles', 'frame', 'angles', 'frame'])
+  })
+
   it('parks and says why when the camera stops mid-run', async () => {
     let frames = 0
     const run = useCiclopRun({ grab: async () => (++frames > 2 ? null : bitmap()) })
