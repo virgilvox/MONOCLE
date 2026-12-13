@@ -83,7 +83,8 @@ describe('objectScanDetail', () => {
 
 describe('backendSettings', () => {
   it('offers only the settings a backend reads', () => {
-    expect(backendSettings('depth-anything-v2-walk')).toEqual({ quality: false, device: false })
+    // The Object scan decimates to the tier too, so its Quality shows.
+    expect(backendSettings('depth-anything-v2-walk')).toEqual({ quality: true, device: false })
     expect(backendSettings('depth-anything-3')).toEqual({ quality: true, device: true })
     expect(backendSettings('ciclop-laser')).toEqual({ quality: true, device: false })
   })

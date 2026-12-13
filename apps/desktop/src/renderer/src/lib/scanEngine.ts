@@ -79,14 +79,15 @@ export function objectScanDetail(gpu: boolean, da3Installed: boolean): string {
 }
 
 /**
- * Which Advanced settings a backend reads. The Object scan (and the turntable
- * and depth camera scans it runs) sizes its own fusion grid and never reaches
- * the triangle caps the quality tiers set, and only standalone Depth Anything 3
- * picks a compute device; a control that changes nothing is hidden.
+ * Which Advanced settings a backend reads. Every backend decimates to the
+ * quality tier's triangle cap (the Object scan too: its 2 mm Depth Anything 3
+ * fusion and the depth camera's 1 mm rebuild both pass the Balanced cap), so
+ * Quality always shows; a pick the user cannot see would still apply. Only
+ * standalone Depth Anything 3 picks a compute device.
  */
 export function backendSettings(backend: string): { quality: boolean; device: boolean } {
   return {
-    quality: backend !== TURNED_OBJECT_BACKEND,
+    quality: true,
     device: backend === 'depth-anything-3',
   }
 }
