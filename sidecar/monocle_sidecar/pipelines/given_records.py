@@ -108,6 +108,7 @@ def _handheld(path: Path) -> GivenRecord:
     if not isinstance(frames, list) or not frames:
         raise InvalidParams(f"{path.name} lists no frames")
     poses: dict[int, np.ndarray] = {}
+    placed_only = 0
     for index, frame in enumerate(frames):
         if not isinstance(frame, dict):
             raise InvalidParams(f"{path.name} has a frame that is not an object")
@@ -116,10 +117,16 @@ def _handheld(path: Path) -> GivenRecord:
         pose = _pose(frame["pose"])
         if pose is None:
             raise InvalidParams(f"{path.name} has a frame whose pose is not 4x4")
-        poses[index] = pose
+        # A frame placed but not fused (a poor track, or one still settling
+        # after a relocalisation) can sit well off the path; the finish
+        # stage fits its crop axis to these poses, so only fused ones count.
+        if frame.get("fused", True):
+            poses[index] = pose
+        else:
+            placed_only += 1
     if not poses:
         raise InvalidParams(f"{path.name} places no frame")
-    unplaced = len(frames) - len(poses)
+    unplaced = len(frames) - len(poses) - placed_only
     warnings = [TRACKING_LOST] if unplaced > UNPLACED_WARNING_SHARE * len(frames) else []
     return GivenRecord(
         file=path.name,

@@ -209,6 +209,17 @@ def test_a_handheld_record_places_every_tracked_frame(tmp_path):
     assert engine.warnings == []
 
 
+def test_a_frame_placed_but_not_fused_does_not_steer_the_crop(tmp_path):
+    record = _handheld()
+    # Relocalised and still settling: it has a pose but was not fused.
+    record["frames"][4] = {**record["frames"][1], "fused": False, "relocalised": True}
+    (tmp_path / HANDHELD_RECORD_FILE).write_text(json.dumps(record), encoding="utf-8")
+    engine = GivenMeshFusion(tmp_path)
+    assert 4 not in engine.placed_poses
+    # It was tracked, so it does not count towards losing the camera.
+    assert engine.warnings == []
+
+
 def test_a_room_is_kept_whole_and_lost_tracking_is_reported(tmp_path):
     poses = [np.eye(4).tolist()] * 4 + [None] * 6
     (tmp_path / HANDHELD_RECORD_FILE).write_text(json.dumps(_handheld("room", poses)), encoding="utf-8")
