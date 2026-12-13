@@ -243,6 +243,14 @@ const scanTitle = computed(() => {
           <Icon name="stop" :size="14" />
           {{ finishLabel }}
         </button>
+        <button
+          v-if="!setup.liveDepthCamera && !ciclopMode"
+          class="quiet"
+          @click="session.discardScan"
+        >
+          <Icon name="cancel" :size="14" />
+          Discard and start over
+        </button>
       </div>
     </section>
   </div>

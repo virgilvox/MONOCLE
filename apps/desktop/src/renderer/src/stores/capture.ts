@@ -32,6 +32,13 @@ export const useCaptureStore = defineStore('capture', () => {
       outcome.savedPath.value === null,
   )
 
+  /** Throw away the scan in progress: end its session and clear what it
+   * staged, back to the Start scan state. */
+  async function discardScan(): Promise<void> {
+    await session.endScan()
+    session.resetCapture(settings.effectiveMotion.value)
+  }
+
   /** Open a capture session in the main process and start scanning. Clears the
    * previous reconstruction so a new scan starts from a clean slate instead of
    * leaving the old mesh in the preview and the workflow reading as finished. */
@@ -168,6 +175,7 @@ export const useCaptureStore = defineStore('capture', () => {
 
     // Capture session.
     sessionMotion: session.sessionMotion,
+    discardScan,
     frameCount: session.frameCount,
     laserStepCount: session.laserStepCount,
     backgroundCount: session.backgroundCount,

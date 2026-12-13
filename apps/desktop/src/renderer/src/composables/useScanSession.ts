@@ -165,6 +165,13 @@ export function createScanSession(options: ScanSessionOptions) {
     await capture.endScan()
   }
 
+  /** Stop a webcam scan and throw its frames away. */
+  async function discardScan(): Promise<void> {
+    loop.stopLoop()
+    options.stopLive()
+    await capture.discardScan()
+  }
+
   async function captureFrame(): Promise<void> {
     await loop.grabFrame(true)
   }
@@ -214,6 +221,7 @@ export function createScanSession(options: ScanSessionOptions) {
     objectPlaced,
     skipEmptyScene,
     stopScan,
+    discardScan,
     captureFrame,
     reconstruct,
     runSynthetic,

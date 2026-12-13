@@ -10,8 +10,10 @@ const props = withDefaults(
     scanning: boolean
     /** Turn the camera image clockwise (a Ciclop's camera is on its side). */
     rotation?: Rotation
+    /** What to say when there is no stream, instead of the webcam hint. */
+    emptyHint?: string
   }>(),
-  { rotation: 0 },
+  { rotation: 0, emptyHint: 'Select a device and start the camera to preview.' },
 )
 
 const sideways = computed(() => props.rotation === 90 || props.rotation === 270)
@@ -63,7 +65,7 @@ defineExpose({ grab })
     <div v-if="!active" class="overlay">
       <Icon name="camera" :size="26" class="overlay-glyph" />
       <p class="muted">No camera stream</p>
-      <p class="faint">Select a device and start the camera to preview.</p>
+      <p class="faint">{{ emptyHint }}</p>
     </div>
 
     <div v-if="scanning" class="recording">

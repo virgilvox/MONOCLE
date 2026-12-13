@@ -133,7 +133,7 @@ function onSave(): void {
 
 <template>
   <section class="panel">
-    <h2>Reconstruct</h2>
+    <h2>{{ result ? 'Your model' : 'Build the model' }}</h2>
     <div class="stack">
       <p class="faint preset-line">
         Using <span class="strong">{{ methodLabel }}</span>

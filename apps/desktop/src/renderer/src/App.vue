@@ -115,8 +115,18 @@ watch(
 watch(depthFusion, (fusing) => {
   if (!fusing) void sensorRelay.stop()
 })
-// The depth camera's colour comes from its own webcam, which the scan
-// session starts for it (depthColorCamera); its frames colour the fusion.
+// The depth camera's colour comes from its own webcam (depthColorCamera),
+// started once the depth stream is up; its frames colour the fusion. Any
+// other webcam would not line up with the depth, so none is started then.
+watch(
+  () =>
+    [sensorRelay.status.value, depthFusion.value, depthColorCamera(camera.devices.value)] as const,
+  ([status, fusing, colourCamera]) => {
+    if (status === 'streaming' && fusing && colourCamera && !camera.active.value) {
+      void session.startCamera(colourCamera)
+    }
+  },
+)
 watch(
   () => [depthFusion.value, camera.stream.value] as const,
   ([fusing, stream]) => sensorRelay.feedColour(fusing ? stream : null),

@@ -105,7 +105,7 @@ export const METHODS: MethodInfo[] = [
   {
     id: 'snapshot',
     scanner: 'webcam',
-    label: 'Relief from one photo',
+    label: 'Quick depth snapshot',
     description: 'One frame becomes a depth relief. Fast, front side only.',
     icon: 'lens',
     needsDa3: false,

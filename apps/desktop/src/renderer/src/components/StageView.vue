@@ -51,6 +51,9 @@ defineProps<{
   previewOutput: ReconstructOutput
 }>()
 
+/** The Camera tab with a depth camera but no colour camera streaming. */
+const NO_COLOUR_CAMERA =
+  "The depth camera's own colour camera was not found. Scans will be depth only."
 const emit = defineEmits<{ select: [id: StageView]; tabsKeydown: [event: KeyboardEvent] }>()
 
 const cameraView = ref<InstanceType<typeof CameraView> | null>(null)
@@ -64,6 +67,7 @@ defineExpose({ grab: async () => (await cameraView.value?.grab()) ?? null })
       <div v-show="view === 'camera'" class="layer">
         <CameraView
           ref="cameraView"
+          :empty-hint="depthFusion ? NO_COLOUR_CAMERA : undefined"
           :stream="stream"
           :active="cameraActive"
           :scanning="scanning"
