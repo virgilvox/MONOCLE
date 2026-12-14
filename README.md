@@ -29,7 +29,7 @@ app (see [Optional downloads](#optional-downloads)).
 | You have                                      | You can                                                                                                |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | A webcam or phone-as-webcam                   | Scan objects by walking round them or turning them, shoot photogrammetry, or grab a quick depth relief |
-| A bq Ciclop (or clone)                        | Laser scan, turntable scan, Depth Anything or photogrammetry on the turntable                           |
+| A bq Ciclop (or clone)                        | Laser scan, turntable scan, Depth Anything or photogrammetry on the turntable                          |
 | An Orbbec Astra or other OpenNI2 depth camera | Scan live by hand, or stand it in front of the Ciclop turntable (Mac app for now)                      |
 | An iPhone with LiDAR                          | Import a Stray Scanner recording, sized in real units                                                  |
 
