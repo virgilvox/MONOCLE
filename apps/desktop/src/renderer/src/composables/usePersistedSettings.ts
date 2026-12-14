@@ -48,6 +48,7 @@ export function usePersistedSettings(options: PersistOptions) {
   if (saved.motion !== undefined) capture.motion = saved.motion
   if (saved.depthModel !== undefined) capture.depthModel = saved.depthModel
   if (saved.markerless !== undefined) capture.markerless = saved.markerless
+  if (saved.cameraRotation !== undefined) capture.cameraRotation = saved.cameraRotation
   if (saved.handheldPreset !== undefined) capture.handheldPreset = saved.handheldPreset
   if (saved.refinePoses !== undefined) capture.refinePoses = saved.refinePoses
   if (saved.splat !== undefined) capture.splat = saved.splat
@@ -95,6 +96,7 @@ export function usePersistedSettings(options: PersistOptions) {
       motion: capture.motion,
       depthModel: capture.depthModel,
       markerless: capture.markerless,
+      cameraRotation: capture.cameraRotation,
       handheldPreset: capture.handheldPreset,
       refinePoses: capture.refinePoses,
       splat: capture.splat,

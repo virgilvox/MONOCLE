@@ -99,6 +99,7 @@ describe('usePersistedSettings', () => {
         motion: 'camera',
         depthModel: 'auto',
         markerless: false,
+        cameraRotation: 0,
         handheldPreset: 'person',
         liveEnabled: false,
         cameraDeviceId: null,

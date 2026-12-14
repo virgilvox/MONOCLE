@@ -108,9 +108,10 @@ export function createScanSession(options: ScanSessionOptions) {
   }
 
   function startCapturing(): void {
-    // Photogrammetry on the Ciclop takes the same photos as the turntable
-    // mode; only the model built from them differs.
-    if (ciclopMode() === 'turntable' || ciclopMode() === 'photogrammetry') {
+    // Photogrammetry and Depth Anything on the Ciclop take the same photos
+    // as the turntable mode; only the model built from them differs.
+    const mode = ciclopMode()
+    if (mode === 'turntable' || mode === 'photogrammetry' || mode === 'depth-anything') {
       void ciclopTurntable()
       return
     }
@@ -122,7 +123,8 @@ export function createScanSession(options: ScanSessionOptions) {
   /** The Ciclop turns the object through its views, one frame each, and the
    * scan ends on its own; a failure keeps the frames taken so far. */
   async function ciclopTurntable(): Promise<void> {
-    await options.ciclop?.run.runTurntable()
+    // Without the angle record the sidecar builds from depth, not outlines.
+    await options.ciclop?.run.runTurntable({ angles: options.ciclop.mode() !== 'depth-anything' })
     if (capture.scanning) await stopScan()
   }
 

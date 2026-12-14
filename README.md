@@ -29,7 +29,7 @@ app (see [Optional downloads](#optional-downloads)).
 | You have                                      | You can                                                                                                |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | A webcam or phone-as-webcam                   | Scan objects by walking round them or turning them, shoot photogrammetry, or grab a quick depth relief |
-| A bq Ciclop (or clone)                        | Laser scan, turntable scan, or photogrammetry on the turntable                                         |
+| A bq Ciclop (or clone)                        | Laser scan, turntable scan, Depth Anything or photogrammetry on the turntable                           |
 | An Orbbec Astra or other OpenNI2 depth camera | Scan live by hand, or stand it in front of the Ciclop turntable (Mac app for now)                      |
 | An iPhone with LiDAR                          | Import a Stray Scanner recording, sized in real units                                                  |
 
@@ -65,6 +65,8 @@ Tips that make the biggest difference:
 - **Keep the object still and move the camera all the way round**, slowly,
   each view overlapping the last. Or put the camera on a stand and turn the
   object; MONOCLE asks which you are doing.
+- **Camera on its side or upside down?** Turn the image under Camera before
+  you scan, so the model comes out upright.
 - **Scanning yourself?** Holding the camera at arm's length and turning does
   not work: the camera turns with you, so it only ever sees your front. Sit
   on a swivel chair in front of a camera on a stand and choose **Turn the
@@ -92,10 +94,12 @@ objects. Besides a mesh it can make a point cloud, a COLMAP project, or a
 Gaussian splat (a `.ply` that splat viewers open).
 
 **Ciclop scanner.** Plug the board in by USB and press Connect. Nothing is
-flashed; MONOCLE speaks the firmware the board ships with. Four modes:
+flashed; MONOCLE speaks the firmware the board ships with. Five modes:
 
 - _Turntable_: the shape is carved from the object's outline at each exact
   step. No lasers, no calibration.
+- _Depth Anything_: the same steps, with depth estimated in each photo, so
+  dents and hollows that carving misses come through.
 - _Photogrammetry_: the same steps, made into a textured model.
 - _Laser scan_: the classic Ciclop method, in real millimetres. Calibrate
   once with the printed chessboard, and scan in a dim room.

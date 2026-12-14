@@ -17,7 +17,7 @@ import { useCaptureStore } from '../../stores/capture'
 import { useCiclopStore } from '../../stores/ciclop'
 
 const props = defineProps<{
-  mode: 'turntable' | 'photogrammetry' | 'laser'
+  mode: 'turntable' | 'depth-anything' | 'photogrammetry' | 'laser'
   cameraActive: boolean
 }>()
 
@@ -34,6 +34,7 @@ const SECONDS_PER_LASER_STOP = 0.35
 
 const heading = computed(() => {
   if (props.mode === 'laser') return 'Laser scan'
+  if (props.mode === 'depth-anything') return 'Depth Anything on the turntable'
   return props.mode === 'photogrammetry' ? 'Photogrammetry on the turntable' : 'Turntable scan'
 })
 const viewOptions = VIEW_CHOICES.map((views) => ({ value: views, label: `${views} views` }))
@@ -99,7 +100,11 @@ const scanError = computed(() => {
         <p class="faint small">
           One frame every {{ Math.round(360 / ciclop.settings.views) }}°,
           {{ roughDuration(estimate) }}. The lasers stay off;
-          <template v-if="mode === 'photogrammetry'">
+          <template v-if="mode === 'depth-anything'">
+            Depth Anything estimates the depth in each photo, so a matte, textured object works
+            best.
+          </template>
+          <template v-else-if="mode === 'photogrammetry'">
             matching detail between the photos places each view, so more views and a textured object
             work best.
           </template>

@@ -69,6 +69,16 @@ describe('settingsFor', () => {
     )
   })
 
+  it('runs Depth Anything on the Ciclop as a turned object', () => {
+    expect(settingsFor('ciclop-depth-anything')).toMatchObject({
+      motionLock: 'object',
+      backendLock: 'depth-anything-v2-walk',
+    })
+    expect(currentMethod({ ...webcam, scanner: 'ciclop', ciclopMode: 'depth-anything' })).toBe(
+      'ciclop-depth-anything',
+    )
+  })
+
   it('round-trips: a method chosen reads back as itself', () => {
     for (const id of ['object', 'scene', 'snapshot'] as const) {
       const s = settingsFor(id)
@@ -82,6 +92,7 @@ describe('methodsFor and methodSummary', () => {
   it('offers each scanner only its own methods', () => {
     expect(methodsFor('ciclop').map((m) => m.id)).toEqual([
       'ciclop-turntable',
+      'ciclop-depth-anything',
       'ciclop-photogrammetry',
       'ciclop-laser',
       'ciclop-depth',

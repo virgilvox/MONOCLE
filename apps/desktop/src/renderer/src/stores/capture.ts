@@ -134,6 +134,7 @@ export const useCaptureStore = defineStore('capture', () => {
     backendLock: settings.backendLock,
     depthModel: settings.depthModel,
     markerless: settings.markerless,
+    cameraRotation: settings.cameraRotation,
     handheldPreset: settings.handheldPreset,
     refinePoses: settings.refinePoses,
     splat: settings.splat,

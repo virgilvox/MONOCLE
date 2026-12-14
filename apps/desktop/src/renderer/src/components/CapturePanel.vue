@@ -8,6 +8,7 @@ import { computed } from 'vue'
 import CiclopBoard from './ciclop/CiclopBoard.vue'
 import CiclopDepth from './ciclop/CiclopDepth.vue'
 import CiclopRunProgress from './ciclop/CiclopRunProgress.vue'
+import CameraRotation from './CameraRotation.vue'
 import CiclopScan from './ciclop/CiclopScan.vue'
 import DepthHandheldPanel from './depth/DepthHandheldPanel.vue'
 import HandheldScanProgress from './depth/HandheldScanProgress.vue'
@@ -73,6 +74,7 @@ const scanTitle = computed(() => {
   if (ciclopMode.value === 'laser') return 'Laser scan'
   if (ciclopMode.value === 'depth') return 'Turntable scan with the depth camera'
   if (ciclopMode.value === 'photogrammetry') return 'Photogrammetry on the turntable'
+  if (ciclopMode.value === 'depth-anything') return 'Depth Anything on the turntable'
   if (setup.liveDepthCamera) return 'Scanning with the depth camera'
   return turning.value ? 'Turning the object' : 'Moving the camera'
 })
@@ -92,6 +94,11 @@ const scanTitle = computed(() => {
         @start="session.startCamera"
         @stop="camera.stop"
         @change="session.startCamera"
+      />
+      <CameraRotation
+        v-if="setup.scanner === 'webcam'"
+        :model-value="capture.cameraRotation"
+        @update:model-value="capture.cameraRotation = $event"
       />
 
       <template v-if="ciclopMode">
@@ -163,7 +170,11 @@ const scanTitle = computed(() => {
         </p>
         <ScanPhases
           v-if="turning && ciclopMode !== 'laser' && ciclopMode !== 'depth'"
-          :on-turntable="ciclopMode === 'turntable' || ciclopMode === 'photogrammetry'"
+          :on-turntable="
+            ciclopMode === 'turntable' ||
+            ciclopMode === 'photogrammetry' ||
+            ciclopMode === 'depth-anything'
+          "
           :phase="capture.needsEmptyScene ? 'empty' : capture.needsPlacement ? 'place' : 'turn'"
         />
 

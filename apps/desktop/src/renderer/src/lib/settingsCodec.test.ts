@@ -21,6 +21,7 @@ const FULL: SavedSettings = {
   motion: 'object',
   depthModel: 'da2',
   markerless: true,
+  cameraRotation: 90,
   handheldPreset: 'room',
   liveEnabled: true,
   cameraDeviceId: 'abc123',
@@ -78,5 +79,13 @@ describe('settings codec', () => {
     expect(back.scanner).toBe('ciclop')
     // A choice made under version 2 is kept.
     expect(decodeSettings(encodeSettings({ ...FULL, markerless: false })).markerless).toBe(false)
+  })
+
+  it('keeps a quarter-turn camera rotation and drops an odd one', () => {
+    expect(decodeSettings(encodeSettings({ ...FULL, cameraRotation: 270 })).cameraRotation).toBe(
+      270,
+    )
+    const odd = JSON.stringify({ ...FULL, version: 2, cameraRotation: 45 })
+    expect(decodeSettings(odd).cameraRotation).toBeUndefined()
   })
 })

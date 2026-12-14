@@ -1,4 +1,5 @@
 import type { ScanPreset } from '@monoclejs/fusion'
+import type { Rotation } from '../lib/frameRotation'
 import type {
   CaptureMotion,
   DepthModel,
@@ -55,6 +56,8 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
    * On by default since 1.3.1: without it a hand-held depth scan cannot run,
    * and the marker mat that would replace it is not built. */
   const markerless = ref(true)
+  /** How a webcam's image is turned upright (a Ciclop keeps its own mounting). */
+  const cameraRotation = ref<Rotation>(0)
   /** What a hand-held depth scan holds: it sizes the volume. */
   const handheldPreset = ref<ScanPreset>('object')
   /** Tighten Depth Anything 3's own camera positions with COLMAP and run it
@@ -229,6 +232,7 @@ export function useScanSettings(scanning: Readonly<Ref<boolean>>) {
     backendLock,
     depthModel,
     markerless,
+    cameraRotation,
     handheldPreset,
     refinePoses,
     splat,

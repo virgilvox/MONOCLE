@@ -5,6 +5,7 @@
  * keeps its default for it. Pure, so the rules are tested without storage.
  */
 
+import type { Rotation } from './frameRotation'
 import type { ScanPreset } from '@monoclejs/fusion'
 import type {
   CaptureMotion,
@@ -40,6 +41,7 @@ export interface SavedSettings {
   device: ReconstructDevice
   output: ReconstructOutput
   motion: CaptureMotion
+  cameraRotation: Rotation
   depthModel: DepthModel
   markerless: boolean
   handheldPreset: ScanPreset
@@ -51,7 +53,14 @@ export interface SavedSettings {
 }
 
 const SCANNERS: ScannerKind[] = ['webcam', 'ciclop', 'depth-camera']
-const CICLOP_MODES: CiclopMode[] = ['turntable', 'photogrammetry', 'laser', 'depth']
+const ROTATIONS: Rotation[] = [0, 90, 180, 270]
+const CICLOP_MODES: CiclopMode[] = [
+  'turntable',
+  'depth-anything',
+  'photogrammetry',
+  'laser',
+  'depth',
+]
 const DEPTH_MODES: DepthCameraMode[] = ['live', 'import']
 const DEVICES: ReconstructDevice[] = ['auto', 'cpu', 'mps', 'cuda']
 const MOTIONS: CaptureMotion[] = ['camera', 'object']
@@ -138,6 +147,9 @@ export function decodeSettings(raw: string | null): Partial<SavedSettings> {
       OUTPUT_KINDS.map((kind) => kind.id),
     ),
     motion: oneOf(data.motion, MOTIONS),
+    cameraRotation: ROTATIONS.includes(data.cameraRotation as Rotation)
+      ? (data.cameraRotation as Rotation)
+      : undefined,
     depthModel: oneOf(data.depthModel, DEPTH_MODELS),
     markerless: (data.version as number) >= MARKERLESS_SINCE ? bool(data.markerless) : undefined,
     handheldPreset: oneOf(data.handheldPreset, HANDHELD_PRESETS),

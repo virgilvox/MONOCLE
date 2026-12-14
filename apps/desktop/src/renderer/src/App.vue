@@ -133,8 +133,15 @@ watch(
   { immediate: true },
 )
 
-// A Ciclop's camera is mounted on its side; Horus turns it upright.
-const cameraRotation = computed(() => (setup.scanner === 'ciclop' ? ciclop.settings.rotation : 0))
+// A Ciclop's camera is mounted on its side (its own setting, which its
+// calibration depends on); a webcam can be turned any way round.
+const cameraRotation = computed(() =>
+  setup.scanner === 'ciclop'
+    ? ciclop.settings.rotation
+    : setup.scanner === 'webcam'
+      ? capture.cameraRotation
+      : 0,
+)
 const { savedCameraDeviceId } = usePersistedSettings({
   liveEnabled: live.liveEnabled,
   cameraDeviceId: camera.activeDeviceId,

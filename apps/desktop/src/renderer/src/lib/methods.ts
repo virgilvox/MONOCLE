@@ -20,7 +20,7 @@ export type ScannerKind = 'webcam' | 'ciclop' | 'depth-camera'
 
 /** The ways a Ciclop scans: its camera's outlines, photogrammetry from its
  * camera's photos, its lasers, or a depth camera standing in front of it. */
-export type CiclopMode = 'turntable' | 'photogrammetry' | 'laser' | 'depth'
+export type CiclopMode = 'turntable' | 'depth-anything' | 'photogrammetry' | 'laser' | 'depth'
 
 /** The two ways a depth camera is used: a sensor plugged in, or a recording. */
 export type DepthCameraMode = 'live' | 'import'
@@ -31,6 +31,7 @@ export type MethodId =
   | 'photogrammetry'
   | 'snapshot'
   | 'ciclop-turntable'
+  | 'ciclop-depth-anything'
   | 'ciclop-photogrammetry'
   | 'ciclop-laser'
   | 'ciclop-depth'
@@ -117,6 +118,15 @@ export const METHODS: MethodInfo[] = [
     description:
       'The turntable turns the object in exact steps and the shape is carved from its outline at each. Lasers stay off; no calibration.',
     icon: 'orbit',
+    needsDa3: false,
+  },
+  {
+    id: 'ciclop-depth-anything',
+    scanner: 'ciclop',
+    label: 'Depth Anything',
+    description:
+      'The turntable turns the object in exact steps and Depth Anything estimates the depth in each photo, so hollows and dents carving cannot see come through. Lasers stay off; no calibration.',
+    icon: 'lens',
     needsDa3: false,
   },
   {
@@ -236,6 +246,15 @@ export function settingsFor(id: MethodId): MethodSettings {
         motionLock: 'object',
         backendLock: TURNED_OBJECT_BACKEND,
       }
+    case 'ciclop-depth-anything':
+      // The turned-object recipe with depth from each photo. The run leaves
+      // out the angle record, which would choose outline carving instead.
+      return {
+        presetId: 'object-scan',
+        backendOverride: null,
+        motionLock: 'object',
+        backendLock: TURNED_OBJECT_BACKEND,
+      }
     case 'ciclop-photogrammetry':
       // Photogrammetry with the object turning: the backend masks out the
       // still background so the photos match as if the camera circled.
@@ -277,6 +296,7 @@ export function settingsFor(id: MethodId): MethodSettings {
 /** The method each Ciclop mode runs, and the way back. */
 export const CICLOP_METHODS: Record<CiclopMode, MethodId> = {
   turntable: 'ciclop-turntable',
+  'depth-anything': 'ciclop-depth-anything',
   photogrammetry: 'ciclop-photogrammetry',
   laser: 'ciclop-laser',
   depth: 'ciclop-depth',

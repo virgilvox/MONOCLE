@@ -151,7 +151,7 @@ export function useCiclopRun(options: CiclopRunOptions) {
    * the object is in place; each stop keeps one frame. Resolves true when
    * every view was taken.
    */
-  async function runTurntable(): Promise<boolean> {
+  async function runTurntable({ angles: recordAngles = true } = {}): Promise<boolean> {
     let intrinsicsStaged = false
     const calibration = ciclop.plainCalibration()
     const angles: number[] = []
@@ -168,7 +168,7 @@ export function useCiclopRun(options: CiclopRunOptions) {
         // between the two, and a frame without an angle fails the whole
         // build, where an angle without a frame is never read.
         angles.push(stop.angle)
-        await capture.stageTurntable(json(turntableRecord(angles, calibration)))
+        if (recordAngles) await capture.stageTurntable(json(turntableRecord(angles, calibration)))
         await capture.stageFrame(await encodeBitmapToPng(bitmap))
       } finally {
         bitmap.close()
