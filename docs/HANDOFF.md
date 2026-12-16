@@ -41,6 +41,24 @@ Two facts verified on this M1 (macOS 12.7.4) that change earlier assumptions:
   opencv-contrib linked an OpenBLAS from a deleted miniconda/Homebrew. Rebuild
   local envs from wheels (Phase 0). Release CI builds fresh and is not affected.
 
+### After 1.3.2, on main, not released (2026-12-13 to 16)
+
+- **Ciclop Depth Anything mode** (fifth mode, `ciclop-depth-anything`): the
+  turntable photos go through the turned-object DA2 engine with empty-scene
+  masks. `runTurntable({ angles: false })` leaves out the angle record, since
+  `engine_kind` picks outline carving whenever one exists. The known angles
+  are not used as poses yet; passing them in is the obvious next step.
+- **Webcam image rotation** (`components/CameraRotation.vue`,
+  `capture.cameraRotation`, saved): frames are turned before they are kept.
+  The Ciclop keeps its own mounting setting (its calibration depends on it).
+  No rotation for the live depth camera: colour and depth would part.
+- **README example scans** rendered from the "MONOCLE scans by method"
+  gallery models (public TUM, YCB, Middlebury recordings), with sources.
+- **Local cleanup**: old agent worktrees, temp sessions, build output and
+  scratch files removed. `sidecar/.eval` and the dev OpenNI2 build kept.
+- Not yet tried on hardware: Astra colour alignment, the Ciclop Depth
+  Anything mode, rotation.
+
 ### Release 1.3.2: colour depth scans, NaN exports, audit fixes (2026-12-13)
 
 - **Every export of the owner's hand-held depth scan was NaN.** Quadric
